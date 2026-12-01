@@ -96,7 +96,7 @@ func(p *Postgres)DecideApplication(ctx context.Context,id,ownerDiscordID string,
 	if approve{
 		_,err=tx.Exec(ctx,`insert into public.bot_guilds(guild_id,guild_name,approved,installed,approved_at)
 			values($1,$2,true,false,now()) on conflict(guild_id) do update
-			set guild_name=excluded.guild_name,approved=true,installed=false,approved_at=now(),updated_at=now()`,a.TargetGuildID,a.TargetGuildName)
+			set guild_name=excluded.guild_name,approved=true,approved_at=now(),updated_at=now()`,a.TargetGuildID,a.TargetGuildName)
 		if err!=nil{return Application{},fmt.Errorf("approve guild: %w",err)}
 	}
 	_,err=tx.Exec(ctx,`insert into public.audit_events(actor_discord_id,guild_id,event_type,details)
