@@ -87,7 +87,7 @@ func(a *SupabaseAuth)Authenticate(w http.ResponseWriter,r *http.Request)(Identit
 	cookie,err:=r.Cookie(a.cookieName());if err!=nil{return Identity{},errors.New("session missing")}
 	tokens,err:=a.open(cookie.Value);if err!=nil{return Identity{},errors.New("session invalid")}
 	if time.Now().Unix()>=tokens.ExpiresAt-30{
-		tokens,err=a.refresh(r.Context(),tokens.RefreshToken);if err!=nil{return Identity{},errors.New("session expired")}
+		tokens,err=a.refresh(r.Context(),tokens.RefreshToken,tokens.ProviderToken,tokens.ProviderRefreshToken);if err!=nil{return Identity{},errors.New("session expired")}
 		sealed,sealErr:=a.seal(tokens);if sealErr==nil{http.SetCookie(w,&http.Cookie{Name:a.cookieName(),Value:sealed,Path:"/",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:60*60*24*30})}
 	}
 	user,err:=a.fetchUser(r.Context(),tokens.AccessToken);if err!=nil{return Identity{},errors.New("Supabase session is not valid")}
@@ -101,7 +101,7 @@ func(a *SupabaseAuth)fetchUser(ctx context.Context,access string)(authUser,error
 	if resp.StatusCode!=200{return authUser{},fmt.Errorf("auth user endpoint returned %d",resp.StatusCode)}
 	var user authUser;err=json.NewDecoder(io.LimitReader(resp.Body,1<<20)).Decode(&user);return user,err
 }
-func(a *SupabaseAuth)refresh(ctx context.Context,refresh string)(tokenSet,error){
+func(a *SupabaseAuth)refresh(ctx context.Context,refresh,providerAccess,providerRefresh string)(tokenSet,error){
 	body,_:=json.Marshal(map[string]string{"refresh_token":refresh})
 	req,err:=http.NewRequestWithContext(ctx,http.MethodPost,strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/token?grant_type=refresh_token",bytes.NewReader(body));if err!=nil{return tokenSet{},err}
 	req.Header.Set("Content-Type","application/json");req.Header.Set("apikey",a.cfg.PublishableKey)
@@ -109,7 +109,7 @@ func(a *SupabaseAuth)refresh(ctx context.Context,refresh string)(tokenSet,error)
 	if resp.StatusCode!=200{return tokenSet{},fmt.Errorf("refresh rejected: %d",resp.StatusCode)}
 	var result tokenResponse;if err:=json.NewDecoder(io.LimitReader(resp.Body,1<<20)).Decode(&result);err!=nil{return tokenSet{},err}
 	if result.AccessToken==""||result.RefreshToken==""{return tokenSet{},errors.New("refresh response omitted tokens")}
-	return tokenSet{AccessToken:result.AccessToken,RefreshToken:result.RefreshToken,ProviderToken:result.ProviderToken,ProviderRefreshToken:result.ProviderRefreshToken,ExpiresAt:time.Now().Add(time.Duration(result.ExpiresIn)*time.Second).Unix()},nil
+	if result.ProviderToken==""{result.ProviderToken=providerAccess};if result.ProviderRefreshToken==""{result.ProviderRefreshToken=providerRefresh}\n\treturn tokenSet{AccessToken:result.AccessToken,RefreshToken:result.RefreshToken,ProviderToken:result.ProviderToken,ProviderRefreshToken:result.ProviderRefreshToken,ExpiresAt:time.Now().Add(time.Duration(result.ExpiresIn)*time.Second).Unix()},nil
 }
 func discordIdentity(user authUser)string{
 	for _,source:=range []map[string]any{user.AppMetadata,user.UserMetadata}{
