@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -147,4 +148,24 @@ func(a *SupabaseAuth)ListDiscordGuilds(ctx context.Context,providerAccessToken s
 	result:=make([]domain.DiscordGuild,0,len(raw))
 	for _,item:=range raw{permissions,err:=strconv.ParseInt(item.Permissions,10,64);if err!=nil{continue};canManage:=item.Owner||(permissions&0x20)!=0||(permissions&0x8)!=0;if validSnowflake(item.ID){result=append(result,domain.DiscordGuild{ID:item.ID,Name:item.Name,Owner:item.Owner,Permissions:permissions,CanManage:canManage})}}
 	return result,nil
+}
+
+func(a *SupabaseAuth)EnsureCSRF(w http.ResponseWriter,r *http.Request){
+	if cookie,err:=r.Cookie("pb_csrf");err==nil&&a.validCSRF(cookie.Value){return}
+	random,err:=randomToken(32);if err!=nil{return}
+	mac:=hmac.New(sha256.New,[]byte(a.cfg.CSRFSecret));_,_=mac.Write([]byte(random))
+	value:=random+"."+base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	http.SetCookie(w,&http.Cookie{Name:"pb_csrf",Value:value,Path:"/",HttpOnly:false,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:60*60*24*30})
+}
+func(a *SupabaseAuth)ValidateCSRF(r *http.Request)bool{
+	cookie,err:=r.Cookie("pb_csrf");if err!=nil{return false}
+	header:=r.Header.Get("X-CSRF-Token")
+	if header==""||subtle.ConstantTimeCompare([]byte(header),[]byte(cookie.Value))!=1{return false}
+	return a.validCSRF(cookie.Value)
+}
+func(a *SupabaseAuth)validCSRF(value string)bool{
+	parts:=strings.Split(value,".");if len(parts)!=2||len(parts[0])<32{return false}
+	provided,err:=base64.RawURLEncoding.DecodeString(parts[1]);if err!=nil{return false}
+	mac:=hmac.New(sha256.New,[]byte(a.cfg.CSRFSecret));_,_=mac.Write([]byte(parts[0]))
+	return hmac.Equal(provided,mac.Sum(nil))
 }
