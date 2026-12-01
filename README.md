@@ -52,6 +52,28 @@ Start from the complete public Programming Bot source and preserve its existing 
 - Document local development, testing, and operational requirements.
 
 ## Current status
-- Repository created as a private, empty repository; implementation is to be built here.
+- The private Go implementation is underway on the go-port branch.
+- Initial bot, dashboard, authentication, database, guild-isolation, and invitation foundations have been committed.
+- The full Python feature port and production verification are not complete.
 - No deployment has been authorized.
-- This document is a requirements baseline, not a claim that features are implemented.
+
+## Approved implementation architecture
+
+- Go for the central Discord bot, dashboard backend, HTTP API, and background services.
+- Go templates and server-rendered pages; no Node runtime is required.
+- Supabase Auth with Discord as the identity provider and PKCE for dashboard sign-in.
+- Supabase PostgreSQL for persistent data and PostgreSQL Row Level Security for user-scoped settings.
+- Discord OAuth provider scopes include identify and guilds so the dashboard can discover the signed-in user's manageable servers.
+- Guild settings are keyed by Discord guild ID. The backend verifies membership and management permission on each operation; settings reads and writes use the signed-in user's Supabase access token so RLS applies.
+- The direct PostgreSQL connection is restricted to trusted server-side operations such as membership synchronization and bot allowlisting. Database credentials are never sent to browsers.
+- Code execution remains a separate isolated runner. Never execute user-submitted code inside the Discord bot or dashboard process.
+
+## Implementation progress
+
+The branch currently contains environment configuration, Supabase schema and initial RLS policies, PostgreSQL membership and allowlist operations, Supabase Discord PKCE login, encrypted sessions, CSRF protection, a multi-server selector, a basic RLS-backed JSON settings editor, central bot startup, invite applications with owner-only Accept/Deny controls, and initial programming/community/moderation commands.
+
+This is not feature parity. Full AutoMod, anti-nuke, raid protection, Modmail, reminders, AFK persistence, staff configuration, tags, subscriptions, giveaways, starboard, advanced programming tools, isolated runner integration, and complete owner dashboard pages remain outstanding. See docs/IMPLEMENTATION_STATUS.md.
+
+## Owner setup and release
+
+Follow docs/OWNER_SETUP.md after the Go implementation is ready for integration. Do not commit real .env values. Do not deploy until the workflow passes, Supabase migration and OAuth have been tested, and cross-guild isolation has been verified with separate accounts and guilds.
