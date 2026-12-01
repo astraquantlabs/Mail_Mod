@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/astraquantlabs/Program_bot-/internal/domain"
@@ -20,7 +21,7 @@ func(p *Postgres)Close(){if p!=nil&&p.pool!=nil{p.pool.Close()}}
 func(p *Postgres)Ping(ctx context.Context)error{return p.pool.Ping(ctx)}
 func(p *Postgres)IsGuildApproved(ctx context.Context,guildID string)(bool,error){
 	var approved bool
-	err:=p.pool.QueryRow(ctx,`select approved and installed from public.bot_guilds where guild_id=$1`,guildID).Scan(&approved)
+	err:=p.pool.QueryRow(ctx,`select approved from public.bot_guilds where guild_id=$1`,guildID).Scan(&approved)
 	if err!=nil{return false,fmt.Errorf("check approved guild: %w",err)}
 	return approved,nil
 }
@@ -61,4 +62,60 @@ func(p *Postgres)ListDashboardGuilds(ctx context.Context,userID string,globalOwn
 	var result []domain.GuildSummary
 	for rows.Next(){var g domain.GuildSummary;if err:=rows.Scan(&g.ID,&g.Name);err!=nil{return nil,err};result=append(result,g)}
 	if err:=rows.Err();err!=nil{return nil,err};return result,nil
+}
+
+type Application struct {
+	ID string
+	ApplicantDiscordID string
+	InviteURL string
+	TargetGuildID string
+	TargetGuildName string
+	ClaimedMemberCount int
+	VerifiedMemberCount int
+	Status string
+	ExpiresAt time.Time
+}
+func(p *Postgres)CreateApplication(ctx context.Context,a Application)(Application,error){
+	err:=p.pool.QueryRow(ctx,`insert into public.applications(applicant_discord_id,invite_url,target_guild_id,target_guild_name,claimed_member_count,verified_member_count,status,expires_at)
+		values($1,$2,$3,$4,$5,$6,'pending',$7) returning application_id::text,status,expires_at`,
+		a.ApplicantDiscordID,a.InviteURL,a.TargetGuildID,a.TargetGuildName,a.ClaimedMemberCount,a.VerifiedMemberCount,time.Now().Add(7*24*time.Hour),
+	).Scan(&a.ID,&a.Status,&a.ExpiresAt)
+	if err!=nil{return Application{},fmt.Errorf("create invite application: %w",err)}
+	return a,nil
+}
+func(p *Postgres)DecideApplication(ctx context.Context,id,ownerDiscordID string,approve bool)(Application,error){
+	tx,err:=p.pool.Begin(ctx);if err!=nil{return Application{},err};defer tx.Rollback(ctx)
+	status:="denied";if approve{status="approved"}
+	var a Application
+	err=tx.QueryRow(ctx,`update public.applications set status=$2,decided_by_discord_id=$3,decided_at=now()
+		where application_id=$1::uuid and status='pending' and expires_at>now()
+		returning application_id::text,applicant_discord_id,invite_url,target_guild_id,target_guild_name,claimed_member_count,coalesce(verified_member_count,0),status,expires_at`,
+		id,status,ownerDiscordID,
+	).Scan(&a.ID,&a.ApplicantDiscordID,&a.InviteURL,&a.TargetGuildID,&a.TargetGuildName,&a.ClaimedMemberCount,&a.VerifiedMemberCount,&a.Status,&a.ExpiresAt)
+	if err!=nil{return Application{},fmt.Errorf("application is not pending, expired, or does not exist: %w",err)}
+	if approve{
+		_,err=tx.Exec(ctx,`insert into public.bot_guilds(guild_id,guild_name,approved,installed,approved_at)
+			values($1,$2,true,false,now()) on conflict(guild_id) do update
+			set guild_name=excluded.guild_name,approved=true,installed=false,approved_at=now(),updated_at=now()`,a.TargetGuildID,a.TargetGuildName)
+		if err!=nil{return Application{},fmt.Errorf("approve guild: %w",err)}
+	}
+	_,err=tx.Exec(ctx,`insert into public.audit_events(actor_discord_id,guild_id,event_type,details)
+		values($1,$2,$3,jsonb_build_object('application_id',$4,'status',$5))`,ownerDiscordID,a.TargetGuildID,"application_"+status,a.ID,status)
+	if err!=nil{return Application{},fmt.Errorf("write application audit event: %w",err)}
+	if err:=tx.Commit(ctx);err!=nil{return Application{},err}
+	return a,nil
+}
+func(p *Postgres)MarkGuildInstalled(ctx context.Context,guildID,guildName string)error{
+	tag,err:=p.pool.Exec(ctx,`update public.bot_guilds set installed=true,guild_name=case when $2='' then guild_name else $2 end,updated_at=now()
+		where guild_id=$1 and approved=true`,guildID,guildName)
+	if err!=nil{return fmt.Errorf("mark guild installed: %w",err)}
+	if tag.RowsAffected()!=1{return fmt.Errorf("guild %s is not approved for installation",guildID)}
+	return nil
+}
+func(p *Postgres)RevokeGuild(ctx context.Context,guildID,ownerDiscordID string)error{
+	tx,err:=p.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	tag,err:=tx.Exec(ctx,`update public.bot_guilds set approved=false,installed=false,updated_at=now() where guild_id=$1 and approved=true`,guildID)
+	if err!=nil{return err};if tag.RowsAffected()!=1{return fmt.Errorf("guild %s is not currently approved",guildID)}
+	_,err=tx.Exec(ctx,`insert into public.audit_events(actor_discord_id,guild_id,event_type) values($1,$2,'guild_revoked')`,ownerDiscordID,guildID)
+	if err!=nil{return err};return tx.Commit(ctx)
 }
