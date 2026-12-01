@@ -24,7 +24,7 @@ func(p *Postgres)IsGuildApproved(ctx context.Context,guildID string)(bool,error)
 }
 func(p *Postgres)CanManageGuild(ctx context.Context,userID,guildID string)(bool,error){
 	var allowed bool
-	err:=p.pool.QueryRow(ctx,`select public.is_global_owner() or exists (
+	err:=p.pool.QueryRow(ctx,`select exists(select 1 from public.global_owners go where go.user_id=$1) or exists (
 		select 1 from public.guild_memberships gm join public.bot_guilds bg on bg.guild_id=gm.guild_id
 		where gm.user_id=$1 and gm.guild_id=$2 and gm.can_manage=true and bg.approved=true and bg.installed=true
 	)`,userID,guildID).Scan(&allowed)
