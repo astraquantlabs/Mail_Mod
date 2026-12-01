@@ -4,12 +4,15 @@ import (
 	"context"
 	"html/template"
 	"net/http"
-	"strings"\n\t"github.com/astraquantlabs/Program_bot-/internal/domain"
+	"strings"
+\t"github.com/astraquantlabs/Program_bot-/internal/domain"
 )
 
 type Identity struct { UserID string; DiscordUserID string; GlobalOwner bool; AccessToken string; DiscordAccessToken string }
 type Authenticator interface { Authenticate(http.ResponseWriter,*http.Request)(Identity,error) }
-type GuildAuthorizer interface { CanManageGuild(context.Context,string,string)(bool,error) }\ntype GuildDirectory interface { SyncDiscordMemberships(context.Context,string,string,[]domain.DiscordGuild)error; ListDashboardGuilds(context.Context,string,bool)([]domain.GuildSummary,error) }\ntype DiscordGuildLister interface { ListDiscordGuilds(context.Context,string)([]domain.DiscordGuild,error) }
+type GuildAuthorizer interface { CanManageGuild(context.Context,string,string)(bool,error) }
+type GuildDirectory interface { SyncDiscordMemberships(context.Context,string,string,[]domain.DiscordGuild)error; ListDashboardGuilds(context.Context,string,bool)([]domain.GuildSummary,error) }
+type DiscordGuildLister interface { ListDiscordGuilds(context.Context,string)([]domain.DiscordGuild,error) }
 type Server struct { auth Authenticator; guilds GuildAuthorizer; directory GuildDirectory; template *template.Template }
 type pageData struct { Title string; Description string; User Identity; Active string; Links []navLink; Servers []domain.GuildSummary }
 type navLink struct { Label string; URL string }
