@@ -26,7 +26,7 @@ func TestApplicationDecisionIsOneTimeAndOwnerOnly(t *testing.T) {
 	app, err := New(Input{ApplicantID:"123456789012345678", InviteURL:"https://discord.gg/ExampleCode", TargetGuildID:"234567890123456789", ClaimedMemberCount:10}, time.Now())
 	if err != nil { t.Fatal(err) }
 	if err := app.Decide("staff", false, time.Now()); err == nil { t.Fatal("non-owner must not decide") }
-	if err := app.Decide("owner", true, time.Now()); err != nil { t.Fatal(err) }
+	if err := app.Approve("owner", true, time.Now()); err != nil { t.Fatal(err) }
 	if app.Status != StatusApproved { t.Fatalf("status = %s", app.Status) }
 	if err := app.Decide("owner", false, time.Now()); err == nil { t.Fatal("decision must be immutable") }
 }
