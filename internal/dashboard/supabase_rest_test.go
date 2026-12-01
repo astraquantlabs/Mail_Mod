@@ -3,9 +3,10 @@ package dashboard
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
+	
 	"testing"
 )
 func TestSupabaseRESTUsesUserJWTForGuildSettings(t *testing.T){
@@ -31,9 +32,10 @@ func TestSupabaseRESTRejectsNonObjectSettings(t *testing.T){
 }
 func TestSupabaseRESTPatchSendsOnlySettingsField(t *testing.T){
 	server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+		if r.Method==http.MethodGet{w.Header().Set("Content-Type","application/json");_,_=w.Write([]byte("[]"));return}
 		if r.Method!=http.MethodPatch{t.Errorf("method=%s",r.Method)}
-		body:=new(strings.Builder);_,_=body.ReadFrom(r.Body)
-		if body.String()!=`{"settings":{"prefix":"?"}}`{t.Errorf("patch body=%s",body.String())}
+		body,_:=io.ReadAll(r.Body)
+		if string(body)!=`{"settings":{"prefix":"?"}}`{t.Errorf("patch body=%s",string(body))}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
