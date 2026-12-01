@@ -32,6 +32,7 @@ type AuthConfig struct {
 	SessionSecret string
 	OwnerDiscordID string
 	CSRFSecret string
+	AllowedOrigins string
 }
 type tokenSet struct { AccessToken string `json:"access_token"`; RefreshToken string `json:"refresh_token"`; ProviderToken string `json:"provider_token"`; ProviderRefreshToken string `json:"provider_refresh_token"`; ExpiresAt int64 `json:"expires_at"` }
 type oauthAttempt struct { Verifier string; ExpiresAt time.Time }
@@ -162,6 +163,7 @@ func(a *SupabaseAuth)ValidateCSRF(r *http.Request)bool{
 	cookie,err:=r.Cookie("pb_csrf");if err!=nil{return false}
 	header:=r.Header.Get("X-CSRF-Token")
 	if header==""||subtle.ConstantTimeCompare([]byte(header),[]byte(cookie.Value))!=1{return false}
+	if !a.allowedOrigin(r.Header.Get("Origin")){return false}
 	return a.validCSRF(cookie.Value)
 }
 func(a *SupabaseAuth)validCSRF(value string)bool{
@@ -169,4 +171,15 @@ func(a *SupabaseAuth)validCSRF(value string)bool{
 	provided,err:=base64.RawURLEncoding.DecodeString(parts[1]);if err!=nil{return false}
 	mac:=hmac.New(sha256.New,[]byte(a.cfg.CSRFSecret));_,_=mac.Write([]byte(parts[0]))
 	return hmac.Equal(provided,mac.Sum(nil))
+}
+
+func(a *SupabaseAuth)allowedOrigin(raw string)bool{
+	if raw==""||raw=="null"{return false}
+	parsed,err:=url.Parse(raw);if err!=nil||parsed.Scheme==""||parsed.Host==""{return false}
+	origin:=strings.ToLower(parsed.Scheme+"://"+parsed.Host)
+	for _,allowed:=range strings.Split(a.cfg.AllowedOrigins,","){
+		candidate:=strings.TrimSpace(strings.TrimRight(allowed,"/"))
+		if candidate!=""&&strings.EqualFold(origin,candidate){return true}
+	}
+	return false
 }
