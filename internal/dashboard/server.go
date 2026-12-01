@@ -30,7 +30,7 @@ func(s *Server)Handler()http.Handler{
 	mux.HandleFunc("GET /",s.home)
 	mux.HandleFunc("GET /auth/login",func(w http.ResponseWriter,r *http.Request){if a,ok:=s.auth.(*SupabaseAuth);ok{a.Login(w,r);return};http.Error(w,"Authentication is not configured.",503)})
 	mux.HandleFunc("GET /auth/callback",func(w http.ResponseWriter,r *http.Request){if a,ok:=s.auth.(*SupabaseAuth);ok{a.Callback(w,r);return};http.Error(w,"Authentication is not configured.",503)})
-	mux.HandleFunc("POST /auth/logout",func(w http.ResponseWriter,r *http.Request){if a,ok:=s.auth.(*SupabaseAuth);ok{a.Logout(w,r);return};http.Redirect(w,r,"/",303)})
+	mux.HandleFunc("POST /auth/logout",func(w http.ResponseWriter,r *http.Request){if a,ok:=s.auth.(*SupabaseAuth);ok{if !a.ValidateCSRF(r){http.Error(w,"CSRF validation failed.",http.StatusForbidden);return};a.Logout(w,r);return};http.Redirect(w,r,"/",303)})
 	mux.HandleFunc("GET /dashboard",s.dashboardHome)
 	mux.HandleFunc("GET /api/guilds/{guildID}/settings",s.getGuildSettings)
 	mux.HandleFunc("PATCH /api/guilds/{guildID}/settings",s.patchGuildSettings)
