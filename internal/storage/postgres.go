@@ -125,3 +125,28 @@ func(p *Postgres)MarkGuildUninstalled(ctx context.Context,guildID string)error{
 	if err!=nil{return fmt.Errorf("mark guild uninstalled: %w",err)}
 	return nil
 }
+
+func(p *Postgres)ListApprovedGuilds(ctx context.Context)([]domain.GuildSummary,error){
+	rows,err:=p.pool.Query(ctx,`select guild_id,guild_name,installed from public.bot_guilds where approved=true order by guild_name`)
+	if err!=nil{return nil,fmt.Errorf("list approved guilds: %w",err)};defer rows.Close()
+	var result []domain.GuildSummary
+	for rows.Next(){var g domain.GuildSummary;if err:=rows.Scan(&g.ID,&g.Name,&g.Installed);err!=nil{return nil,err};result=append(result,g)}
+	if err:=rows.Err();err!=nil{return nil,err};return result,nil
+}
+func(p *Postgres)ListApplicationSummaries(ctx context.Context)([]domain.ApplicationSummary,error){
+	rows,err:=p.pool.Query(ctx,`select application_id::text,applicant_discord_id,invite_url,target_guild_id,target_guild_name,
+		claimed_member_count,coalesce(verified_member_count,0),status,created_at::text,expires_at::text
+		from public.applications order by created_at desc limit 100`)
+	if err!=nil{return nil,fmt.Errorf("list applications: %w",err)};defer rows.Close()
+	var result []domain.ApplicationSummary
+	for rows.Next(){var a domain.ApplicationSummary;if err:=rows.Scan(&a.ID,&a.ApplicantDiscordID,&a.InviteURL,&a.GuildID,&a.GuildName,&a.ClaimedMembers,&a.VerifiedMembers,&a.Status,&a.CreatedAt,&a.ExpiresAt);err!=nil{return nil,err};result=append(result,a)}
+	if err:=rows.Err();err!=nil{return nil,err};return result,nil
+}
+func(p *Postgres)ListAuditSummaries(ctx context.Context)([]domain.AuditSummary,error){
+	rows,err:=p.pool.Query(ctx,`select event_id::text,coalesce(actor_discord_id,''),coalesce(guild_id,''),event_type,details::text,created_at::text
+		from public.audit_events order by created_at desc limit 100`)
+	if err!=nil{return nil,fmt.Errorf("list audit events: %w",err)};defer rows.Close()
+	var result []domain.AuditSummary
+	for rows.Next(){var a domain.AuditSummary;if err:=rows.Scan(&a.ID,&a.ActorDiscordID,&a.GuildID,&a.EventType,&a.Details,&a.CreatedAt);err!=nil{return nil,err};result=append(result,a)}
+	if err:=rows.Err();err!=nil{return nil,err};return result,nil
+}
