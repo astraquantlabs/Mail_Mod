@@ -56,7 +56,7 @@ func(a *SupabaseAuth)Login(w http.ResponseWriter,r *http.Request){
 	http.SetCookie(w,&http.Cookie{Name:"pb_oauth_state",Value:state,Path:"/auth",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:600})
 	callback:=strings.TrimRight(a.cfg.PublicBaseURL,"/")+"/auth/callback"
 	target:=strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/authorize"
-	q:=url.Values{};q.Set("provider","discord");q.Set("redirect_to",callback);q.Set("code_challenge",challenge);q.Set("code_challenge_method","s256")
+	q:=url.Values{};q.Set("provider","discord");q.Set("redirect_to",callback);q.Set("state",state);q.Set("code_challenge",challenge);q.Set("code_challenge_method","s256")
 	http.Redirect(w,r,target+"?"+q.Encode(),http.StatusFound)
 }
 func(a *SupabaseAuth)Callback(w http.ResponseWriter,r *http.Request){
