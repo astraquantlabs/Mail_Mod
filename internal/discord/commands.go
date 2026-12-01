@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sort"
 	"time"
 
 	"github.com/bwmarrin/discordgo"
@@ -67,8 +68,24 @@ func RegisterCoreCommands(r *Registry)error{
 			start:=time.Now();msg,err:=s.ChannelMessageSend(m.ChannelID,"Pong!");if err!=nil{return err}
 			_,err=s.ChannelMessageEdit(m.ChannelID,msg.ID,fmt.Sprintf("Pong! Gateway heartbeat: %s · Response: %s",s.HeartbeatLatency().Round(time.Millisecond),time.Since(start).Round(time.Millisecond)));return err
 		}},
-		{Name:"help",Description:"Show available commands.",Category:"Information",Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,_ []string)error{
-			_,err:=s.ChannelMessageSend(m.ChannelID,"The full permission-filtered command catalogue is being ported. Use the dashboard Commands page when it is available.");return err
+		{Name:"help",Description:"Show commands available to your permissions.",Category:"Information",Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,_ []string)error{
+			permissions,_:=s.State.UserChannelPermissions(m.Author.ID,m.ChannelID)
+			owner:=m.Author.ID==ownerIDFromContext(ctx)
+			unique:=make(map[string]Command);for _,cmd:=range r.commands{unique[cmd.Name]=cmd}
+			commands:=make([]Command,0,len(unique));for _,cmd:=range unique{
+				if cmd.OwnerOnly&&!owner{continue}
+				if (cmd.StaffOnly||cmd.RequiredPermission!=0)&&!owner{
+					required:=cmd.RequiredPermission;if required==0{required=discordgo.PermissionManageGuild}
+					if permissions&required!=required{continue}
+				}
+				commands=append(commands,cmd)
+			}
+			sort.Slice(commands,func(i,j int)bool{if commands[i].Category==commands[j].Category{return commands[i].Name<commands[j].Name};return commands[i].Category<commands[j].Category})
+			groups:=make(map[string][]string);order:=[]string{}
+			for _,cmd:=range commands{if _,ok:=groups[cmd.Category];!ok{order=append(order,cmd.Category)};line:="**"+cmd.Name+"** — "+cmd.Description;if cmd.Usage!=""{line+=" Usage: "+cmd.Usage};groups[cmd.Category]=append(groups[cmd.Category],line)}
+			fields:=make([]*discordgo.MessageEmbedField,0,len(order));for _,category:=range order{value:=strings.Join(groups[category]," | ");if len(value)>1024{value=value[:1000]+" ..."};fields=append(fields,&discordgo.MessageEmbedField{Name:category,Value:value,Inline:false})}
+			embed:=&discordgo.MessageEmbed{Title:"Programming Bot commands",Description:"Prefix: "+r.prefix+" | Commands are filtered by your Discord permissions.",Color:0x5865F2,Fields:fields}
+			_,err:=s.ChannelMessageSendEmbed(m.ChannelID,embed);return err
 		}},
 		{Name:"botinfo",Aliases:[]string{"about"},Description:"Show bot runtime information.",Category:"Information",Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,_ []string)error{
 			embed:=&discordgo.MessageEmbed{Title:"Programming Bot",Description:"Private, centrally managed Go edition.",Color:0x5865F2,Fields:[]*discordgo.MessageEmbedField{{Name:"Guilds",Value:fmt.Sprint(len(s.State.Guilds)),Inline:true},{Name:"Management",Value:"Central owner-controlled",Inline:true}}}
