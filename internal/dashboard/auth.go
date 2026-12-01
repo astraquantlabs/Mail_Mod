@@ -1,0 +1,134 @@
+package dashboard
+
+import (
+	"bytes"
+	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+type AuthConfig struct {
+	SupabaseURL string
+	PublishableKey string
+	PublicBaseURL string
+	CookieName string
+	CookieSecure bool
+	SessionSecret string
+	OwnerDiscordID string
+}
+type tokenSet struct { AccessToken string `json:"access_token"`; RefreshToken string `json:"refresh_token"`; ExpiresAt int64 `json:"expires_at"` }
+type oauthAttempt struct { Verifier string; ExpiresAt time.Time }
+type SupabaseAuth struct {
+	cfg AuthConfig
+	client *http.Client
+	mu sync.Mutex
+	attempts map[string]oauthAttempt
+}
+
+type authUser struct {
+	ID string `json:"id"`
+	AppMetadata map[string]any `json:"app_metadata"`
+	UserMetadata map[string]any `json:"user_metadata"`
+	Identities []struct { Provider string `json:"provider"`; ID string `json:"id"`; IdentityData map[string]any `json:"identity_data"` } `json:"identities"`
+}
+type tokenResponse struct { AccessToken string `json:"access_token"`; RefreshToken string `json:"refresh_token"`; ExpiresIn int64 `json:"expires_in"`; User authUser `json:"user"` }
+
+func NewSupabaseAuth(cfg AuthConfig)*SupabaseAuth{return &SupabaseAuth{cfg:cfg,client:&http.Client{Timeout:12*time.Second},attempts:make(map[string]oauthAttempt)}}
+
+func(a *SupabaseAuth)Login(w http.ResponseWriter,r *http.Request){
+	state,err:=randomToken(32);if err!=nil{http.Error(w,"Unable to start sign-in.",500);return}
+	verifier,err:=randomToken(48);if err!=nil{http.Error(w,"Unable to start sign-in.",500);return}
+	challengeBytes:=sha256.Sum256([]byte(verifier));challenge:=base64.RawURLEncoding.EncodeToString(challengeBytes[:])
+	a.mu.Lock();a.attempts[state]=oauthAttempt{Verifier:verifier,ExpiresAt:time.Now().Add(10*time.Minute)};a.mu.Unlock()
+	http.SetCookie(w,&http.Cookie{Name:"pb_oauth_state",Value:state,Path:"/auth",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:600})
+	callback:=strings.TrimRight(a.cfg.PublicBaseURL,"/")+"/auth/callback"
+	target:=strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/authorize"
+	q:=url.Values{};q.Set("provider","discord");q.Set("redirect_to",callback);q.Set("code_challenge",challenge);q.Set("code_challenge_method","s256")
+	http.Redirect(w,r,target+"?"+q.Encode(),http.StatusFound)
+}
+func(a *SupabaseAuth)Callback(w http.ResponseWriter,r *http.Request){
+	if providerErr:=r.URL.Query().Get("error");providerErr!=""{http.Error(w,"Discord sign-in was not completed.",http.StatusUnauthorized);return}
+	state:=r.URL.Query().Get("state");cookie,err:=r.Cookie("pb_oauth_state")
+	if err!=nil||state==""||subtle.ConstantTimeCompare([]byte(state),[]byte(cookie.Value))!=1{http.Error(w,"Invalid OAuth state.",http.StatusBadRequest);return}
+	a.mu.Lock();attempt,ok:=a.attempts[state];delete(a.attempts,state);for key,value:=range a.attempts{if time.Now().After(value.ExpiresAt){delete(a.attempts,key)}};a.mu.Unlock()
+	if !ok||time.Now().After(attempt.ExpiresAt){http.Error(w,"OAuth attempt expired.",http.StatusBadRequest);return}
+	code:=r.URL.Query().Get("code");if code==""{http.Error(w,"Missing OAuth authorization code.",http.StatusBadRequest);return}
+	payload,_:=json.Marshal(map[string]string{"auth_code":code,"code_verifier":attempt.Verifier})
+	req,err:=http.NewRequestWithContext(r.Context(),http.MethodPost,strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/token?grant_type=pkce",bytes.NewReader(payload))
+	if err!=nil{http.Error(w,"Sign-in exchange failed.",500);return}
+	req.Header.Set("Content-Type","application/json");req.Header.Set("apikey",a.cfg.PublishableKey)
+	resp,err:=a.client.Do(req);if err!=nil{http.Error(w,"Sign-in service unavailable.",502);return};defer resp.Body.Close()
+	if resp.StatusCode!=http.StatusOK{http.Error(w,"Sign-in exchange was rejected.",http.StatusUnauthorized);return}
+	var tokens tokenResponse;if err:=json.NewDecoder(io.LimitReader(resp.Body,1<<20)).Decode(&tokens);err!=nil||tokens.AccessToken==""||tokens.RefreshToken==""{http.Error(w,"Invalid sign-in response.",502);return}
+	sealed,err:=a.seal(tokenSet{AccessToken:tokens.AccessToken,RefreshToken:tokens.RefreshToken,ExpiresAt:time.Now().Add(time.Duration(tokens.ExpiresIn)*time.Second).Unix()})
+	if err!=nil{http.Error(w,"Unable to create secure session.",500);return}
+	http.SetCookie(w,&http.Cookie{Name:a.cookieName(),Value:sealed,Path:"/",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:60*60*24*30})
+	http.SetCookie(w,&http.Cookie{Name:"pb_oauth_state",Value:"",Path:"/auth",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:-1})
+	http.Redirect(w,r,"/dashboard",http.StatusSeeOther)
+}
+func(a *SupabaseAuth)Logout(w http.ResponseWriter,r *http.Request){
+	http.SetCookie(w,&http.Cookie{Name:a.cookieName(),Value:"",Path:"/",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:-1})
+	http.Redirect(w,r,"/",http.StatusSeeOther)
+}
+func(a *SupabaseAuth)Authenticate(w http.ResponseWriter,r *http.Request)(Identity,error){
+	cookie,err:=r.Cookie(a.cookieName());if err!=nil{return Identity{},errors.New("session missing")}
+	tokens,err:=a.open(cookie.Value);if err!=nil{return Identity{},errors.New("session invalid")}
+	if time.Now().Unix()>=tokens.ExpiresAt-30{
+		tokens,err=a.refresh(r.Context(),tokens.RefreshToken);if err!=nil{return Identity{},errors.New("session expired")}
+		sealed,sealErr:=a.seal(tokens);if sealErr==nil{http.SetCookie(w,&http.Cookie{Name:a.cookieName(),Value:sealed,Path:"/",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:60*60*24*30})}
+	}
+	user,err:=a.fetchUser(r.Context(),tokens.AccessToken);if err!=nil{return Identity{},errors.New("Supabase session is not valid")}
+	discordID:=discordIdentity(user)
+	return Identity{UserID:user.ID,DiscordUserID:discordID,GlobalOwner:discordID!=""&&discordID==a.cfg.OwnerDiscordID,AccessToken:tokens.AccessToken},nil
+}
+func(a *SupabaseAuth)fetchUser(ctx context.Context,access string)(authUser,error){
+	req,err:=http.NewRequestWithContext(ctx,http.MethodGet,strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/user",nil);if err!=nil{return authUser{},err}
+	req.Header.Set("apikey",a.cfg.PublishableKey);req.Header.Set("Authorization","Bearer "+access)
+	resp,err:=a.client.Do(req);if err!=nil{return authUser{},err};defer resp.Body.Close()
+	if resp.StatusCode!=200{return authUser{},fmt.Errorf("auth user endpoint returned %d",resp.StatusCode)}
+	var user authUser;err=json.NewDecoder(io.LimitReader(resp.Body,1<<20)).Decode(&user);return user,err
+}
+func(a *SupabaseAuth)refresh(ctx context.Context,refresh string)(tokenSet,error){
+	body,_:=json.Marshal(map[string]string{"refresh_token":refresh})
+	req,err:=http.NewRequestWithContext(ctx,http.MethodPost,strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/token?grant_type=refresh_token",bytes.NewReader(body));if err!=nil{return tokenSet{},err}
+	req.Header.Set("Content-Type","application/json");req.Header.Set("apikey",a.cfg.PublishableKey)
+	resp,err:=a.client.Do(req);if err!=nil{return tokenSet{},err};defer resp.Body.Close()
+	if resp.StatusCode!=200{return tokenSet{},fmt.Errorf("refresh rejected: %d",resp.StatusCode)}
+	var result tokenResponse;if err:=json.NewDecoder(io.LimitReader(resp.Body,1<<20)).Decode(&result);err!=nil{return tokenSet{},err}
+	if result.AccessToken==""||result.RefreshToken==""{return tokenSet{},errors.New("refresh response omitted tokens")}
+	return tokenSet{AccessToken:result.AccessToken,RefreshToken:result.RefreshToken,ExpiresAt:time.Now().Add(time.Duration(result.ExpiresIn)*time.Second).Unix()},nil
+}
+func discordIdentity(user authUser)string{
+	for _,source:=range []map[string]any{user.AppMetadata,user.UserMetadata}{
+		for _,key:=range []string{"provider_id","sub","discord_id"}{if value,ok:=source[key].(string);ok&&validSnowflake(value){return value}}
+	}
+	for _,identity:=range user.Identities{if identity.Provider=="discord"{if validSnowflake(identity.ID){return identity.ID};if value,ok:=identity.IdentityData["sub"].(string);ok&&validSnowflake(value){return value}}}
+	return ""
+}
+func(a *SupabaseAuth)cookieName()string{if a.cfg.CookieName!=""{return a.cfg.CookieName};return "programming_bot_session"}
+func(a *SupabaseAuth)seal(tokens tokenSet)(string,error){
+	key:=sha256.Sum256([]byte(a.cfg.SessionSecret));block,err:=aes.NewCipher(key[:]);if err!=nil{return "",err};gcm,err:=cipher.NewGCM(block);if err!=nil{return "",err}
+	plain,err:=json.Marshal(tokens);if err!=nil{return "",err};nonce:=make([]byte,gcm.NonceSize());if _,err:=rand.Read(nonce);err!=nil{return "",err}
+	sealed:=gcm.Seal(nonce,nonce,plain,nil);return base64.RawURLEncoding.EncodeToString(sealed),nil
+}
+func(a *SupabaseAuth)open(value string)(tokenSet,error){
+	raw,err:=base64.RawURLEncoding.DecodeString(value);if err!=nil{return tokenSet{},err}
+	key:=sha256.Sum256([]byte(a.cfg.SessionSecret));block,err:=aes.NewCipher(key[:]);if err!=nil{return tokenSet{},err};gcm,err:=cipher.NewGCM(block);if err!=nil{return tokenSet{},err}
+	if len(raw)<gcm.NonceSize(){return tokenSet{},errors.New("session too short")}
+	plain,err:=gcm.Open(nil,raw[:gcm.NonceSize()],raw[gcm.NonceSize():],nil);if err!=nil{return tokenSet{},err}
+	var tokens tokenSet;err=json.Unmarshal(plain,&tokens);return tokens,err
+}
+func randomToken(size int)(string,error){raw:=make([]byte,size);if _,err:=rand.Read(raw);err!=nil{return "",err};return base64.RawURLEncoding.EncodeToString(raw),nil}
