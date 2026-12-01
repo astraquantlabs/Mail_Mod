@@ -52,3 +52,14 @@ func TestMultipleSignalsAccumulateWithoutAutoEscalatingUncertainCases(t *testing
 		t.Fatal("uncertain heuristic signals must never directly ban")
 	}
 }
+
+func TestEmergencyDisableStopsEnforcement(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Enabled = false
+	cfg.Spam.Enabled = true
+	cfg.Spam.Threshold = 1
+	got := Evaluate(cfg, Event{GuildID:"g1", UserID:"u1", RepeatedCount:50})
+	if got.Decision != DecisionAllow || len(got.Findings) != 0 {
+		t.Fatalf("disabled AutoMod must not enforce or create findings: %#v", got)
+	}
+}
