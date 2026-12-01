@@ -10,7 +10,7 @@ import (
 
 func RegisterCommunityCommands(r *Registry)error{
 	return r.Register(Command{Name:"poll",Description:"Create a reaction poll with two to five options.",Usage:"!poll Question | Option 1 | Option 2",Category:"Community",Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,args []string)error{
-		raw:=strings.Join(args," ");parts:=strings.Split(raw,"|")
+		raw:=rawCommandArgs(m.Content);parts:=strings.Split(raw,"|")
 		if len(parts)<3||len(parts)>6{_,err:=s.ChannelMessageSend(m.ChannelID,"Usage: !poll Question | Option 1 | Option 2 (up to five options)");return err}
 		question:=strings.TrimSpace(parts[0]);if question==""{_,err:=s.ChannelMessageSend(m.ChannelID,"Poll question cannot be empty.");return err}
 		reactions:=[]string{"1️⃣","2️⃣","3️⃣","4️⃣","5️⃣"}
