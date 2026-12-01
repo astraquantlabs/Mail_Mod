@@ -30,9 +30,6 @@ type Config struct {
 	AllowedOrigins         string
 	SupabaseURL            string
 	SupabasePublishableKey string
-	SupabaseSecretKey      string
-	SupabaseJWKSURL        string
-	SupabaseJWTIssuer      string
 	SupabaseDatabaseURL    string
 	CodeRunnerURL          string
 	CodeRunnerAPIKey       string
@@ -77,9 +74,6 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		AllowedOrigins: get("ALLOWED_ORIGINS", "http://localhost:8080"),
 		SupabaseURL: strings.TrimRight(get("SUPABASE_URL", ""), "/"),
 		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY", ""),
-		SupabaseSecretKey: get("SUPABASE_SECRET_KEY", ""),
-		SupabaseJWKSURL: get("SUPABASE_JWKS_URL", ""),
-		SupabaseJWTIssuer: get("SUPABASE_JWT_ISSUER", ""),
 		SupabaseDatabaseURL: get("SUPABASE_DB_URL", ""),
 		CodeRunnerURL: get("CODE_RUNNER_URL", ""),
 		CodeRunnerAPIKey: get("CODE_RUNNER_API_KEY", ""),
@@ -99,8 +93,6 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		{"CSRF_SECRET", cfg.CSRFSecret},
 		{"SUPABASE_URL", cfg.SupabaseURL},
 		{"SUPABASE_PUBLISHABLE_KEY", cfg.SupabasePublishableKey},
-		{"SUPABASE_JWKS_URL", cfg.SupabaseJWKSURL},
-		{"SUPABASE_JWT_ISSUER", cfg.SupabaseJWTIssuer},
 		{"SUPABASE_DB_URL", cfg.SupabaseDatabaseURL},
 	}
 	for _, item := range required {
@@ -126,20 +118,15 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	if cfg.SessionSecret == cfg.CSRFSecret {
 		return Config{}, fmt.Errorf("SESSION_SECRET and CSRF_SECRET must be different")
 	}
-	if cfg.SessionCookieSameSite != "lax" && cfg.SessionCookieSameSite != "strict" {
-		return Config{}, fmt.Errorf("SESSION_COOKIE_SAME_SITE must be lax or strict")
+	if cfg.SessionCookieSameSite != "lax" {
+		return Config{}, fmt.Errorf("SESSION_COOKIE_SAME_SITE must be lax for the Supabase OAuth callback")
 	}
 	if cfg.AppEnv != "development" && cfg.AppEnv != "production" {
 		return Config{}, fmt.Errorf("APP_ENV must be development or production")
 	}
 	if err := validateURL("SUPABASE_URL", cfg.SupabaseURL, true); err != nil { return Config{}, err }
-	if err := validateURL("SUPABASE_JWKS_URL", cfg.SupabaseJWKSURL, true); err != nil { return Config{}, err }
-	if err := validateURL("SUPABASE_JWT_ISSUER", cfg.SupabaseJWTIssuer, true); err != nil { return Config{}, err }
 	if err := validateURL("PUBLIC_BASE_URL", cfg.PublicBaseURL, cfg.AppEnv == "production"); err != nil { return Config{}, err }
 	if err := validateDatabaseURL(cfg.SupabaseDatabaseURL); err != nil { return Config{}, err }
-	if cfg.SupabaseSecretKey == "" {
-		return Config{}, fmt.Errorf("required environment variable SUPABASE_SECRET_KEY is missing")
-	}
 	if cfg.AppEnv == "production" && !cfg.SessionCookieSecure {
 		return Config{}, fmt.Errorf("SESSION_COOKIE_SECURE must be true in production")
 	}
