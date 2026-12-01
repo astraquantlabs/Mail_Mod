@@ -52,7 +52,7 @@ func New(input Input, now time.Time) (Application, error) {
 		return Application{}, ErrInvalidApplication
 	}
 	u, err := url.ParseRequestURI(input.InviteURL)
-	if err != nil || u.Scheme != "https" || !validInviteHost(strings.ToLower(u.Hostname())) || strings.Trim(u.Path, "/") == "" {
+	if err != nil || u.Scheme != "https" || !validInviteURLPath(strings.ToLower(u.Hostname()), u.Path) {
 		return Application{}, fmt.Errorf("%w: invite must be a valid HTTPS Discord invite", ErrInvalidApplication)
 	}
 	if now.IsZero() { now = time.Now().UTC() } else { now = now.UTC() }
@@ -100,6 +100,13 @@ func snowflake(value string) bool {
 	for _,r:=range value{if r<'0'||r>'9'{return false}}
 	return true
 }
-func validInviteHost(host string) bool {
-	return host=="discord.gg" || host=="www.discord.com" || host=="discord.com"
+func validInviteURLPath(host, path string) bool {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if host == "discord.gg" {
+		return len(parts) == 1 && parts[0] != ""
+	}
+	if host == "discord.com" || host == "www.discord.com" {
+		return len(parts) == 2 && parts[0] == "invite" && parts[1] != ""
+	}
+	return false
 }
