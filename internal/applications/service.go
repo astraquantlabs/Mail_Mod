@@ -33,24 +33,20 @@ func(s *Service)Decide(ctx context.Context,actorDiscordID,applicationID string,a
 	if actorDiscordID==""||actorDiscordID!=s.ownerDiscordID{return storage.Application{},fmt.Errorf("only the configured global owner may decide applications")}
 	return s.repo.DecideApplication(ctx,applicationID,actorDiscordID,approve)
 }
-func(s *Service)InstallURL(applicationID,discordApplicationID string)(string,error){
-	if !validSnowflake(discordApplicationID){return "",fmt.Errorf("invalid Discord application ID")}
-	// Re-fetching the application is intentionally not exposed through this
-	// method; the accepted application's target guild is supplied by caller.
-	return "",fmt.Errorf("install URL requires an approved application target")
-}
 func InstallURLForGuild(discordApplicationID,guildID string)(string,error){
 	if !validSnowflake(discordApplicationID)||!validSnowflake(guildID){return "",fmt.Errorf("invalid Discord application or guild ID")}
-	q:=url.Values{};q.Set("client_id",discordApplicationID);q.Set("scope","bot applications.commands");q.Set("guild_id",guildID);q.Set("disable_guild_select","true")
+	q:=url.Values{};q.Set("client_id",discordApplicationID);q.Set("scope","bot applications.commands");q.Set("guild_id",guildID);q.Set("disable_guild_select","true");q.Set("permissions","1102464543958")
 	return "https://discord.com/oauth2/authorize?"+q.Encode(),nil
 }
 func validateInviteURL(raw string)error{
 	u,err:=url.ParseRequestURI(raw);if err!=nil{return fmt.Errorf("provide a valid Discord invite URL")}
 	host:=strings.ToLower(u.Hostname())
-	if u.Scheme!="https"||(host!="discord.gg"&&host!="discord.com"&&host!="www.discord.com"){return fmt.Errorf("invite must use https://discord.gg/ or https://discord.com/invite/")}
-	parts:=strings.Split(strings.Trim(u.Path,"/"),"/");if len(parts)==0||parts[0]==""{return fmt.Errorf("invite code is missing")}
-	if host!="discord.gg"&&(len(parts)<2||parts[0]!="invite"){return fmt.Errorf("Discord invite URL path is invalid")}
-	if len(parts[len(parts)-1])>128{return fmt.Errorf("invite code is too long")}
+	if u.Scheme!="https"||u.User!=nil||u.Port()!=""||u.Fragment!=""||(host!="discord.gg"&&host!="discord.com"&&host!="www.discord.com"){return fmt.Errorf("invite must use a valid HTTPS Discord invite URL")}
+	parts:=strings.Split(strings.Trim(u.Path,"/"),"/")
+	if host=="discord.gg"&&(len(parts)!=1||parts[0]==""){return fmt.Errorf("Discord invite code is missing or malformed")}
+	if host!="discord.gg"&&(len(parts)!=2||parts[0]!="invite"||parts[1]==""){return fmt.Errorf("Discord invite URL path is invalid")}
+	code:=parts[len(parts)-1]
+	if len(code)>128{return fmt.Errorf("invite code is too long")}
 	return nil
 }
 func validSnowflake(value string)bool{if len(value)<17||len(value)>20{return false};for _,r:=range value{if r<'0'||r>'9'{return false}};return true}
