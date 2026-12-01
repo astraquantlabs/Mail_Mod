@@ -76,7 +76,7 @@ func RegisterCoreCommands(r *Registry)error{
 				if cmd.OwnerOnly&&!owner{continue}
 				if (cmd.StaffOnly||cmd.RequiredPermission!=0)&&!owner{
 					required:=cmd.RequiredPermission;if required==0{required=discordgo.PermissionManageGuild}
-					if permissions&required!=required{continue}
+					if int64(permissions)&required!=required{continue}
 				}
 				commands=append(commands,cmd)
 			}
