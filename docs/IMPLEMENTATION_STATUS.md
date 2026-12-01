@@ -1,0 +1,33 @@
+# Implementation status (go-port)
+
+This is a work-in-progress implementation record. Files committed to GitHub have not yet been built or run in this environment.
+
+## Written to the branch
+
+- Go module and environment configuration loader.
+- .env.example, .gitignore, and configuration documentation.
+- Supabase PostgreSQL schema for guilds, memberships, settings, applications, and audit events.
+- Initial RLS policies and guild settings update trigger.
+- PostgreSQL storage methods for guild allowlisting, membership synchronization, application decisions, and install-state tracking.
+- Discord gateway startup, allowlist enforcement, command registry, and core commands.
+- Supabase Discord PKCE login, encrypted HttpOnly session cookie, token refresh, logout, and signed CSRF cookie.
+- Discord guild discovery using the provider token and identify/guilds scopes.
+- Multi-server selector and a JSON settings editor using the signed-in user's JWT against Supabase REST so RLS applies.
+- Invite request command, verified invite metadata, owner-only Accept/Deny buttons, and guild-locked installation link.
+- Initial programming, community, and moderation commands.
+- Unit tests and a GitHub Actions Go CI workflow.
+
+## Not yet implemented or not yet verified
+
+- Full command/feature parity with the uploaded Python source (all 29 cogs and their behavior).
+- Full moderation case history, AutoMod, anti-nuke, raid protection, staff role configuration, Modmail, logs, giveaways, reminders, AFK persistence, tags, subscriptions, starboard, and advanced programming tools.
+- Isolated code-runner service port and integration.
+- Full owner dashboard data pages and revoke-server action.
+- Complete dashboard settings forms for each feature (the current editor is a generic JSON editor).
+- End-to-end OAuth testing against the actual Supabase project.
+- SQL migration execution and RLS tests with two separate Discord accounts and two guilds.
+- Go formatting, go test ./..., go vet ./..., and go build ./cmd/programmingbot have not been run here.
+
+## Release gate
+
+Do not deploy or call this production-ready until CI succeeds, the migration is applied, OAuth works, cross-guild access tests pass, and the full feature port is complete.
