@@ -31,6 +31,7 @@ type AuthConfig struct {
 	CookieSecure bool
 	SessionSecret string
 	OwnerDiscordID string
+	CSRFSecret string
 }
 type tokenSet struct { AccessToken string `json:"access_token"`; RefreshToken string `json:"refresh_token"`; ProviderToken string `json:"provider_token"`; ProviderRefreshToken string `json:"provider_refresh_token"`; ExpiresAt int64 `json:"expires_at"` }
 type oauthAttempt struct { Verifier string; ExpiresAt time.Time }
