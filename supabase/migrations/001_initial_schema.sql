@@ -1,5 +1,5 @@
 -- Supabase PostgreSQL schema for the private multi-guild Programming Bot.
--- Apply this migration through Supabase SQL Editor or Supabase CLI.
+-- Apply through Supabase SQL Editor or Supabase CLI.
 create extension if not exists pgcrypto;
 
 create table if not exists public.bot_guilds (
@@ -48,18 +48,31 @@ create index if not exists audit_events_guild_created_idx on public.audit_events
 
 create or replace function public.is_global_owner()
 returns boolean language sql stable security definer set search_path = ''
-as $$
- select exists (select 1 from public.global_owners go where go.user_id = (select auth.uid()));
-$$;
+as $$ select exists(select 1 from public.global_owners go where go.user_id=(select auth.uid())); $$;
+
 create or replace function public.can_manage_guild(target_guild_id text)
 returns boolean language sql stable security definer set search_path = ''
 as $$
  select public.is_global_owner() or exists (
   select 1 from public.guild_memberships gm join public.bot_guilds bg on bg.guild_id=gm.guild_id
   where gm.user_id=(select auth.uid()) and gm.guild_id=target_guild_id
-    and gm.can_manage=true and bg.approved=true and bg.installed=true
+   and gm.can_manage=true and bg.approved=true and bg.installed=true
  );
 $$;
+
+create or replace function public.stamp_guild_settings_update()
+returns trigger language plpgsql security invoker set search_path = ''
+as $$
+begin
+ new.updated_at := now();
+ new.revision := old.revision + 1;
+ new.updated_by := (select auth.uid());
+ return new;
+end;
+$$;
+drop trigger if exists guild_settings_stamp_update on public.guild_settings;
+create trigger guild_settings_stamp_update before update on public.guild_settings
+for each row execute function public.stamp_guild_settings_update();
 
 alter table public.bot_guilds enable row level security;
 alter table public.global_owners enable row level security;
@@ -90,6 +103,6 @@ create policy "global owners view audit events" on public.audit_events
 
 grant select on public.bot_guilds,public.guild_memberships,public.global_owners,
  public.guild_settings,public.applications,public.audit_events to authenticated;
-grant update(settings,revision,updated_by,updated_at) on public.guild_settings to authenticated;
--- No authenticated writes to membership, approval, application or audit tables.
--- Trusted server-side workflows perform those writes; keep service-role keys private.
+grant update(settings) on public.guild_settings to authenticated;
+-- No authenticated writes to memberships, approvals, applications, or audit events.
+-- Only trusted server workflows may write those records. Keep service-role keys private.
