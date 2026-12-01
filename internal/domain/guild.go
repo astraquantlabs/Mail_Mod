@@ -11,6 +11,7 @@ type DiscordGuild struct {
 type GuildSummary struct {
 	ID string
 	Name string
+	Installed bool
 }
 
 type ApplicationSummary struct {
