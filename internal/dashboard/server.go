@@ -1,0 +1,81 @@
+package dashboard
+
+import (
+	"context"
+	"html/template"
+	"net/http"
+	"strings"
+)
+
+type Identity struct { UserID string; DiscordUserID string; GlobalOwner bool }
+type Authenticator interface { Authenticate(*http.Request)(Identity,error) }
+type GuildAuthorizer interface { CanManageGuild(context.Context,string,string)(bool,error) }
+type Server struct { auth Authenticator; guilds GuildAuthorizer; template *template.Template }
+type pageData struct { Title string; Description string; User Identity; Active string; Links []navLink }
+type navLink struct { Label string; URL string }
+
+var ownerLinks=[]navLink{
+	{"Overview","/owner"},{"Applications","/owner/applications"},{"Approved servers","/owner/servers"},
+	{"Runtime health","/owner/runtime"},{"Global settings","/owner/settings"},{"Audit log","/owner/audit"},
+}
+var guildNav=[]navLink{
+	{"Server overview","overview"},{"Member and staff commands","commands"},{"Programming tools","programming"},
+	{"Community features","community"},{"Roles and welcome","roles"},{"Moderation","moderation"},
+	{"AutoMod","automod"},{"Anti-nuke and raid protection","security"},{"Modmail and tickets","modmail"},
+	{"Logs and history","logs"},{"Staff permissions","staff"},{"Server configuration","settings"},
+}
+var guildPages=map[string]string{
+	"overview":"Server overview","commands":"Member and staff commands","programming":"Programming tools",
+	"community":"Community features","roles":"Roles and welcome","moderation":"Moderation",
+	"automod":"AutoMod","security":"Anti-nuke and raid protection","modmail":"Modmail and tickets",
+	"logs":"Logs and history","staff":"Staff permissions","settings":"Server configuration",
+}
+var shell=template.Must(template.New("shell").Parse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Title}} · Programming Bot</title><style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8ecf5}body{margin:0}.wrap{max-width:1100px;margin:auto;padding:28px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #26314a;padding-bottom:18px}.brand{font-weight:750;letter-spacing:.2px}.layout{display:grid;grid-template-columns:230px 1fr;gap:24px;margin-top:24px}nav,main{background:#111a2d;border:1px solid #26314a;border-radius:14px;padding:18px}nav a{display:block;color:#b8c6e2;text-decoration:none;padding:10px;border-radius:8px}nav a:hover,nav a.active{background:#202d49;color:#fff}h1{margin-top:4px}p{color:#aebbd4;line-height:1.6}.pill{border:1px solid #354463;border-radius:99px;padding:5px 10px;color:#aebbd4;font-size:12px}@media(max-width:700px){.layout{grid-template-columns:1fr}.wrap{padding:16px}}</style></head><body><div class="wrap"><header class="top"><div class="brand">Programming Bot <span class="pill">Private edition</span></div><div>{{if .User.DiscordUserID}}Discord · {{.User.DiscordUserID}}{{else}}Dashboard{{end}}</div></header><div class="layout"><nav>{{range .Links}}<a href="{{.URL}}" class="{{if eq $.Active .URL}}active{{end}}">{{.Label}}</a>{{end}}</nav><main><h1>{{.Title}}</h1><p>{{.Description}}</p><p class="pill">Dashboard foundation · Protected pages require verified Supabase authentication.</p></main></div></div></body></html>`))
+
+func New(auth Authenticator,guilds GuildAuthorizer)*Server{return &Server{auth:auth,guilds:guilds,template:shell}}
+func(s *Server)Handler()http.Handler{
+	mux:=http.NewServeMux()
+	mux.HandleFunc("GET /healthz",func(w http.ResponseWriter,r *http.Request){w.Header().Set("Content-Type","text/plain; charset=utf-8");w.WriteHeader(http.StatusOK);_,_=w.Write([]byte("ok"))})
+	mux.HandleFunc("GET /",s.home)
+	mux.HandleFunc("GET /owner",s.ownerPage("Overview","Global bot ownership and operational summary.","/owner"))
+	mux.HandleFunc("GET /owner/{page}",s.ownerDynamic)
+	mux.HandleFunc("GET /guilds/{guildID}/{page}",s.guildPage)
+	return securityHeaders(mux)
+}
+func(s *Server)home(w http.ResponseWriter,r *http.Request){
+	if r.URL.Path!="/" {http.NotFound(w,r);return}
+	s.render(w,pageData{Title:"Programming Bot Dashboard",Description:"A centrally managed Discord bot with isolated per-server configuration.",Links:[]navLink{{"Sign in with Discord","/auth/login"}}})
+}
+func(s *Server)identity(w http.ResponseWriter,r *http.Request)(Identity,bool){
+	if s.auth==nil {http.Error(w,"Authentication is not configured yet. Access is denied.",http.StatusServiceUnavailable);return Identity{},false}
+	user,err:=s.auth.Authenticate(r);if err!=nil||user.UserID=="" {http.Error(w,"Authentication required.",http.StatusUnauthorized);return Identity{},false}
+	return user,true
+}
+func(s *Server)ownerPage(title,description,active string)http.HandlerFunc{return func(w http.ResponseWriter,r *http.Request){
+	user,ok:=s.identity(w,r);if !ok{return};if !user.GlobalOwner {http.Error(w,"Forbidden.",http.StatusForbidden);return}
+	s.render(w,pageData{Title:title,Description:description,User:user,Active:active,Links:ownerLinks})
+}}
+func(s *Server)ownerDynamic(w http.ResponseWriter,r *http.Request){
+	page:=r.PathValue("page");titles:=map[string]string{"applications":"Applications","servers":"Approved servers","runtime":"Runtime health","settings":"Global settings","audit":"Audit log"}
+	title,ok:=titles[page];if !ok {http.NotFound(w,r);return}
+	s.ownerPage(title,"Global owner-only controls and records.","/owner/"+page)(w,r)
+}
+func(s *Server)guildPage(w http.ResponseWriter,r *http.Request){
+	guildID:=r.PathValue("guildID");if !validSnowflake(guildID){http.Error(w,"Invalid server ID.",http.StatusBadRequest);return}
+	page:=r.PathValue("page");title,ok:=guildPages[page];if !ok {http.NotFound(w,r);return}
+	user,ok:=s.identity(w,r);if !ok{return}
+	if !user.GlobalOwner {
+		if s.guilds==nil {http.Error(w,"Guild authorization is unavailable.",http.StatusServiceUnavailable);return}
+		allowed,err:=s.guilds.CanManageGuild(r.Context(),user.UserID,guildID)
+		if err!=nil||!allowed {http.Error(w,"You cannot manage this server.",http.StatusForbidden);return}
+	}
+	links:=make([]navLink,0,len(guildNav));for _,item:=range guildNav{links=append(links,navLink{item.Label,"/guilds/"+guildID+"/"+item.URL})}
+	s.render(w,pageData{Title:title,Description:"Settings and tools for Discord server "+guildID+".",User:user,Active:r.URL.Path,Links:links})
+}
+func(s *Server)render(w http.ResponseWriter,data pageData){w.Header().Set("Content-Type","text/html; charset=utf-8");if err:=s.template.Execute(w,data);err!=nil{http.Error(w,"Page rendering failed.",http.StatusInternalServerError)}}
+func validSnowflake(value string)bool{if len(value)<17||len(value)>20{return false};for _,r:=range value{if r<'0'||r>'9'{return false}};return true}
+func securityHeaders(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+	w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("X-Frame-Options","DENY");w.Header().Set("Referrer-Policy","strict-origin-when-cross-origin");w.Header().Set("Content-Security-Policy","default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+	if strings.Contains(r.URL.Path,".."){http.Error(w,"Bad request.",http.StatusBadRequest);return};next.ServeHTTP(w,r)
+})}
