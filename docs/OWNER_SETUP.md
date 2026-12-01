@@ -21,7 +21,7 @@ Copy `.env.example` to `.env` for local development, or configure the same varia
 
 Required values include:
 - Discord bot token, application ID, global owner Discord user ID, and official owner guild ID.
-- Supabase project URL, publishable key, server-only secret key, JWKS URL, issuer, and PostgreSQL connection URL.
+- Supabase project URL, publishable key, and PostgreSQL connection URL.
 - Independent random `SESSION_SECRET` and `CSRF_SECRET` values (at least 32 characters each).
 - Production dashboard URL, HTTPS cookie setting, and trusted origin configuration.
 
