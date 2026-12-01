@@ -23,7 +23,7 @@ func main(){
 	ctx,stop:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer stop()
 	db,err:=storage.OpenPostgres(ctx,cfg.SupabaseDatabaseURL);if err!=nil{logger.Error("database connection failed","error",err);os.Exit(1)};defer db.Close()
 
-	auth:=dashboard.NewSupabaseAuth(dashboard.AuthConfig{SupabaseURL:cfg.SupabaseURL,PublishableKey:cfg.SupabasePublishableKey,PublicBaseURL:cfg.PublicBaseURL,CookieName:cfg.SessionCookieName,CookieSecure:cfg.SessionCookieSecure,SessionSecret:cfg.SessionSecret,OwnerDiscordID:cfg.OwnerDiscordID,CSRFSecret:cfg.CSRFSecret})
+	auth:=dashboard.NewSupabaseAuth(dashboard.AuthConfig{SupabaseURL:cfg.SupabaseURL,PublishableKey:cfg.SupabasePublishableKey,PublicBaseURL:cfg.PublicBaseURL,CookieName:cfg.SessionCookieName,CookieSecure:cfg.SessionCookieSecure,SessionSecret:cfg.SessionSecret,OwnerDiscordID:cfg.OwnerDiscordID,CSRFSecret:cfg.CSRFSecret,AllowedOrigins:cfg.AllowedOrigins})
 	dashboardHandler:=dashboard.New(auth,db,db,dashboard.NewSupabaseREST(cfg.SupabaseURL,cfg.SupabasePublishableKey)).Handler()
 	readTimeout,_:=time.ParseDuration(cfg.HTTPReadTimeout);writeTimeout,_:=time.ParseDuration(cfg.HTTPWriteTimeout);idleTimeout,_:=time.ParseDuration(cfg.HTTPIdleTimeout)
 	web:=&http.Server{Addr:cfg.DashboardAddr,Handler:dashboardHandler,ReadHeaderTimeout:readTimeout,ReadTimeout:readTimeout,WriteTimeout:writeTimeout,IdleTimeout:idleTimeout}
