@@ -57,7 +57,7 @@ func(a *SupabaseAuth)Login(w http.ResponseWriter,r *http.Request){
 	state,err:=randomToken(32);if err!=nil{http.Error(w,"Unable to start sign-in.",500);return}
 	verifier,err:=randomToken(48);if err!=nil{http.Error(w,"Unable to start sign-in.",500);return}
 	challengeBytes:=sha256.Sum256([]byte(verifier));challenge:=base64.RawURLEncoding.EncodeToString(challengeBytes[:])
-	a.mu.Lock();a.attempts[state]=oauthAttempt{Verifier:verifier,ExpiresAt:time.Now().Add(10*time.Minute)};a.mu.Unlock()
+	a.mu.Lock();for key,value:=range a.attempts{if time.Now().After(value.ExpiresAt){delete(a.attempts,key)}};if len(a.attempts)>=2048{a.mu.Unlock();http.Error(w,"Too many sign-in attempts. Try again shortly.",http.StatusTooManyRequests);return};a.attempts[state]=oauthAttempt{Verifier:verifier,ExpiresAt:time.Now().Add(10*time.Minute)};a.mu.Unlock()
 	http.SetCookie(w,&http.Cookie{Name:"pb_oauth_state",Value:state,Path:"/auth",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:600})
 	callback:=strings.TrimRight(a.cfg.PublicBaseURL,"/")+"/auth/callback"
 	target:=strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/authorize"
@@ -85,6 +85,7 @@ func(a *SupabaseAuth)Callback(w http.ResponseWriter,r *http.Request){
 	http.Redirect(w,r,"/dashboard",http.StatusSeeOther)
 }
 func(a *SupabaseAuth)Logout(w http.ResponseWriter,r *http.Request){
+	if cookie,err:=r.Cookie(a.cookieName());err==nil{if tokens,openErr:=a.open(cookie.Value);openErr==nil{req,reqErr:=http.NewRequestWithContext(r.Context(),http.MethodPost,strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/logout",nil);if reqErr==nil{req.Header.Set("apikey",a.cfg.PublishableKey);req.Header.Set("Authorization","Bearer "+tokens.AccessToken);if resp,doErr:=a.client.Do(req);doErr==nil{_ = resp.Body.Close()}}}}
 	http.SetCookie(w,&http.Cookie{Name:a.cookieName(),Value:"",Path:"/",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:-1})
 	http.Redirect(w,r,"/",http.StatusSeeOther)
 }
@@ -119,7 +120,13 @@ func(a *SupabaseAuth)refresh(ctx context.Context,refresh,providerAccess,provider
 }
 func discordIdentity(user authUser)string{
 	for _,source:=range []map[string]any{user.AppMetadata,user.UserMetadata}{
-		for _,key:=range []string{"provider_id","sub","discord_id"}{if value,ok:=source[key].(string);ok&&validSnowflake(value){return value}}
+		for _,key:=range []string{"provider_id","sub","discord_id"}{
+			switch value:=source[key].(type){
+			case string: if validSnowflake(value){return value}
+			case json.Number: if validSnowflake(value.String()){return value.String()}
+			case float64: candidate:=strconv.FormatInt(int64(value),10);if validSnowflake(candidate){return candidate}
+			}
+		}
 	}
 	for _,identity:=range user.Identities{if identity.Provider=="discord"{if validSnowflake(identity.ID){return identity.ID};if value,ok:=identity.IdentityData["sub"].(string);ok&&validSnowflake(value){return value}}}
 	return ""
