@@ -67,7 +67,7 @@ func New(input Input, now time.Time) (Application, error) {
 	}, nil
 }
 
-func (a *Application) Decide(actorID string, isGlobalOwner bool, now time.Time) error {
+func (a *Application) Deny(actorID string, isGlobalOwner bool, now time.Time) error {
 	if !isGlobalOwner { return ErrOwnerOnly }
 	if a == nil || a.Status != StatusPending { return ErrAlreadyDecided }
 	return a.DecideAt(actorID, true, now)
