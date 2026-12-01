@@ -32,6 +32,9 @@ func main(){
 	session,err:=discord.NewSession(cfg.DiscordToken);if err!=nil{logger.Error("Discord session initialization failed","error",err);os.Exit(1)}
 	registry:=discord.NewRegistry(cfg.CommandPrefix)
 	if err:=discord.RegisterCoreCommands(registry);err!=nil{logger.Error("command registration failed","error",err);os.Exit(1)}
+	if err:=discord.RegisterProgrammingCommands(registry);err!=nil{logger.Error("programming command registration failed","error",err);os.Exit(1)}
+	if err:=discord.RegisterCommunityCommands(registry);err!=nil{logger.Error("community command registration failed","error",err);os.Exit(1)}
+	if err:=discord.RegisterModerationCommands(registry,cfg.OwnerDiscordID);err!=nil{logger.Error("moderation command registration failed","error",err);os.Exit(1)}
 	inviteService:=applications.New(db,applications.NewHTTPInviteVerifier(cfg.DiscordToken),cfg.OwnerDiscordID,cfg.OwnerGuildID)
 	inviteDeps:=discord.InviteDependencies{Service:inviteService,OwnerDiscordID:cfg.OwnerDiscordID,ApplicationChannelID:cfg.ApplicationChannelID,DiscordApplicationID:cfg.DiscordApplicationID}
 	if err:=discord.RegisterInviteRequest(registry,inviteDeps);err!=nil{logger.Error("invite command registration failed","error",err);os.Exit(1)}
