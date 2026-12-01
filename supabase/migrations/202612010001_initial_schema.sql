@@ -129,3 +129,37 @@ create policy "staff update tickets" on public.modmail_tickets for update to aut
 create policy "staff read messages" on public.modmail_messages for select to authenticated using (public.has_guild_role(guild_id, array['owner','admin','moderator']));
 create policy "staff send messages" on public.modmail_messages for insert to authenticated with check (public.has_guild_role(guild_id, array['owner','admin','moderator']));
 create policy "admins read audit" on public.audit_events for select to authenticated using (public.has_guild_role(guild_id, array['owner','admin']));
+
+
+-- Global authorization requests are not tenant-readable by ordinary users.
+-- Only the trusted Go service (service-role connection) may read or mutate them.
+create table if not exists public.guild_applications (
+  application_id uuid primary key default gen_random_uuid(),
+  applicant_discord_id text not null,
+  invite_url text not null,
+  target_guild_id text not null,
+  claimed_member_count integer not null check (claimed_member_count between 0 and 100000000),
+  status text not null default 'pending' check (status in ('pending','approved','denied','expired')),
+  decided_by_discord_id text,
+  decided_at timestamptz,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create unique index if not exists guild_applications_one_pending_per_guild
+  on public.guild_applications(target_guild_id) where status='pending';
+create index if not exists guild_applications_pending_created_idx
+  on public.guild_applications(created_at) where status='pending';
+alter table public.guild_applications enable row level security;
+
+create table if not exists public.approved_guilds (
+  guild_id text primary key,
+  application_id uuid not null unique references public.guild_applications(application_id),
+  approved_by_discord_id text not null,
+  approved_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
+alter table public.approved_guilds enable row level security;
+
+-- These tables intentionally have no authenticated-user policies. The
+-- application workflow is global-owner-only and runs through the trusted
+-- backend, never directly from browser JavaScript.
