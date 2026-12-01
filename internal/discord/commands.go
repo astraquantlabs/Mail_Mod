@@ -53,7 +53,7 @@ func(r *Registry)HandleMessage(ctx context.Context,s *discordgo.Session,m *disco
 	if command.StaffOnly||command.RequiredPermission!=0{
 		permissions,err:=s.State.UserChannelPermissions(m.Author.ID,m.ChannelID)
 		required:=command.RequiredPermission;if required==0{required=discordgo.PermissionManageGuild}
-		if err!=nil||permissions&required!=required{_,_ = s.ChannelMessageSend(m.ChannelID,"You do not have the required Discord permissions for this command.");return nil}
+		if err!=nil||int64(permissions)&required!=required{_,_ = s.ChannelMessageSend(m.ChannelID,"You do not have the required Discord permissions for this command.");return nil}
 	}
 	handlerCtx,cancel:=context.WithTimeout(ctx,15*time.Second);defer cancel()
 	return command.Handler(handlerCtx,s,m,fields[1:])
