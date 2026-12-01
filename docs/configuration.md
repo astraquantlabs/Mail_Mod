@@ -14,7 +14,6 @@ The Go application reads environment variables at startup. Locally, copy `.env.e
 - `SUPABASE_URL`: project URL.
 - `SUPABASE_PUBLISHABLE_KEY`: publishable key; it is not an authorization control.
 - `SUPABASE_SECRET_KEY`: server-only privileged key. Never expose it to browser code. It bypasses RLS; do not use it for ordinary user-scoped data reads/writes.
-- `SUPABASE_JWKS_URL` and `SUPABASE_JWT_ISSUER`: token verification metadata.
 - `SUPABASE_DB_URL`: server-only PostgreSQL connection string; require TLS.
 
 Configure Discord as the Supabase Auth provider. The Discord OAuth client secret belongs in Supabase's provider configuration, not this repository. Supabase handles the provider callback. The app must validate Supabase-issued user tokens and enforce owner/guild authorization server-side.
@@ -31,3 +30,5 @@ The runner is a separate service. Never execute submitted code in the bot/dashbo
 
 ## Secrets
 Never commit `.env`, tokens, OAuth secrets, database passwords, session secrets, or runner keys. Rotate any credential that is exposed. The Supabase secret key bypasses RLS and is highly privileged.
+
+The current Go dashboard validates access tokens with Supabase Auth's `/auth/v1/user` endpoint. It does not need the Supabase secret key or a separate JWKS URL in its runtime environment. Do not add a service-role key unless a later, explicitly reviewed server-only operation requires it.
