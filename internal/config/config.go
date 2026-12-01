@@ -146,7 +146,14 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	return cfg, nil
 }
 
-func validateDatabaseURL(raw string) error {\n parsed, err := url.ParseRequestURI(raw)\n if err != nil || parsed.Host == "" || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") { return fmt.Errorf("SUPABASE_DB_URL must be a PostgreSQL connection URL") }\n if parsed.Query().Get("sslmode") != "require" && parsed.Query().Get("sslmode") != "verify-ca" && parsed.Query().Get("sslmode") != "verify-full" { return fmt.Errorf("SUPABASE_DB_URL must require TLS with sslmode=require or stronger") }\n return nil\n}\n\nfunc validateURL(key, raw string, httpsOnly bool) error {
+func validateDatabaseURL(raw string) error {
+ parsed, err := url.ParseRequestURI(raw)
+ if err != nil || parsed.Host == "" || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") { return fmt.Errorf("SUPABASE_DB_URL must be a PostgreSQL connection URL") }
+ if parsed.Query().Get("sslmode") != "require" && parsed.Query().Get("sslmode") != "verify-ca" && parsed.Query().Get("sslmode") != "verify-full" { return fmt.Errorf("SUPABASE_DB_URL must require TLS with sslmode=require or stronger") }
+ return nil
+}
+
+func validateURL(key, raw string, httpsOnly bool) error {
 	parsed, err := url.ParseRequestURI(raw)
 	if err != nil || parsed.Host == "" {
 		return fmt.Errorf("%s must be an absolute URL", key)
