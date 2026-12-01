@@ -136,7 +136,7 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	if err := validateURL("SUPABASE_JWKS_URL", cfg.SupabaseJWKSURL, true); err != nil { return Config{}, err }
 	if err := validateURL("SUPABASE_JWT_ISSUER", cfg.SupabaseJWTIssuer, true); err != nil { return Config{}, err }
 	if err := validateURL("PUBLIC_BASE_URL", cfg.PublicBaseURL, cfg.AppEnv == "production"); err != nil { return Config{}, err }
-	if err := validateURL("SUPABASE_DB_URL", cfg.SupabaseDatabaseURL, true); err != nil { return Config{}, err }
+	if err := validateDatabaseURL(cfg.SupabaseDatabaseURL); err != nil { return Config{}, err }
 	if cfg.SupabaseSecretKey == "" {
 		return Config{}, fmt.Errorf("required environment variable SUPABASE_SECRET_KEY is missing")
 	}
@@ -146,7 +146,7 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	return cfg, nil
 }
 
-func validateURL(key, raw string, httpsOnly bool) error {
+func validateDatabaseURL(raw string) error {\n parsed, err := url.ParseRequestURI(raw)\n if err != nil || parsed.Host == "" || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") { return fmt.Errorf("SUPABASE_DB_URL must be a PostgreSQL connection URL") }\n if parsed.Query().Get("sslmode") != "require" && parsed.Query().Get("sslmode") != "verify-ca" && parsed.Query().Get("sslmode") != "verify-full" { return fmt.Errorf("SUPABASE_DB_URL must require TLS with sslmode=require or stronger") }\n return nil\n}\n\nfunc validateURL(key, raw string, httpsOnly bool) error {
 	parsed, err := url.ParseRequestURI(raw)
 	if err != nil || parsed.Host == "" {
 		return fmt.Errorf("%s must be an absolute URL", key)
