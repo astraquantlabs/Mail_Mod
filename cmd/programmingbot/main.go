@@ -43,6 +43,7 @@ func main(){
 	})
 	policy:=discord.GuildPolicy{Store:db,Client:discord.SessionGuildClient{Session:session}}
 	session.AddHandler(func(s *discordgo.Session,g *discordgo.GuildCreate){if g==nil||g.Guild==nil{return};if err:=policy.HandleGuildJoin(ctx,g.ID);err!=nil{logger.Warn("guild rejected by allowlist","guild_id",g.ID,"error",err);return};approved,err:=db.IsGuildApproved(ctx,g.ID);if err==nil&&approved{if err:=db.MarkGuildInstalled(ctx,g.ID,g.Name);err!=nil{logger.Warn("could not mark approved guild installed","guild_id",g.ID,"error",err)}}})
+	session.AddHandler(func(s *discordgo.Session,g *discordgo.GuildDelete){if g==nil||g.ID==""||g.Unavailable{return};if err:=db.MarkGuildUninstalled(ctx,g.ID);err!=nil{logger.Warn("could not mark removed guild uninstalled","guild_id",g.ID,"error",err)}})
 	if err:=session.Open();err!=nil{logger.Error("Discord gateway connection failed","error",err);os.Exit(1)}
 	defer session.Close()
 	logger.Info("Programming Bot connected","guilds",len(session.State.Guilds))
