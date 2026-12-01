@@ -15,8 +15,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-\t"strconv"
-\t"github.com/astraquantlabs/Program_bot-/internal/domain"
+	"strconv"
+	"github.com/astraquantlabs/Program_bot-/internal/domain"
 	"strings"
 	"sync"
 	"time"
@@ -112,7 +112,7 @@ func(a *SupabaseAuth)refresh(ctx context.Context,refresh,providerAccess,provider
 	var result tokenResponse;if err:=json.NewDecoder(io.LimitReader(resp.Body,1<<20)).Decode(&result);err!=nil{return tokenSet{},err}
 	if result.AccessToken==""||result.RefreshToken==""{return tokenSet{},errors.New("refresh response omitted tokens")}
 	if result.ProviderToken==""{result.ProviderToken=providerAccess};if result.ProviderRefreshToken==""{result.ProviderRefreshToken=providerRefresh}
-\treturn tokenSet{AccessToken:result.AccessToken,RefreshToken:result.RefreshToken,ProviderToken:result.ProviderToken,ProviderRefreshToken:result.ProviderRefreshToken,ExpiresAt:time.Now().Add(time.Duration(result.ExpiresIn)*time.Second).Unix()},nil
+	return tokenSet{AccessToken:result.AccessToken,RefreshToken:result.RefreshToken,ProviderToken:result.ProviderToken,ProviderRefreshToken:result.ProviderRefreshToken,ExpiresAt:time.Now().Add(time.Duration(result.ExpiresIn)*time.Second).Unix()},nil
 }
 func discordIdentity(user authUser)string{
 	for _,source:=range []map[string]any{user.AppMetadata,user.UserMetadata}{
