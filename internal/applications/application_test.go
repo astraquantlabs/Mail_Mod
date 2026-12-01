@@ -37,3 +37,13 @@ func TestExpiredApplicationCannotBeDecided(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if err := app.DecideAt("owner", true, app.ExpiresAt); err == nil { t.Fatal("expired application must not be approved") }
 }
+
+func TestNewApplicationRejectsArbitraryDiscordDomainPath(t *testing.T) {
+	_, err := New(Input{ApplicantID:"123456789012345678", InviteURL:"https://discord.com/redirect/attacker", TargetGuildID:"234567890123456789", ClaimedMemberCount:10}, time.Now())
+	if err == nil { t.Fatal("only actual Discord invite paths should be accepted") }
+}
+
+func TestNewApplicationAcceptsCanonicalDiscordComInvite(t *testing.T) {
+	_, err := New(Input{ApplicantID:"123456789012345678", InviteURL:"https://discord.com/invite/ExampleCode", TargetGuildID:"234567890123456789", ClaimedMemberCount:10}, time.Now())
+	if err != nil { t.Fatalf("canonical Discord invite rejected: %v", err) }
+}
