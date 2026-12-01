@@ -22,6 +22,9 @@ func main(){
 	registry:=discord.NewRegistry(cfg.CommandPrefix)
 	if err:=discord.RegisterCoreCommands(registry);err!=nil{logger.Error("command registration failed","error",err);os.Exit(1)}
 	session.AddHandler(func(s *discordgo.Session,m *discordgo.MessageCreate){
+		if m==nil||m.GuildID==""{return}
+		approved,lookupErr:=db.IsGuildApproved(ctx,m.GuildID)
+		if lookupErr!=nil||!approved{return}
 		if err:=registry.HandleMessage(discord.WithOwnerID(context.Background(),cfg.OwnerDiscordID),s,m);err!=nil{logger.Warn("command handler failed","error",err)}
 	})
 	policy:=discord.GuildPolicy{Store:db,Client:discord.SessionGuildClient{Session:session}}
