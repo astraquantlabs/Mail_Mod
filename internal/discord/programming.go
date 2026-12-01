@@ -21,7 +21,7 @@ func RegisterProgrammingCommands(r *Registry)error{
 			formatted,err:=json.MarshalIndent(value,"","  ");if err!=nil{return err}
 			output:=string(formatted);if len(output)>1800{output=output[:1800]+"\n... output truncated"}
 			output=strings.ReplaceAll(output,"```","``\u200b`")
-			_,err=s.ChannelMessageSend(m.ChannelID,"\`\`\`json\n"+output+"\n\`\`\`");return err
+			_,err=s.ChannelMessageSend(m.ChannelID,"```json\n"+output+"\n```");return err
 		}},
 		{Name:"snowflake",Aliases:[]string{"snowflakeinfo"},Description:"Decode a Discord snowflake timestamp.",Usage:"!snowflake [ID]",Category:"Programming",Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,args []string)error{
 			if len(args)!=1{_,err:=s.ChannelMessageSend(m.ChannelID,"Usage: !snowflake [Discord ID]");return err}
