@@ -19,7 +19,6 @@ import (
 	"strconv"
 	"github.com/astraquantlabs/Program_bot-/internal/domain"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -35,12 +34,9 @@ type AuthConfig struct {
 	AllowedOrigins string
 }
 type tokenSet struct { AccessToken string `json:"access_token"`; RefreshToken string `json:"refresh_token"`; ProviderToken string `json:"provider_token"`; ProviderRefreshToken string `json:"provider_refresh_token"`; ExpiresAt int64 `json:"expires_at"` }
-type oauthAttempt struct { Verifier string; ExpiresAt time.Time }
 type SupabaseAuth struct {
 	cfg AuthConfig
 	client *http.Client
-	mu sync.Mutex
-	attempts map[string]oauthAttempt
 }
 
 type authUser struct {
@@ -51,27 +47,24 @@ type authUser struct {
 }
 type tokenResponse struct { AccessToken string `json:"access_token"`; RefreshToken string `json:"refresh_token"`; ExpiresIn int64 `json:"expires_in"`; ProviderToken string `json:"provider_token"`; ProviderRefreshToken string `json:"provider_refresh_token"`; User authUser `json:"user"` }
 
-func NewSupabaseAuth(cfg AuthConfig)*SupabaseAuth{return &SupabaseAuth{cfg:cfg,client:&http.Client{Timeout:12*time.Second},attempts:make(map[string]oauthAttempt)}}
+func NewSupabaseAuth(cfg AuthConfig)*SupabaseAuth{return &SupabaseAuth{cfg:cfg,client:&http.Client{Timeout:12*time.Second}}}
 
 func(a *SupabaseAuth)Login(w http.ResponseWriter,r *http.Request){
-	state,err:=randomToken(32);if err!=nil{http.Error(w,"Unable to start sign-in.",500);return}
 	verifier,err:=randomToken(48);if err!=nil{http.Error(w,"Unable to start sign-in.",500);return}
 	challengeBytes:=sha256.Sum256([]byte(verifier));challenge:=base64.RawURLEncoding.EncodeToString(challengeBytes[:])
-	a.mu.Lock();for key,value:=range a.attempts{if time.Now().After(value.ExpiresAt){delete(a.attempts,key)}};if len(a.attempts)>=2048{a.mu.Unlock();http.Error(w,"Too many sign-in attempts. Try again shortly.",http.StatusTooManyRequests);return};a.attempts[state]=oauthAttempt{Verifier:verifier,ExpiresAt:time.Now().Add(10*time.Minute)};a.mu.Unlock()
-	http.SetCookie(w,&http.Cookie{Name:"pb_oauth_state",Value:state,Path:"/auth",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:600})
+	http.SetCookie(w,&http.Cookie{Name:"pb_pkce_verifier",Value:verifier,Path:"/auth",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:600})
 	callback:=strings.TrimRight(a.cfg.PublicBaseURL,"/")+"/auth/callback"
 	target:=strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/authorize"
-	q:=url.Values{};q.Set("provider","discord");q.Set("redirect_to",callback);q.Set("state",state);q.Set("code_challenge",challenge);q.Set("code_challenge_method","s256");q.Set("scopes","identify guilds")
+	q:=url.Values{};q.Set("provider","discord");q.Set("redirect_to",callback);q.Set("code_challenge",challenge);q.Set("code_challenge_method","s256");q.Set("scopes","identify guilds")
 	http.Redirect(w,r,target+"?"+q.Encode(),http.StatusFound)
 }
 func(a *SupabaseAuth)Callback(w http.ResponseWriter,r *http.Request){
 	if providerErr:=r.URL.Query().Get("error");providerErr!=""{http.Error(w,"Discord sign-in was not completed.",http.StatusUnauthorized);return}
-	state:=r.URL.Query().Get("state");cookie,err:=r.Cookie("pb_oauth_state")
-	if err!=nil||state==""||subtle.ConstantTimeCompare([]byte(state),[]byte(cookie.Value))!=1{http.Error(w,"Invalid OAuth state.",http.StatusBadRequest);return}
-	a.mu.Lock();attempt,ok:=a.attempts[state];delete(a.attempts,state);for key,value:=range a.attempts{if time.Now().After(value.ExpiresAt){delete(a.attempts,key)}};a.mu.Unlock()
-	if !ok||time.Now().After(attempt.ExpiresAt){http.Error(w,"OAuth attempt expired.",http.StatusBadRequest);return}
+	verifierCookie,err:=r.Cookie("pb_pkce_verifier")
+	http.SetCookie(w,&http.Cookie{Name:"pb_pkce_verifier",Value:"",Path:"/auth",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:-1})
+	if err!=nil||verifierCookie.Value==""{http.Error(w,"The sign-in verification cookie is missing. Restart sign-in.",http.StatusBadRequest);return}
 	code:=r.URL.Query().Get("code");if code==""{http.Error(w,"Missing OAuth authorization code.",http.StatusBadRequest);return}
-	payload,_:=json.Marshal(map[string]string{"auth_code":code,"code_verifier":attempt.Verifier})
+	payload,_:=json.Marshal(map[string]string{"auth_code":code,"code_verifier":verifierCookie.Value})
 	req,err:=http.NewRequestWithContext(r.Context(),http.MethodPost,strings.TrimRight(a.cfg.SupabaseURL,"/")+"/auth/v1/token?grant_type=pkce",bytes.NewReader(payload))
 	if err!=nil{http.Error(w,"Sign-in exchange failed.",500);return}
 	req.Header.Set("Content-Type","application/json");req.Header.Set("apikey",a.cfg.PublishableKey)
@@ -81,7 +74,6 @@ func(a *SupabaseAuth)Callback(w http.ResponseWriter,r *http.Request){
 	sealed,err:=a.seal(tokenSet{AccessToken:tokens.AccessToken,RefreshToken:tokens.RefreshToken,ProviderToken:tokens.ProviderToken,ProviderRefreshToken:tokens.ProviderRefreshToken,ExpiresAt:time.Now().Add(time.Duration(tokens.ExpiresIn)*time.Second).Unix()})
 	if err!=nil{http.Error(w,"Unable to create secure session.",500);return}
 	http.SetCookie(w,&http.Cookie{Name:a.cookieName(),Value:sealed,Path:"/",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:60*60*24*30})
-	http.SetCookie(w,&http.Cookie{Name:"pb_oauth_state",Value:"",Path:"/auth",HttpOnly:true,Secure:a.cfg.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:-1})
 	http.Redirect(w,r,"/dashboard",http.StatusSeeOther)
 }
 func(a *SupabaseAuth)Logout(w http.ResponseWriter,r *http.Request){
