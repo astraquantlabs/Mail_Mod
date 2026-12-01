@@ -22,7 +22,7 @@ func RegisterProgrammingCommands(r *Registry) error {
 			Name: "json", Aliases: []string{"jsonformat"}, Description: "Validate and pretty-print JSON.",
 			Usage: "!json { ... }", Category: "Programming",
 			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
-				raw := strings.TrimSpace(strings.Join(args, " "))
+				raw := rawCommandArgs(m.Content)
 				if raw == "" { _, err := s.ChannelMessageSend(m.ChannelID, "Provide JSON after the command."); return err }
 				var value any
 				if err := json.Unmarshal([]byte(raw), &value); err != nil { _, sendErr := s.ChannelMessageSend(m.ChannelID, "Invalid JSON: "+err.Error()); return sendErr }
@@ -167,3 +167,9 @@ func RegisterProgrammingCommands(r *Registry) error {
 
 func cleanDiscordID(value string) string { return strings.Trim(value, "<@!#>") }
 func mustSnowflake(value string) uint64 { id, _ := strconv.ParseUint(value, 10, 64); return id }
+
+func rawCommandArgs(content string) string {
+	_, args, found := strings.Cut(strings.TrimSpace(content), " ")
+	if !found { return "" }
+	return strings.TrimSpace(args)
+}
