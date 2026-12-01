@@ -17,6 +17,7 @@ type Command struct {
 	Category string
 	OwnerOnly bool
 	StaffOnly bool
+	RequiredPermission int64
 	Handler func(context.Context,*discordgo.Session,*discordgo.MessageCreate,[]string) error
 }
 type Registry struct { prefix string; commands map[string]Command }
@@ -48,8 +49,10 @@ func(r *Registry)HandleMessage(ctx context.Context,s *discordgo.Session,m *disco
 	if command.OwnerOnly&&m.Author.ID!=ownerIDFromContext(ctx){
 		_,_ = s.ChannelMessageSend(m.ChannelID,"This command is restricted to the bot owner.");return nil
 	}
-	if command.StaffOnly&&(m.Member==nil||m.Member.Permissions&discordgo.PermissionManageGuild==0){
-		_,_ = s.ChannelMessageSend(m.ChannelID,"You need Manage Server permission to use this command.");return nil
+	if command.StaffOnly||command.RequiredPermission!=0{
+		permissions,err:=s.State.UserChannelPermissions(m.Author.ID,m.ChannelID)
+		required:=command.RequiredPermission;if required==0{required=discordgo.PermissionManageGuild}
+		if err!=nil||permissions&required!=required{_,_ = s.ChannelMessageSend(m.ChannelID,"You do not have the required Discord permissions for this command.");return nil}
 	}
 	handlerCtx,cancel:=context.WithTimeout(ctx,15*time.Second);defer cancel()
 	return command.Handler(handlerCtx,s,m,fields[1:])
