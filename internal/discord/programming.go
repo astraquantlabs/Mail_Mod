@@ -134,7 +134,8 @@ func RegisterProgrammingCommands(r *Registry) error {
 					_, err := s.ChannelMessageSend(m.ChannelID, "Usage: !pep [PEP number]")
 					return err
 				}
-				_, err := s.ChannelMessageSend(m.ChannelID, "Python Enhancement Proposal "+args[0]+": https://peps.python.org/pep-"+fmt.Sprintf("%04s", args[0])+"/")
+				number, _ := strconv.Atoi(args[0])
+				_, err := s.ChannelMessageSend(m.ChannelID, "Python Enhancement Proposal "+args[0]+": https://peps.python.org/pep-"+fmt.Sprintf("%04d", number)+"/")
 				return err
 			},
 		},
