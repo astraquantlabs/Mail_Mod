@@ -5,7 +5,7 @@ import (
 	"html/template"
 	"net/http"
 	"strings"
-\t"github.com/astraquantlabs/Program_bot-/internal/domain"
+	"github.com/astraquantlabs/Program_bot-/internal/domain"
 )
 
 type Identity struct { UserID string; DiscordUserID string; GlobalOwner bool; AccessToken string; DiscordAccessToken string }
