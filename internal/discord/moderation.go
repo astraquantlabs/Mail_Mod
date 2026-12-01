@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bwmarrin/discordgo"
 )
@@ -30,8 +31,8 @@ func RegisterModerationCommands(r *Registry,ownerID string)error{
 		{Name:"purge",Aliases:[]string{"clear"},Description:"Bulk-delete recent messages in this channel.",Usage:"!purge [2-100]",Category:"Moderation",StaffOnly:true,RequiredPermission:discordgo.PermissionManageMessages,Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,args []string)error{
 			limit:=50;if len(args)>0{value,err:=strconv.Atoi(args[0]);if err!=nil||value<2||value>100{_,sendErr:=s.ChannelMessageSend(m.ChannelID,"Choose a message count from 2 to 100.");return sendErr};limit=value}
 			messages,err:=s.ChannelMessages(m.ChannelID,limit,"","","");if err!=nil{return err}
-			ids:=make([]string,0,len(messages));for _,message:=range messages{ids=append(ids,message.ID)}
-			if len(ids)==0{_,err:=s.ChannelMessageSend(m.ChannelID,"No messages were found.");return err}
+			ids:=make([]string,0,len(messages));for _,message:=range messages{if time.Since(message.Timestamp)<14*24*time.Hour{ids=append(ids,message.ID)}}
+			if len(ids)==0{_,err:=s.ChannelMessageSend(m.ChannelID,"No eligible recent messages were found.");return err}
 			if len(ids)==1{err=s.ChannelMessageDelete(m.ChannelID,ids[0])}else{err=s.ChannelMessagesBulkDelete(m.ChannelID,ids)}
 			if err!=nil{return err}
 			_,err=s.ChannelMessageSend(m.ChannelID,fmt.Sprintf("Deleted %d recent messages.",len(ids)));return err
