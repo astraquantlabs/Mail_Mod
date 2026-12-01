@@ -18,7 +18,7 @@ create table if not exists public.guild_memberships (
  guild_id text not null references public.bot_guilds(guild_id) on delete cascade,
  discord_user_id text not null check (discord_user_id ~ '^[0-9]{17,20}$'),
  role text not null check (role in ('owner','administrator','staff','member')),
- can_manage boolean not null default false, verified_at timestamptz not null default now(),
+ can_manage boolean not null default false, source text not null default 'discord' check (source in ('discord','manual')), verified_at timestamptz not null default now(),
  primary key (user_id,guild_id)
 );
 create index if not exists guild_memberships_guild_idx on public.guild_memberships(guild_id);
