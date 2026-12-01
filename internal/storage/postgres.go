@@ -119,3 +119,9 @@ func(p *Postgres)RevokeGuild(ctx context.Context,guildID,ownerDiscordID string)e
 	_,err=tx.Exec(ctx,`insert into public.audit_events(actor_discord_id,guild_id,event_type) values($1,$2,'guild_revoked')`,ownerDiscordID,guildID)
 	if err!=nil{return err};return tx.Commit(ctx)
 }
+
+func(p *Postgres)MarkGuildUninstalled(ctx context.Context,guildID string)error{
+	_,err:=p.pool.Exec(ctx,`update public.bot_guilds set installed=false,updated_at=now() where guild_id=$1`,guildID)
+	if err!=nil{return fmt.Errorf("mark guild uninstalled: %w",err)}
+	return nil
+}
