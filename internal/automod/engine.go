@@ -31,6 +31,7 @@ type CategoryConfig struct {
 }
 
 type Config struct {
+	Enabled bool
 	Policy Policy
 	Spam CategoryConfig
 	Mentions CategoryConfig
@@ -66,6 +67,7 @@ type Result struct {
 
 func DefaultConfig() Config {
 	return Config{
+		Enabled: true,
 		Policy: PolicyConservative,
 		Spam: CategoryConfig{Enabled:true, Threshold:4, WindowSeconds:10},
 		Mentions: CategoryConfig{Enabled:true, Threshold:8, WindowSeconds:10},
@@ -77,7 +79,7 @@ func DefaultConfig() Config {
 // bounded event-window service; callers provide its computed counters.
 func Evaluate(cfg Config, event Event) Result {
 	out := Result{GuildID:event.GuildID, UserID:event.UserID, Decision:DecisionAllow}
-	if event.GuildID == "" || event.UserID == "" { return out }
+	if event.GuildID == "" || event.UserID == "" || !cfg.Enabled { return out }
 	if contains(cfg.ExemptChannelIDs, event.ChannelID) || intersects(cfg.ExemptRoleIDs, event.RoleIDs) {
 		return out
 	}
