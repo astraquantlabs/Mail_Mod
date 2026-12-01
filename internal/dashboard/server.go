@@ -30,7 +30,7 @@ var shell=template.Must(template.New("shell").Parse(\`<!doctype html><html lang=
 func New(auth Authenticator,guilds GuildAuthorizer,directory GuildDirectory,settings SettingsStore)*Server{return &Server{auth:auth,guilds:guilds,directory:directory,settings:settings,template:shell}}
 func(s *Server)Handler()http.Handler{
 	mux:=http.NewServeMux()
-	mux.Handle("GET /static/",http.StripPrefix("/static/",http.FileServer(http.FS(staticFiles))))
+	mux.Handle("GET /static/",http.FileServer(http.FS(staticFiles)))
 	mux.HandleFunc("GET /healthz",func(w http.ResponseWriter,r *http.Request){w.Header().Set("Content-Type","text/plain; charset=utf-8");w.WriteHeader(200);_,_=w.Write([]byte("ok"))})
 	mux.HandleFunc("GET /",s.home)
 	mux.HandleFunc("GET /auth/login",func(w http.ResponseWriter,r *http.Request){if a,ok:=s.auth.(*SupabaseAuth);ok{a.Login(w,r);return};http.Error(w,"Authentication is not configured.",503)})
