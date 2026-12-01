@@ -30,7 +30,7 @@ create table if not exists public.guild_settings (
 create table if not exists public.applications (
  application_id uuid primary key default gen_random_uuid(),
  applicant_discord_id text not null check (applicant_discord_id ~ '^[0-9]{17,20}$'),
- invite_url text not null, target_guild_id text not null check (target_guild_id ~ '^[0-9]{17,20}$'),
+ invite_url text not null, target_guild_name text not null default '', target_guild_id text not null check (target_guild_id ~ '^[0-9]{17,20}$'),
  claimed_member_count integer not null check (claimed_member_count >= 0),
  verified_member_count integer check (verified_member_count >= 0),
  status text not null default 'pending' check (status in ('pending','approved','denied','expired')),
