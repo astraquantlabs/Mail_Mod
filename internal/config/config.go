@@ -12,63 +12,106 @@ const ApplicationChannelID = "1574044677399912468"
 var discordIDPattern = regexp.MustCompile(`^[0-9]{17,20}$`)
 
 type Config struct {
-	DiscordToken         string
-	OwnerDiscordID       string
-	OwnerGuildID         string
-	DiscordClientID      string
-	DiscordClientSecret  string
-	DiscordRedirectURL   string
-	SessionSecret        string
-	Prefix               string
-	DashboardAddr        string
-	SQLitePath           string
-	ApplicationChannelID string
+	AppEnv                 string
+	DiscordToken           string
+	DiscordApplicationID   string
+	OwnerDiscordID         string
+	OwnerGuildID           string
+	ApplicationChannelID   string
+	CommandPrefix          string
+	PublicBaseURL          string
+	DashboardAddr          string
+	TrustedProxyCIDRs      string
+	SessionSecret          string
+	SessionCookieName      string
+	SessionCookieSecure    bool
+	SessionCookieSameSite  string
+	CSRFSecret             string
+	AllowedOrigins         string
+	SupabaseURL            string
+	SupabasePublishableKey string
+	SupabaseSecretKey      string
+	SupabaseJWKSURL        string
+	SupabaseJWTIssuer      string
+	SupabaseDatabaseURL    string
+	CodeRunnerURL          string
+	CodeRunnerAPIKey       string
+	LogLevel               string
+	ShutdownTimeout        string
+	HTTPReadTimeout        string
+	HTTPWriteTimeout       string
+	HTTPIdleTimeout        string
 }
 
-// Load reads runtime configuration from the process environment.
+// Load reads process environment after optionally loading a local .env file.
+// Missing .env is normal in hosted environments where variables are injected.
 func Load() (Config, error) {
-	return LoadFrom(func(key string) string { return lookupEnv(key) })
+	return LoadFrom(lookupEnv)
 }
 
-// LoadFrom is separated from os.Getenv to make configuration validation testable.
 func LoadFrom(getenv func(string) string) (Config, error) {
 	if getenv == nil {
 		return Config{}, fmt.Errorf("configuration environment reader is required")
 	}
-	cfg := Config{
-		DiscordToken:         strings.TrimSpace(getenv("DISCORD_TOKEN")),
-		OwnerDiscordID:       strings.TrimSpace(getenv("OWNER_DISCORD_ID")),
-		OwnerGuildID:         strings.TrimSpace(getenv("OWNER_GUILD_ID")),
-		DiscordClientID:      strings.TrimSpace(getenv("DISCORD_CLIENT_ID")),
-		DiscordClientSecret:  strings.TrimSpace(getenv("DISCORD_CLIENT_SECRET")),
-		DiscordRedirectURL:   strings.TrimSpace(getenv("DISCORD_REDIRECT_URL")),
-		SessionSecret:        getenv("SESSION_SECRET"),
-		Prefix:               strings.TrimSpace(getenv("COMMAND_PREFIX")),
-		DashboardAddr:        strings.TrimSpace(getenv("DASHBOARD_ADDR")),
-		SQLitePath:           strings.TrimSpace(getenv("SQLITE_PATH")),
-		ApplicationChannelID: ApplicationChannelID,
+	get := func(key, fallback string) string {
+		value := strings.TrimSpace(getenv(key))
+		if value == "" { return fallback }
+		return value
 	}
+	cfg := Config{
+		AppEnv: get("APP_ENV", "development"),
+		DiscordToken: get("DISCORD_TOKEN", ""),
+		DiscordApplicationID: get("DISCORD_APPLICATION_ID", ""),
+		OwnerDiscordID: get("OWNER_DISCORD_ID", ""),
+		OwnerGuildID: get("OWNER_GUILD_ID", ""),
+		ApplicationChannelID: get("APPLICATION_CHANNEL_ID", ApplicationChannelID),
+		CommandPrefix: get("COMMAND_PREFIX", "!"),
+		PublicBaseURL: get("PUBLIC_BASE_URL", "http://localhost:8080"),
+		DashboardAddr: get("DASHBOARD_ADDR", "127.0.0.1:8080"),
+		TrustedProxyCIDRs: get("TRUSTED_PROXY_CIDRS", ""),
+		SessionSecret: get("SESSION_SECRET", ""),
+		SessionCookieName: get("SESSION_COOKIE_NAME", "programming_bot_session"),
+		SessionCookieSecure: strings.EqualFold(get("SESSION_COOKIE_SECURE", "false"), "true"),
+		SessionCookieSameSite: get("SESSION_COOKIE_SAME_SITE", "lax"),
+		CSRFSecret: get("CSRF_SECRET", ""),
+		AllowedOrigins: get("ALLOWED_ORIGINS", "http://localhost:8080"),
+		SupabaseURL: strings.TrimRight(get("SUPABASE_URL", ""), "/"),
+		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY", ""),
+		SupabaseSecretKey: get("SUPABASE_SECRET_KEY", ""),
+		SupabaseJWKSURL: get("SUPABASE_JWKS_URL", ""),
+		SupabaseJWTIssuer: get("SUPABASE_JWT_ISSUER", ""),
+		SupabaseDatabaseURL: get("SUPABASE_DB_URL", ""),
+		CodeRunnerURL: get("CODE_RUNNER_URL", ""),
+		CodeRunnerAPIKey: get("CODE_RUNNER_API_KEY", ""),
+		LogLevel: get("LOG_LEVEL", "info"),
+		ShutdownTimeout: get("SHUTDOWN_TIMEOUT", "15s"),
+		HTTPReadTimeout: get("HTTP_READ_TIMEOUT", "10s"),
+		HTTPWriteTimeout: get("HTTP_WRITE_TIMEOUT", "20s"),
+		HTTPIdleTimeout: get("HTTP_IDLE_TIMEOUT", "60s"),
+	}
+
 	required := []struct{ key, value string }{
 		{"DISCORD_TOKEN", cfg.DiscordToken},
+		{"DISCORD_APPLICATION_ID", cfg.DiscordApplicationID},
 		{"OWNER_DISCORD_ID", cfg.OwnerDiscordID},
 		{"OWNER_GUILD_ID", cfg.OwnerGuildID},
-		{"DISCORD_CLIENT_ID", cfg.DiscordClientID},
-		{"DISCORD_CLIENT_SECRET", cfg.DiscordClientSecret},
-		{"DISCORD_REDIRECT_URL", cfg.DiscordRedirectURL},
 		{"SESSION_SECRET", cfg.SessionSecret},
+		{"CSRF_SECRET", cfg.CSRFSecret},
+		{"SUPABASE_URL", cfg.SupabaseURL},
+		{"SUPABASE_PUBLISHABLE_KEY", cfg.SupabasePublishableKey},
+		{"SUPABASE_JWKS_URL", cfg.SupabaseJWKSURL},
+		{"SUPABASE_JWT_ISSUER", cfg.SupabaseJWTIssuer},
+		{"SUPABASE_DB_URL", cfg.SupabaseDatabaseURL},
 	}
 	for _, item := range required {
 		if item.value == "" {
 			return Config{}, fmt.Errorf("required environment variable %s is missing", item.key)
 		}
 	}
-	if strings.Contains(strings.ToLower(cfg.DiscordToken), "your_") || strings.Contains(strings.ToLower(cfg.DiscordToken), "placeholder") {
-		return Config{}, fmt.Errorf("DISCORD_TOKEN must contain a runtime token, not a placeholder")
-	}
 	for _, item := range []struct{ key, value string }{
+		{"DISCORD_APPLICATION_ID", cfg.DiscordApplicationID},
 		{"OWNER_DISCORD_ID", cfg.OwnerDiscordID},
 		{"OWNER_GUILD_ID", cfg.OwnerGuildID},
-		{"DISCORD_CLIENT_ID", cfg.DiscordClientID},
 	} {
 		if !discordIDPattern.MatchString(item.value) {
 			return Config{}, fmt.Errorf("%s must be a numeric Discord snowflake", item.key)
@@ -77,18 +120,42 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	if len(cfg.SessionSecret) < 32 {
 		return Config{}, fmt.Errorf("SESSION_SECRET must contain at least 32 characters")
 	}
-	redirect, err := url.ParseRequestURI(cfg.DiscordRedirectURL)
-	if err != nil || redirect.Host == "" || (redirect.Scheme != "https" && !(redirect.Scheme == "http" && (redirect.Hostname() == "localhost" || redirect.Hostname() == "127.0.0.1"))) {
-		return Config{}, fmt.Errorf("DISCORD_REDIRECT_URL must be HTTPS (HTTP is allowed only for localhost development)")
+	if len(cfg.CSRFSecret) < 32 {
+		return Config{}, fmt.Errorf("CSRF_SECRET must contain at least 32 characters")
 	}
-	if cfg.Prefix == "" {
-		cfg.Prefix = "!"
+	if cfg.SessionSecret == cfg.CSRFSecret {
+		return Config{}, fmt.Errorf("SESSION_SECRET and CSRF_SECRET must be different")
 	}
-	if cfg.DashboardAddr == "" {
-		cfg.DashboardAddr = "127.0.0.1:8080"
+	if cfg.SessionCookieSameSite != "lax" && cfg.SessionCookieSameSite != "strict" {
+		return Config{}, fmt.Errorf("SESSION_COOKIE_SAME_SITE must be lax or strict")
 	}
-	if cfg.SQLitePath == "" {
-		cfg.SQLitePath = "data/programmingbot.db"
+	if cfg.AppEnv != "development" && cfg.AppEnv != "production" {
+		return Config{}, fmt.Errorf("APP_ENV must be development or production")
+	}
+	if err := validateURL("SUPABASE_URL", cfg.SupabaseURL, true); err != nil { return Config{}, err }
+	if err := validateURL("SUPABASE_JWKS_URL", cfg.SupabaseJWKSURL, true); err != nil { return Config{}, err }
+	if err := validateURL("SUPABASE_JWT_ISSUER", cfg.SupabaseJWTIssuer, true); err != nil { return Config{}, err }
+	if err := validateURL("PUBLIC_BASE_URL", cfg.PublicBaseURL, cfg.AppEnv == "production"); err != nil { return Config{}, err }
+	if err := validateURL("SUPABASE_DB_URL", cfg.SupabaseDatabaseURL, true); err != nil { return Config{}, err }
+	if cfg.SupabaseSecretKey == "" {
+		return Config{}, fmt.Errorf("required environment variable SUPABASE_SECRET_KEY is missing")
+	}
+	if cfg.AppEnv == "production" && !cfg.SessionCookieSecure {
+		return Config{}, fmt.Errorf("SESSION_COOKIE_SECURE must be true in production")
 	}
 	return cfg, nil
+}
+
+func validateURL(key, raw string, httpsOnly bool) error {
+	parsed, err := url.ParseRequestURI(raw)
+	if err != nil || parsed.Host == "" {
+		return fmt.Errorf("%s must be an absolute URL", key)
+	}
+	if httpsOnly && parsed.Scheme != "https" {
+		return fmt.Errorf("%s must use HTTPS", key)
+	}
+	if !httpsOnly && parsed.Scheme != "https" && !(parsed.Scheme == "http" && (parsed.Hostname() == "localhost" || parsed.Hostname() == "127.0.0.1")) {
+		return fmt.Errorf("%s must use HTTPS (HTTP is allowed only for localhost development)", key)
+	}
+	return nil
 }
