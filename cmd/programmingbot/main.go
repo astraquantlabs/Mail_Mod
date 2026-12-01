@@ -11,6 +11,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/astraquantlabs/Program_bot-/internal/config"
+	"github.com/astraquantlabs/Program_bot-/internal/applications"
 	"github.com/astraquantlabs/Program_bot-/internal/dashboard"
 	"github.com/astraquantlabs/Program_bot-/internal/discord"
 	"github.com/astraquantlabs/Program_bot-/internal/storage"
@@ -31,13 +32,17 @@ func main(){
 	session,err:=discord.NewSession(cfg.DiscordToken);if err!=nil{logger.Error("Discord session initialization failed","error",err);os.Exit(1)}
 	registry:=discord.NewRegistry(cfg.CommandPrefix)
 	if err:=discord.RegisterCoreCommands(registry);err!=nil{logger.Error("command registration failed","error",err);os.Exit(1)}
+	inviteService:=applications.New(db,applications.NewHTTPInviteVerifier(cfg.DiscordToken),cfg.OwnerDiscordID,cfg.OwnerGuildID)
+	inviteDeps:=discord.InviteDependencies{Service:inviteService,OwnerDiscordID:cfg.OwnerDiscordID,ApplicationChannelID:cfg.ApplicationChannelID,DiscordApplicationID:cfg.DiscordApplicationID}
+	if err:=discord.RegisterInviteRequest(registry,inviteDeps);err!=nil{logger.Error("invite command registration failed","error",err);os.Exit(1)}
+	session.AddHandler(func(s *discordgo.Session,i *discordgo.InteractionCreate){discord.HandleApplicationInteraction(s,i,inviteDeps)})
 	session.AddHandler(func(s *discordgo.Session,m *discordgo.MessageCreate){
 		if m==nil||m.GuildID==""{return}
 		approved,lookupErr:=db.IsGuildApproved(ctx,m.GuildID);if lookupErr!=nil||!approved{return}
 		if err:=registry.HandleMessage(discord.WithOwnerID(context.Background(),cfg.OwnerDiscordID),s,m);err!=nil{logger.Warn("command handler failed","error",err)}
 	})
 	policy:=discord.GuildPolicy{Store:db,Client:discord.SessionGuildClient{Session:session}}
-	session.AddHandler(func(s *discordgo.Session,g *discordgo.GuildCreate){if g==nil||g.Guild==nil{return};if err:=policy.HandleGuildJoin(ctx,g.ID);err!=nil{logger.Warn("guild rejected by allowlist","guild_id",g.ID,"error",err)}})
+	session.AddHandler(func(s *discordgo.Session,g *discordgo.GuildCreate){if g==nil||g.Guild==nil{return};if err:=policy.HandleGuildJoin(ctx,g.ID);err!=nil{logger.Warn("guild rejected by allowlist","guild_id",g.ID,"error",err);return};approved,err:=db.IsGuildApproved(ctx,g.ID);if err==nil&&approved{if err:=db.MarkGuildInstalled(ctx,g.ID,g.Name);err!=nil{logger.Warn("could not mark approved guild installed","guild_id",g.ID,"error",err)}}})
 	if err:=session.Open();err!=nil{logger.Error("Discord gateway connection failed","error",err);os.Exit(1)}
 	defer session.Close()
 	logger.Info("Programming Bot connected","guilds",len(session.State.Guilds))
