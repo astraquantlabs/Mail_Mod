@@ -31,9 +31,9 @@ create table if not exists public.applications (
  application_id uuid primary key default gen_random_uuid(),
  applicant_discord_id text not null check (applicant_discord_id ~ '^[0-9]{17,20}$'),
  invite_url text not null, target_guild_id text not null check (target_guild_id ~ '^[0-9]{17,20}$'),
- claimed_member_count integer not null check (claimed_member_count >= 0),
+ claimed_member_count integer not null check (claimed_member_count >= 0),\n verified_member_count integer check (verified_member_count >= 0),
  status text not null default 'pending' check (status in ('pending','approved','denied','expired')),
- decided_by uuid references auth.users(id) on delete set null, decided_at timestamptz,
+ decided_by uuid references auth.users(id) on delete set null, decided_by_discord_id text, decided_at timestamptz,
  expires_at timestamptz not null, created_at timestamptz not null default now()
 );
 create index if not exists applications_status_created_idx on public.applications(status,created_at desc);
@@ -46,7 +46,19 @@ create table if not exists public.audit_events (
 );
 create index if not exists audit_events_guild_created_idx on public.audit_events(guild_id,created_at desc);
 
-create or replace function public.is_global_owner()
+
+create or replace function public.ensure_guild_settings_row()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+ insert into public.guild_settings(guild_id) values (new.guild_id) on conflict(guild_id) do nothing;
+ return new;
+end;
+$;
+drop trigger if exists bot_guilds_create_settings on public.bot_guilds;
+create trigger bot_guilds_create_settings after insert on public.bot_guilds
+for each row execute function public.ensure_guild_settings_row();
+\ncreate or replace function public.is_global_owner()
 returns boolean language sql stable security definer set search_path = ''
 as $$ select exists(select 1 from public.global_owners go where go.user_id=(select auth.uid())); $$;
 
