@@ -12,3 +12,25 @@ type GuildSummary struct {
 	ID string
 	Name string
 }
+
+type ApplicationSummary struct {
+	ID string
+	ApplicantDiscordID string
+	InviteURL string
+	GuildID string
+	GuildName string
+	ClaimedMembers int
+	VerifiedMembers int
+	Status string
+	CreatedAt string
+	ExpiresAt string
+}
+
+type AuditSummary struct {
+	ID string
+	ActorDiscordID string
+	GuildID string
+	EventType string
+	Details string
+	CreatedAt string
+}
