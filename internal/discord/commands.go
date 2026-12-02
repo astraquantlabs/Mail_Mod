@@ -97,6 +97,6 @@ func RegisterCoreCommands(r *Registry)error{
 }
 func NewSession(token string)(*discordgo.Session,error){
 	s,err:=discordgo.New("Bot "+token);if err!=nil{return nil,err}
-	s.Identify.Intents=discordgo.IntentsGuilds|discordgo.IntentsGuildMessages|discordgo.IntentsMessageContent|discordgo.IntentsGuildMembers|discordgo.IntentsGuildModeration
+	s.Identify.Intents=discordgo.IntentsGuilds|discordgo.IntentsGuildMessages|discordgo.IntentsMessageContent|discordgo.IntentsGuildMembers|discordgo.IntentsGuildBans
 	return s,nil
 }
