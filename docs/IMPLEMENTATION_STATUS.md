@@ -20,6 +20,7 @@ This is a work-in-progress implementation record. Files committed to GitHub have
 - Staff-only warning, private-note, case-history, kick, ban, timeout, unban, and purge commands. Kick/ban/timeout/unban outcomes update the durable case status.
 - Unit tests for moderation validation, command registration, and status transitions.
 - Command registry now validates command names and all aliases before mutating state; regression tests cover alias/name collisions, duplicate aliases, and atomic failure behavior.
+- Added `202612020006_active_guild_membership_rls.sql` so stale memberships cannot retain ordinary-user access to revoked or uninstalled guilds through direct Supabase REST/RLS paths. This migration is committed but has not been applied or integration-tested against Supabase.
 - Prefix commands are implemented in the current message-command registry. Full slash-command registration and shared prefix/slash authorization are not yet implemented or verified.
 - GitHub Actions verification: gofmt check, go mod tidy, go test ./..., go vet ./..., and go build ./cmd/programmingbot have passed on the latest verified implementation commit.
 
