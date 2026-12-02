@@ -1,6 +1,10 @@
 # Environment configuration
 
-The Go application reads environment variables at startup. Locally, copy `.env.example` to `.env`; the application loads it automatically. Hosted deployments should inject values through the hosting provider's secret settings.
+The Go application reads environment variables at startup. Locally, copy `.env.example` to `.env`; the application loads it automatically. Hosted deployments should inject values through the hosting provider's secret settings. `APP_ENV` accepts `development`, `test`, or `production`; `LOG_LEVEL` accepts `debug`, `info`, `warn`, or `error`.
+
+## Deployment profile
+- `DEPLOYMENT_PROFILE=programming` enables the programming and community command groups alongside shared moderation and AutoMod processing.
+- `DEPLOYMENT_PROFILE=automod` omits programming/community commands while keeping shared moderation and AutoMod processing.
 
 ## Discord
 - `DISCORD_TOKEN`: bot token (secret).
