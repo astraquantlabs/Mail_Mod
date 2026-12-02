@@ -92,12 +92,12 @@ func LoadLexiconPack(reader io.Reader) (LexiconPack, error) {
 	return pack, nil
 }
 
-// Terms returns a copy of the normalized entries for the detector. Severity
-// and category remain available on the source pack for the scoring layer.
+// Terms returns a lowercase copy of the source terms. Runtime evasion folding
+// is deliberately performed by the detector, not by this presentation helper.
 func (p LexiconPack) Terms() []string {
 	terms := make([]string, 0, len(p.Entries))
 	for _, entry := range p.Entries {
-		terms = append(terms, NormalizeForModeration(entry.Term))
+		terms = append(terms, strings.ToLower(strings.TrimSpace(entry.Term)))
 	}
 	return terms
 }
