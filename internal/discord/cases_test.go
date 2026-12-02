@@ -45,3 +45,27 @@ func TestRegisterCaseCommandsRequiresService(t *testing.T) {
 		t.Fatal("expected nil service to be rejected")
 	}
 }
+
+func TestRegisterModerationCommandsRequiresCaseService(t *testing.T) {
+	if err := RegisterModerationCommands(NewRegistry("!"), "12345678901234567", nil); err == nil {
+		t.Fatal("expected nil case service to be rejected")
+	}
+}
+
+func TestRegisterModerationCommandsRegistersProtectedActions(t *testing.T) {
+	registry := NewRegistry("!")
+	service := moderation.NewService(caseCommandRepository{})
+	if err := RegisterModerationCommands(registry, "12345678901234567", service); err != nil {
+		t.Fatalf("RegisterModerationCommands returned error: %v", err)
+	}
+
+	for _, name := range []string{"kick", "ban", "purge", "clear"} {
+		command, ok := registry.commands[name]
+		if !ok {
+			t.Fatalf("expected %q to be registered", name)
+		}
+		if !command.StaffOnly || command.RequiredPermission == 0 {
+			t.Fatalf("%q must require a specific Discord permission", name)
+		}
+	}
+}
