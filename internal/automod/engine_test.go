@@ -170,3 +170,40 @@ func TestEvaluateIncludesConfiguredContentDetectors(t *testing.T) {
 		t.Fatalf("content signals alone should be routed for review until corroborated, got %s", got.Decision)
 	}
 }
+
+func TestRiskScoreIsBoundedAndUsesConfidenceWeightedEvidence(t *testing.T) {
+	findings := []Finding{
+		{Category: "spam", Severity: 80, Confidence: 50},
+		{Category: "malicious_link", Severity: 100, Confidence: 100},
+	}
+	if got := ScoreFindings(findings); got != 100 {
+		t.Fatalf("risk score must saturate at 100, got %d", got)
+	}
+
+	weak := []Finding{{Category: "spam", Severity: 80, Confidence: 25}}
+	if got := ScoreFindings(weak); got != 20 {
+		t.Fatalf("confidence-weighted score = %d, want 20", got)
+	}
+}
+
+func TestRiskScoreDoesNotDoubleCountSameDetectorCategory(t *testing.T) {
+	findings := []Finding{
+		{Category: "spam", Severity: 70, Confidence: 90},
+		{Category: "spam", Severity: 60, Confidence: 95},
+	}
+	if got := ScoreFindings(findings); got != 57 {
+		t.Fatalf("same detector family should contribute only its strongest evidence, got %d", got)
+	}
+}
+
+func TestRiskScoreIgnoresInvalidEvidenceAndClampsValues(t *testing.T) {
+	findings := []Finding{
+		{Category: "", Severity: 100, Confidence: 100},
+		{Category: "mentions", Severity: 200, Confidence: 200},
+		{Category: "links", Severity: -1, Confidence: 90},
+	}
+	if got := ScoreFindings(findings); got != 100 {
+		t.Fatalf("score should clamp valid evidence to 100 and ignore unclassified evidence, got %d", got)
+	}
+}
+
