@@ -6,7 +6,7 @@
 
 **Architecture:** Build on `node-port`, preserving `go-port` as the reference and rollback branch. Use one resource-conscious Node process initially, with isolated Discord, Fastify, dashboard, module, security, and storage boundaries. Port behavior from both the Go WIP and the audited Python source; keep submitted-code execution in a separate sandbox service.
 
-**Tech Stack:** Node.js LTS, TypeScript strict mode, discord.js, Fastify, PostgreSQL via `pg`, Upstash Redis via `redis`, Zod, Vitest, ESLint, Prettier, GitHub Actions.
+**Tech Stack:** Node.js LTS, TypeScript strict mode, discord.js, Fastify, PostgreSQL via `pg`, Upstash Redis via `redis`, Zod, Node.js built-in test runner, ESLint, Prettier, GitHub Actions.
 
 ## Global Constraints
 
