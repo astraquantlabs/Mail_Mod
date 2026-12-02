@@ -32,9 +32,9 @@ func TestEvaluateMessageUsesBoundedWindowSignals(t *testing.T) {
 
 func TestEvaluateMessageDoesNotTrackExemptOrDisabledGuildEvents(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.ExemptRoleIDs = []string{"role-1"}
+	cfg.ExemptRoleIDs = []string{"123456789012345678"}
 	tracker := NewWindowTracker(10, time.Minute, 10)
-	event := Event{GuildID: "guild-a", UserID: "user-a", RoleIDs: []string{"role-1"}, Content: "same"}
+	event := Event{GuildID: "guild-a", UserID: "user-a", RoleIDs: []string{"123456789012345678"}, Content: "same"}
 	now := time.Now().UTC()
 
 	EvaluateMessage(cfg, tracker, event, now)
