@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -51,6 +52,7 @@ type CreateInput struct {
 type Repository interface {
 	CreateCase(context.Context, Case) (Case, error)
 	ListCases(context.Context, string, string, int) ([]Case, error)
+	UpdateCaseStatus(context.Context, string, string, Status) error
 }
 
 type Service struct {
@@ -117,6 +119,30 @@ func (s *Service) List(ctx context.Context, guildID, targetUserID string, limit 
 		return nil, fmt.Errorf("list moderation cases: %w", err)
 	}
 	return items, nil
+}
+
+// UpdateStatus records the outcome of a Discord moderation action. The
+// initial "recorded" state is intentionally not a valid transition target.
+func (s *Service) UpdateStatus(ctx context.Context, guildID, caseID string, status Status) error {
+	if s == nil || s.repository == nil {
+		return errors.New("moderation case repository is unavailable")
+	}
+	if !validSnowflake(guildID) {
+		return errors.New("valid guild ID is required")
+	}
+	id, err := strconv.ParseInt(caseID, 10, 64)
+	if err != nil || id < 1 {
+		return errors.New("valid positive moderation case ID is required")
+	}
+	switch status {
+	case StatusApplied, StatusFailed, StatusReversed:
+	default:
+		return fmt.Errorf("unsupported moderation case status transition %q", status)
+	}
+	if err := s.repository.UpdateCaseStatus(ctx, guildID, caseID, status); err != nil {
+		return fmt.Errorf("update moderation case status: %w", err)
+	}
+	return nil
 }
 
 func validSnowflake(value string) bool {
