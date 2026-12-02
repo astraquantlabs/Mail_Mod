@@ -95,10 +95,10 @@ function parseURL(value: string, key: string, issues: string[], protocols: reado
   }
 }
 
-function parseOrigins(value: string, appEnv: AppEnvironment, issues: string[]): string[] {
+function parseOrigins(value: string, appEnv: AppEnvironment, port: number, issues: string[]): string[] {
   if (value.trim() === '') {
     if (appEnv === 'production') issues.push('ALLOWED_ORIGINS: invalid or missing value');
-    return appEnv === 'production' ? [] : ['http://localhost:8080'];
+    return appEnv === 'production' ? [] : ['http://localhost:' + port];
   }
   const origins: string[] = [];
   for (const raw of value.split(',')) {
@@ -168,8 +168,8 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   const redisUrl = (env.REDIS_URL ?? '').trim() || undefined;
   const codeRunnerUrl = (env.CODE_RUNNER_URL ?? '').trim() || undefined;
   const codeRunnerApiKey = (env.CODE_RUNNER_API_KEY ?? '').trim() || undefined;
-  const publicBaseUrl = (env.PUBLIC_BASE_URL ?? 'http://localhost:8080').trim();
-  const allowedOrigins = parseOrigins(env.ALLOWED_ORIGINS ?? '', appEnv, issues);
+  const publicBaseUrl = (env.PUBLIC_BASE_URL ?? 'http://localhost:' + port).trim();
+  const allowedOrigins = parseOrigins(env.ALLOWED_ORIGINS ?? '', appEnv, port, issues);
 
   for (const [key, value] of [
     ['DISCORD_APPLICATION_ID', discordApplicationId],
@@ -213,7 +213,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   }
 
   if (redisUrl) {
-    const redisParsed = parseURL(redisUrl, 'REDIS_URL', issues, ['redis:', 'rediss:']);
+    const redisParsed = parseURL(redisUrl, 'REDIS_URL', issues, ['redis:', 'rediss:'], true);
     if (appEnv === 'production' && redisParsed?.protocol !== 'rediss:') {
       issues.push('REDIS_URL: invalid or missing value');
     }
