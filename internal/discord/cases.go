@@ -55,30 +55,17 @@ func RegisterCaseCommands(registry *Registry, service *moderation.Service) error
 				if err != nil {
 					return fmt.Errorf("load moderation cases: %w", err)
 				}
-				embed := &discordgo.MessageEmbed{
-					Title: "Moderation case history", Color: 0x5865F2,
-					Description: "Showing the latest 10 cases for this server.",
+				embed := buildCaseHistoryEmbed(items, targetID)
+				dm, err := session.UserChannelCreate(message.Author.ID)
+				if err != nil {
+					_, sendErr := session.ChannelMessageSend(message.ChannelID, "I couldn't open a DM with you. Enable server-member DMs and try again; case details were not posted here.")
+					return sendErr
 				}
-				if targetID != "" {
-					embed.Description = "Showing recent cases for <@" + targetID + ">."
+				if _, err := session.ChannelMessageSendEmbed(dm.ID, embed); err != nil {
+					_, sendErr := session.ChannelMessageSend(message.ChannelID, "I couldn't deliver the case history by DM. Case details were not posted here.")
+					return sendErr
 				}
-				for _, item := range items {
-					reason := item.Reason
-					runes := []rune(reason)
-					if len(runes) > 900 {
-						reason = string(runes[:900]) + "…"
-					}
-					embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
-						Name: "#" + item.ID + " · " + string(item.Kind) + " · " + string(item.Status),
-						Value: fmt.Sprintf("Target: <@%s>\nModerator: <@%s>\nReason: %s\nTime: %s",
-							item.TargetUserID, item.ActorUserID, reason, item.CreatedAt.UTC().Format("2006-01-02 15:04 UTC")),
-						Inline: false,
-					})
-				}
-				if len(items) == 0 {
-					embed.Description = "No moderation cases were found."
-				}
-				_, err = session.ChannelMessageSendEmbed(message.ChannelID, embed)
+				_, err = session.ChannelMessageSend(message.ChannelID, "I sent the moderation case history to your DMs.")
 				return err
 			},
 		},
@@ -125,4 +112,31 @@ func createCaseCommand(
 	_, err = session.ChannelMessageSend(message.ChannelID,
 		fmt.Sprintf("%s case #%s recorded for <@%s>.", label, item.ID, targetID))
 	return err
+}
+
+func buildCaseHistoryEmbed(items []moderation.Case, targetID string) *discordgo.MessageEmbed {
+	embed := &discordgo.MessageEmbed{
+		Title: "Moderation case history", Color: 0x5865F2,
+		Description: "Showing the latest 10 cases for this server.",
+	}
+	if targetID != "" {
+		embed.Description = "Showing recent cases for <@" + targetID + ">."
+	}
+	for _, item := range items {
+		reason := item.Reason
+		runes := []rune(reason)
+		if len(runes) > 900 {
+			reason = string(runes[:900]) + "…"
+		}
+		embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
+			Name: "#" + item.ID + " · " + string(item.Kind) + " · " + string(item.Status),
+			Value: fmt.Sprintf("Target: <@%s>\\nModerator: <@%s>\\nReason: %s\\nTime: %s",
+				item.TargetUserID, item.ActorUserID, reason, item.CreatedAt.UTC().Format("2006-01-02 15:04 UTC")),
+			Inline: false,
+		})
+	}
+	if len(items) == 0 {
+		embed.Description = "No moderation cases were found."
+	}
+	return embed
 }
