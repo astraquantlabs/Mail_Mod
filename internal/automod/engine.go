@@ -40,6 +40,7 @@ type Config struct {
 	Spam                     CategoryConfig `json:"spam"`
 	Mentions                 CategoryConfig `json:"mentions"`
 	Links                    CategoryConfig `json:"links"`
+	Content                  ContentConfig   `json:"content"`
 	ExemptRoleIDs            []string       `json:"exempt_role_ids"`
 	ExemptChannelIDs         []string       `json:"exempt_channel_ids"`
 }
@@ -115,6 +116,7 @@ func Evaluate(cfg Config, event Event) Result {
 	if containsURL(event.Content) && cfg.Links.Enabled && cfg.Links.Threshold > 1 && event.HasInviteLink {
 		out.Findings = append(out.Findings, Finding{Category: "link_signal", Severity: 10, Confidence: 25, Reason: "link signal requires policy review"})
 	}
+	out.Findings = append(out.Findings, DetectContent(cfg.Content, event.Content)...)
 	for _, finding := range out.Findings {
 		out.RiskScore += finding.Severity
 	}
@@ -216,6 +218,14 @@ func ValidateConfig(cfg Config) error {
 	}
 	if cfg.Links.Threshold < 1 || cfg.Links.Threshold > 50 || cfg.Links.WindowSeconds < 1 || cfg.Links.WindowSeconds > 3600 {
 		return fmt.Errorf("link threshold or window is outside allowed bounds")
+	}
+	if len(cfg.Content.ProfanityTerms) > 10000 || len(cfg.Content.AdultDomains) > 50000 || len(cfg.Content.MaliciousDomains) > 50000 {
+		return fmt.Errorf("content lexicon or domain lists exceed allowed bounds")
+	}
+	for _, term := range cfg.Content.ProfanityTerms {
+		if len([]rune(NormalizeForModeration(term))) > 128 {
+			return fmt.Errorf("profanity lexicon entry is too long")
+		}
 	}
 	if len(cfg.ExemptRoleIDs) > 100 || len(cfg.ExemptChannelIDs) > 100 {
 		return fmt.Errorf("too many exempt roles or channels")
