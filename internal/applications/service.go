@@ -18,7 +18,7 @@ type Repository interface {
 	DecideApplication(context.Context,string,string,bool)(storage.Application,error)
 }
 type Service struct { repo Repository; verifier InviteVerifier; ownerDiscordID string; ownerGuildID string }
-func New(repo Repository,verifier InviteVerifier,ownerDiscordID,ownerGuildID string)*Service{return &Service{repo:repo,verifier:verifier,ownerDiscordID:ownerDiscordID,ownerGuildID:ownerGuildID}}
+func NewService(repo Repository, verifier InviteVerifier, ownerDiscordID, ownerGuildID string) *Service{return &Service{repo:repo,verifier:verifier,ownerDiscordID:ownerDiscordID,ownerGuildID:ownerGuildID}}
 
 func(s *Service)Submit(ctx context.Context,commandGuildID,applicantDiscordID,inviteURL,claimedCountRaw,targetGuildID string)(storage.Application,error){
 	if commandGuildID!=s.ownerGuildID{return storage.Application{},fmt.Errorf("this command is only available in the official owner server")}
