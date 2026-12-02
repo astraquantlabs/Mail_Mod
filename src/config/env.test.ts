@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { ConfigValidationError, loadConfig } from './env.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ConfigValidationError, loadConfig } from './env.ts';
 
-const validEnv = (overrides: Record<string, string> = {}): NodeJS.ProcessEnv => ({
+const validEnv = (overrides: Record<string, string> = {}): Readonly<Record<string, string | undefined>> => ({
   APP_ENV: 'development',
   DISCORD_TOKEN: 'not-a-real-discord-token',
   DISCORD_APPLICATION_ID: '12345678901234567',
@@ -18,78 +19,73 @@ const validEnv = (overrides: Record<string, string> = {}): NodeJS.ProcessEnv => 
   ...overrides,
 });
 
-describe('loadConfig', () => {
-  it('loads valid development settings and applies safe defaults', () => {
-    const config = loadConfig(validEnv());
+test('loads valid development settings and applies safe defaults', () => {
+  const config = loadConfig(validEnv());
+  assert.equal(config.appEnv, 'development');
+  assert.equal(config.port, 8080);
+  assert.equal(config.commandPrefix, '!');
+  assert.equal(config.sessionCookieSecure, false);
+  assert.equal(config.sessionCookieSameSite, 'lax');
+  assert.equal(config.redisUrl, 'redis://127.0.0.1:6379');
+});
 
-    expect(config.appEnv).toBe('development');
-    expect(config.port).toBe(8080);
-    expect(config.commandPrefix).toBe('!');
-    expect(config.sessionCookieSecure).toBe(false);
-    expect(config.sessionCookieSameSite).toBe('lax');
-    expect(config.redisUrl).toBe('redis://127.0.0.1:6379');
-  });
+test('rejects missing required environment variables', () => {
+  assert.throws(() => loadConfig(validEnv({ DISCORD_TOKEN: '' })), ConfigValidationError);
+  assert.throws(() => loadConfig(validEnv({ SUPABASE_DB_URL: '' })), /SUPABASE_DB_URL/);
+});
 
-  it('rejects missing required environment variables', () => {
-    expect(() => loadConfig(validEnv({ DISCORD_TOKEN: '' }))).toThrow(ConfigValidationError);
-    expect(() => loadConfig(validEnv({ SUPABASE_DB_URL: '' }))).toThrow(/SUPABASE_DB_URL/);
-  });
+test('rejects malformed Discord snowflakes', () => {
+  assert.throws(() => loadConfig(validEnv({ OWNER_DISCORD_ID: 'owner' })), /OWNER_DISCORD_ID/);
+});
 
-  it('rejects malformed Discord snowflakes', () => {
-    expect(() => loadConfig(validEnv({ OWNER_DISCORD_ID: 'owner' }))).toThrow(/OWNER_DISCORD_ID/);
-  });
+test('rejects non-HTTPS Supabase project URLs', () => {
+  assert.throws(() => loadConfig(validEnv({ SUPABASE_URL: 'http://project.supabase.co' })), /SUPABASE_URL/);
+});
 
-  it('rejects non-HTTPS Supabase project URLs', () => {
-    expect(() => loadConfig(validEnv({ SUPABASE_URL: 'http://project.supabase.co' }))).toThrow(/SUPABASE_URL/);
-  });
+test('requires SSL mode for PostgreSQL connections', () => {
+  assert.throws(() => loadConfig(validEnv({
+    SUPABASE_DB_URL: 'postgresql://test:fake@127.0.0.1:5432/postgres?sslmode=disable',
+  })), /SUPABASE_DB_URL/);
+});
 
-  it('requires SSL mode for PostgreSQL connections', () => {
-    expect(() => loadConfig(validEnv({
-      SUPABASE_DB_URL: 'postgresql://test:fake@127.0.0.1:5432/postgres?sslmode=disable',
-    }))).toThrow(/SUPABASE_DB_URL/);
-  });
+test('requires TLS Redis in production', () => {
+  assert.throws(() => loadConfig(validEnv({
+    APP_ENV: 'production',
+    REDIS_URL: 'redis://redis.example:6379',
+    PUBLIC_BASE_URL: 'https://dashboard.example.com',
+    ALLOWED_ORIGINS: 'https://dashboard.example.com',
+    SESSION_COOKIE_SECURE: 'true',
+  })), /REDIS_URL/);
+});
 
-  it('requires TLS Redis in production', () => {
-    expect(() => loadConfig(validEnv({
-      APP_ENV: 'production',
-      REDIS_URL: 'redis://redis.example:6379',
-      PUBLIC_BASE_URL: 'https://dashboard.example.com',
-      ALLOWED_ORIGINS: 'https://dashboard.example.com',
-      SESSION_COOKIE_SECURE: 'true',
-    }))).toThrow(/REDIS_URL/);
-  });
+test('requires production HTTPS origins and secure cookies', () => {
+  assert.throws(() => loadConfig(validEnv({
+    APP_ENV: 'production',
+    REDIS_URL: 'rediss://redis.example:6379',
+    PUBLIC_BASE_URL: 'https://dashboard.example.com',
+    ALLOWED_ORIGINS: 'http://dashboard.example.com',
+    SESSION_COOKIE_SECURE: 'false',
+  })), /ALLOWED_ORIGINS|SESSION_COOKIE_SECURE/);
+});
 
-  it('requires production HTTPS origins and secure cookies', () => {
-    const base = {
-      APP_ENV: 'production',
-      REDIS_URL: 'rediss://redis.example:6379',
-      PUBLIC_BASE_URL: 'https://dashboard.example.com',
-      ALLOWED_ORIGINS: 'http://dashboard.example.com',
-      SESSION_COOKIE_SECURE: 'false',
-    };
-    expect(() => loadConfig(validEnv(base))).toThrow(/ALLOWED_ORIGINS|SESSION_COOKIE_SECURE/);
-  });
+test('rejects weak or reused session and CSRF secrets', () => {
+  assert.throws(() => loadConfig(validEnv({ SESSION_SECRET: 'short' })), /SESSION_SECRET/);
+  assert.throws(() => loadConfig(validEnv({ CSRF_SECRET: 'a'.repeat(48) })), /CSRF_SECRET/);
+});
 
-  it('rejects weak or reused session and CSRF secrets', () => {
-    expect(() => loadConfig(validEnv({ SESSION_SECRET: 'short' }))).toThrow(/SESSION_SECRET/);
-    expect(() => loadConfig(validEnv({ CSRF_SECRET: 'a'.repeat(48) }))).toThrow(/CSRF_SECRET/);
-  });
+test('rejects an invalid port', () => {
+  assert.throws(() => loadConfig(validEnv({ PORT: '70000' })), /PORT/);
+});
 
-  it('rejects an invalid port', () => {
-    expect(() => loadConfig(validEnv({ PORT: '70000' }))).toThrow(/PORT/);
-  });
+test('requires a runner API key whenever a runner URL is configured', () => {
+  assert.throws(() => loadConfig(validEnv({ CODE_RUNNER_URL: 'https://runner.example.com' })), /CODE_RUNNER_API_KEY/);
+});
 
-  it('requires a runner API key whenever a runner URL is configured', () => {
-    expect(() => loadConfig(validEnv({ CODE_RUNNER_URL: 'https://runner.example.com' }))).toThrow(/CODE_RUNNER_API_KEY/);
-  });
-
-  it('never includes secret values in validation errors', () => {
-    const secret = 'do-not-print-this-secret-value-1234567890';
-    try {
-      loadConfig(validEnv({ SESSION_SECRET: secret }));
-      throw new Error('Expected configuration validation to fail');
-    } catch (error) {
-      expect(String(error)).not.toContain(secret);
-    }
+test('never includes secret values in validation errors', () => {
+  const secret = 'short-secret-sentinel';
+  assert.throws(() => loadConfig(validEnv({ SESSION_SECRET: secret })), (error: unknown) => {
+    assert.ok(error instanceof ConfigValidationError);
+    assert.equal(String(error).includes(secret), false);
+    return true;
   });
 });
