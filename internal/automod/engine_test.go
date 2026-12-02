@@ -101,7 +101,7 @@ func TestConfigJSONUsesStableDashboardFieldNames(t *testing.T) {
 	if err := json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"enabled", "min_enforcement_confidence", "policy", "spam", "mentions", "links", "exempt_role_ids", "exempt_channel_ids"} {
+	for _, key := range []string{"enabled", "min_enforcement_confidence", "policy", "spam", "mentions", "links", "content", "exempt_role_ids", "exempt_channel_ids"} {
 		if _, ok := decoded[key]; !ok {
 			t.Fatalf("serialized config missing stable field %q: %s", key, encoded)
 		}
@@ -144,5 +144,29 @@ func TestDestructiveActionsRequireIndependentDetectorCategories(t *testing.T) {
 	}
 	if got := independentFindingCategories(multiple); got != 2 {
 		t.Fatalf("duplicate findings must not count as independent categories; got %d", got)
+	}
+}
+
+func TestEvaluateIncludesConfiguredContentDetectors(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Content = ContentConfig{
+		ProfanityEnabled: true,
+		ProfanityTerms: []string{"badword"},
+		AdultProtectionEnabled: true,
+		AdultDomains: []string{"adult.example"},
+		MaliciousLinkProtectionEnabled: true,
+		MaliciousDomains: []string{"phish.example"},
+	}
+	got := Evaluate(cfg, Event{
+		GuildID: "guild-1", UserID: "user-1",
+		Content: "h! badword https://adult.example https://phish.example/login",
+	})
+	for _, category := range []string{"profanity", "adult_link", "malicious_link"} {
+		if !hasCategory(got.Findings, category) {
+			t.Errorf("expected %q finding, got %#v", category, got.Findings)
+		}
+	}
+	if got.Decision != DecisionReview {
+		t.Fatalf("content signals alone should be routed for review until corroborated, got %s", got.Decision)
 	}
 }
