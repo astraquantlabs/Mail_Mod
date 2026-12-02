@@ -11,14 +11,7 @@ import (
 var automodTemplate = template.Must(template.New("automod").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AutoMod · {{.GuildName}}</title>
-<style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8ecf7}
-body{margin:0;padding:32px;max-width:980px;margin-inline:auto}header,.panel{background:#151d32;border:1px solid #2a3654;border-radius:16px;padding:22px;margin-bottom:18px}
-h1{margin:0 0 8px}p,.muted{color:#aebbd4}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-label{display:block;margin:12px 0;color:#dce5f8}select,input{accent-color:#8b9cff}select{background:#0d1528;color:#fff;border:1px solid #3b4a70;border-radius:8px;padding:10px;min-width:220px}
-button{background:#7588ff;color:#080d1b;border:0;border-radius:9px;padding:11px 16px;font-weight:700}
-.warning{border-left:4px solid #e5b75d;padding-left:12px}
-</style></head><body>
+<link rel="stylesheet" href="/static/automod.css"></head><body>
 <header><p class="muted">PROGRAMMING BOT / SERVER SETTINGS</p><h1>AutoMod</h1><p>Guild: <strong>{{.GuildName}}</strong></p><p class="muted">These settings belong only to this server. Changes require server administrator authorization and are audit logged.</p></header>
 <section class="panel"><h2>Enforcement policy</h2><label for="policy">Policy selected by this server's administrators</label>
 <select id="policy" name="policy">
