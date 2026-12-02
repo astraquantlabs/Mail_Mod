@@ -55,8 +55,12 @@ jobs:
           done
       - name: Verify Go module metadata
         run: go mod tidy -diff
+      - name: Verify downloaded module checksums
+        run: go mod verify
       - name: Test
         run: go test ./...
+      - name: Race detector
+        run: go test -race ./...
       - name: Vet
         run: go vet ./...
       - name: Build
