@@ -11,7 +11,7 @@ export interface Logger {
 
 const SECRET_FIELD_PATTERN = /(token|secret|password|authorization|cookie|api[_-]?key)/i;
 const BEARER_PATTERN = /\bBearer\s+[^\s,;]+/gi;
-const URL_CREDENTIAL_PATTERN = /(https?:\/\/)[^/@\s]+:[^/@\s]+@/gi;
+const URL_CREDENTIAL_PATTERN = /([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+:[^/@\s]+@/gi;
 const LEVEL_WEIGHT: Record<LoggerLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 };
 
 function sanitize(value: unknown, key = '', depth = 0): unknown {
