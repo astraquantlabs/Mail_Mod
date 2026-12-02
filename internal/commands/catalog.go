@@ -2,29 +2,27 @@ package commands
 
 import "strings"
 
-// Package commands defines the canonical command catalog. Discord adapters
-// must derive both prefix and slash registrations from this catalog.
 type Access string
 
 const (
-	AccessMember Access = "member"
-	AccessStaff Access = "staff"
+	AccessMember      Access = "member"
+	AccessStaff       Access = "staff"
 	AccessServerOwner Access = "server_owner"
-	AccessBotOwner Access = "bot_owner"
+	AccessBotOwner    Access = "bot_owner"
 )
 
-type Group struct { Name, PrefixName, SlashName string }
+type Group struct{ Name, PrefixName, SlashName string }
 type Command struct {
-	Name string
-	Group string
-	Access Access
-	PrefixName string
-	SlashName string
-	Aliases []string
+	Name        string
+	Group       string
+	Access      Access
+	PrefixName  string
+	SlashName   string
+	Aliases     []string
 	Description string
 }
 type Catalog struct {
-	Groups map[string]Group
+	Groups   map[string]Group
 	Commands map[string]Command
 }
 
@@ -35,14 +33,17 @@ func DefaultCatalog() Catalog {
 	}
 	add := func(key, group string, access Access, description string, aliases ...string) {
 		path := key
-		prefix, slash := "!" + path, "/" + path
+		prefix, slash := "!"+path, "/"+path
 		if group == "auto-moderation" || group == "security" || group == "setup" || group == "game" {
 			root := group
-			if group == "auto-moderation" { root = "auto-moderation" }
-			if key == "automod" || key == "security" || key == "setup" { path = "" }
-			if path != "" && len(path) > len(group)+1 && path[:len(group)+1] == group+"." { path = path[len(group)+1:] }
+			if key == "automod" || key == "security" || key == "setup" {
+				path = ""
+			}
+			if path != "" && len(path) > len(group)+1 && path[:len(group)+1] == group+"." {
+				path = path[len(group)+1:]
+			}
 			if path == "" {
-				prefix, slash = "!" + root, "/" + root
+				prefix, slash = "!"+root, "/"+root
 			} else {
 				prefix = "!" + root + " " + strings.ReplaceAll(path, ".", " ")
 				slashPath := strings.Split(path, ".")
@@ -65,15 +66,23 @@ func DefaultCatalog() Catalog {
 	add("setup", "setup", AccessServerOwner, "Open server setup.")
 	for _, sub := range []string{"staffperm", "staffperm.set", "staffperm.add", "staffperm.remove", "staffperm.reset", "starboard", "starboard.set", "starboard.disable", "health", "load", "unload", "reload", "sync", "shutdown"} {
 		access := AccessServerOwner
-		if sub == "health" || sub == "load" || sub == "unload" || sub == "reload" || sub == "sync" || sub == "shutdown" { access = AccessBotOwner }
+		if sub == "health" || sub == "load" || sub == "unload" || sub == "reload" || sub == "sync" || sub == "shutdown" {
+			access = AccessBotOwner
+		}
 		key := sub
-		if sub != "staffperm" && sub != "starboard" && sub != "health" && sub != "load" && sub != "unload" && sub != "reload" && sub != "sync" && sub != "shutdown" { key = "setup." + sub }
+		if sub != "staffperm" && sub != "starboard" && sub != "health" && sub != "load" && sub != "unload" && sub != "reload" && sub != "sync" && sub != "shutdown" {
+			key = "setup." + sub
+		}
 		add(key, "setup", access, "Server setup and owner operations.")
 	}
 	for _, name := range []string{"run", "codecheck", "formatcode", "explainerror", "snippet", "snippets", "projectanalyze", "codereview", "gendocs", "dependencycheck", "regextest", "jsonformat", "yamlformat", "quiz", "quizanswer", "pypi", "pep", "docs", "stackoverflow", "charinfo", "snowflake", "zen", "ghrepo", "ghissue", "ghpr"} {
 		var aliases []string
-		if name == "docs" { aliases = []string{"doc"} }
-		if name == "stackoverflow" { aliases = []string{"so", "stack"} }
+		if name == "docs" {
+			aliases = []string{"doc"}
+		}
+		if name == "stackoverflow" {
+			aliases = []string{"so", "stack"}
+		}
 		add(name, "programming", AccessMember, "Programming utility.", aliases...)
 	}
 	for _, name := range []string{"poll", "suggest", "suggestions", "suggestions.set", "suggestions.disable", "giveaway", "giveaway.start", "giveaway.end", "giveaway.reroll", "afk", "remind", "reminders", "unremind", "selfroles", "selfroles.add", "selfroles.remove", "iam", "iamnot", "subscribe", "tag", "tags", "rules", "welcomemsg", "mod", "modstats"} {
@@ -82,7 +91,9 @@ func DefaultCatalog() Catalog {
 	add("contact", "modmail", AccessMember, "Open a Modmail conversation with staff.")
 	for _, name := range []string{"reply", "areply", "close", "block", "unblock"} {
 		var aliases []string
-		if name == "reply" { aliases = []string{"r"} }
+		if name == "reply" {
+			aliases = []string{"r"}
+		}
 		add(name, "modmail", AccessStaff, "Staff-only Modmail thread operation.", aliases...)
 	}
 	for _, name := range []string{"trivia", "hangman", "tictactoe", "connect4", "rps", "coinflip", "numberguess"} {
@@ -92,31 +103,4 @@ func DefaultCatalog() Catalog {
 		add(name, "programming", AccessMember, "General bot command.")
 	}
 	return c
-}
-
-type Principal struct {
-	Authenticated bool
-	IsStaff bool
-	IsServerOwner bool
-	IsBotOwner bool
-}
-
-// Authorize fails closed for unknown commands and unauthenticated principals.
-// Bot-owner privileges do not silently turn an unrecognized command into a
-// valid command; registration must exist in the catalog first.
-func (c Catalog) Authorize(commandKey string, principal Principal) error {
-	command, ok := c.Commands[commandKey]
-	if !ok { return ErrUnknownCommand }
-	if !principal.Authenticated { return ErrUnauthenticated }
-	switch command.Access {
-	case AccessMember:
-		return nil
-	case AccessStaff:
-		if principal.IsStaff || principal.IsServerOwner || principal.IsBotOwner { return nil }
-	case AccessServerOwner:
-		if principal.IsServerOwner || principal.IsBotOwner { return nil }
-	case AccessBotOwner:
-		if principal.IsBotOwner { return nil }
-	}
-	return ErrForbidden
 }
