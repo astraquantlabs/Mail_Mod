@@ -69,3 +69,21 @@ func hasCategory(findings []Finding, category string) bool {
 	}
 	return false
 }
+
+func TestProfanityDetectorCatchesEmbeddedAndSingleCharacterObfuscation(t *testing.T) {
+	cfg := ContentConfig{ProfanityEnabled: true, ProfanityTerms: []string{"fuck"}}
+	for _, input := range []string{"hifuck", "fuckhi", "f#ck", "f.u.c.k", "f u c k", "f0ck"} {
+		if got := DetectContent(cfg, input); !hasCategory(got, "profanity") {
+			t.Errorf("expected profanity detection for %q, got %#v", input, got)
+		}
+	}
+}
+
+func TestProfanityDetectorAvoidsUnrelatedNearMatches(t *testing.T) {
+	cfg := ContentConfig{ProfanityEnabled: true, ProfanityTerms: []string{"fuck"}}
+	for _, input := range []string{"truck", "duck", "luck", "function"} {
+		if got := DetectContent(cfg, input); hasCategory(got, "profanity") {
+			t.Errorf("unexpected profanity false positive for %q: %#v", input, got)
+		}
+	}
+}
