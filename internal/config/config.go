@@ -230,6 +230,9 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	if cfg.AppEnv == "production" && !cfg.SessionCookieSecure {
 		return Config{}, fmt.Errorf("SESSION_COOKIE_SECURE must be true in production")
 	}
+	if cfg.AppEnv == "production" && cfg.PublicBaseURL == "" {
+		return Config{}, fmt.Errorf("PUBLIC_BASE_URL is required in production")
+	}
 	if cfg.PublicBaseURL != "" {
 		u, err := url.ParseRequestURI(cfg.PublicBaseURL)
 		if err != nil || u.Host == "" || (u.Scheme != "https" && !(cfg.AppEnv != "production" && u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"))) {
