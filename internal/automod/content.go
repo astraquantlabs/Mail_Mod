@@ -36,15 +36,15 @@ func (e ReputationEntry) Validate() error {
 }
 
 type ContentConfig struct {
-	ProfanityEnabled               bool             `json:"profanity_enabled"`
-	ProfanityTerms                 []string         `json:"profanity_terms"`
-	LexiconPacks                   []LexiconPack    `json:"lexicon_packs"`
-	AdultProtectionEnabled         bool             `json:"adult_protection_enabled"`
-	AdultDomains                   []string         `json:"adult_domains"`
-	MaliciousLinkProtectionEnabled bool             `json:"malicious_link_protection_enabled"`
-	MaliciousDomains               []string         `json:"malicious_domains"`
-	ShortenerProtectionEnabled     bool             `json:"shortener_protection_enabled"`
-	URLShortenerDomains            []string         `json:"url_shortener_domains"`
+	ProfanityEnabled               bool              `json:"profanity_enabled"`
+	ProfanityTerms                 []string          `json:"profanity_terms"`
+	LexiconPacks                   []LexiconPack     `json:"lexicon_packs"`
+	AdultProtectionEnabled         bool              `json:"adult_protection_enabled"`
+	AdultDomains                   []string          `json:"adult_domains"`
+	MaliciousLinkProtectionEnabled bool              `json:"malicious_link_protection_enabled"`
+	MaliciousDomains               []string          `json:"malicious_domains"`
+	ShortenerProtectionEnabled     bool              `json:"shortener_protection_enabled"`
+	URLShortenerDomains            []string          `json:"url_shortener_domains"`
 	ReputationEntries              []ReputationEntry `json:"reputation_entries"`
 }
 
