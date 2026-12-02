@@ -18,6 +18,10 @@ func (caseCommandRepository) ListCases(context.Context, string, string, int) ([]
 	return nil, nil
 }
 
+func (caseCommandRepository) UpdateCaseStatus(context.Context, string, string, moderation.Status) error {
+	return nil
+}
+
 func TestRegisterCaseCommandsRegistersStaffOnlyCommands(t *testing.T) {
 	registry := NewRegistry("!")
 	service := moderation.NewService(caseCommandRepository{})
