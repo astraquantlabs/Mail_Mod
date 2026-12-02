@@ -10,15 +10,15 @@ func EvaluateMessage(cfg Config, tracker *WindowTracker, event Event, now time.T
 		return EvaluateAt(cfg, event, now)
 	}
 	if err := ValidateConfig(cfg); err != nil {
-		return Evaluate(cfg, event)
+		return EvaluateAt(cfg, event, now)
 	}
 	if contains(cfg.ExemptChannelIDs, event.ChannelID) || intersects(cfg.ExemptRoleIDs, event.RoleIDs) {
-		return Evaluate(cfg, event)
+		return EvaluateAt(cfg, event, now)
 	}
 	if tracker != nil {
 		signals := tracker.Observe(event.GuildID, event.UserID, event.Content, now)
 		event.RepeatedCount = signals.RepeatedCount
 		event.MessageCount = signals.MessageCount
 	}
-	return Evaluate(cfg, event)
+	return EvaluateAt(cfg, event, now)
 }
