@@ -35,6 +35,8 @@ jobs:
               exit 1
             fi
           fi
+      - name: Download Go modules
+        run: go mod download
       - name: Test
         run: go test ./...
       - name: Vet
