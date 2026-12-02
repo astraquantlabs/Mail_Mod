@@ -3,7 +3,7 @@
 **Source archive:** `Modmail-Python.bot-main (2).zip`  
 **Inspection date:** 2026-12-01  
 **Destination:** private repository `astraquantlabs/Program_bot-`  
-**Port target:** Go, SQLite, Go templates + HTMX
+**Port target:** Go, Supabase PostgreSQL, Go templates + HTMX
 
 ## Archive facts
 
@@ -78,6 +78,20 @@ A baseline `python -m pytest -q` attempt in the inspection environment could not
 - Do not copy Python runtime dependencies into the Go bot.
 - Use Go for the bot, dashboard server, API, OAuth/install flow, and runner API unless a later explicit decision changes scope.
 - Keep submitted-code execution isolated from the bot/dashboard process. Preserve network-disabled execution and hard resource ceilings.
-- Use SQLite with schema migrations and guild-scoped records.
+- Use Supabase PostgreSQL with schema migrations, row-level security, and guild-scoped records.
 - No deployment is authorized.
 - The public Python repository must remain untouched.
+
+
+## Approved command and access changes (2026-12-02)
+
+See [command access and feature policy](specs/2026-12-02-command-access-and-feature-policy.md).
+
+- Keep `pypi`, `stackoverflow`, `charinfo`, `snowflake`, `ghrepo`, `ghissue`, and `ghpr` as member programming tools. These seven commands already exist in the inspected Python source; the Go port must preserve them.
+- Remove the Discord commands `source`, `branding`, `invite`, and `raw`.
+- Remove Discord runner configuration commands. Runner policy is configured in the dashboard.
+- Auto-moderation, security/anti-nuke, moderation configuration, setup, staff permissions, starboard, and other server configuration are dashboard-only.
+- The `!mod @user` operational command is limited to the guild owner, Manage Server members, and dashboard-configured staff roles.
+- Community commands are staff-only by default. A server manager may explicitly enable safe member-facing self-service features in the dashboard.
+- Add opt-in lightweight games: trivia, Wordle-style puzzles, Tic-Tac-Toe, Connect Four, and word guessing.
+- Never claim zero false positives or zero blind spots. AutoMod uses layered independent detection, confidence/severity separation, conservative review, auditability, and controlled recovery.
