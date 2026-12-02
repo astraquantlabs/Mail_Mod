@@ -48,6 +48,7 @@ type SupabaseAuth struct {
 type authUser struct {
 	ID          string         `json:"id"`
 	AppMetadata map[string]any `json:"app_metadata"`
+	UserMetadata map[string]any `json:"user_metadata"`
 	Identities  []struct {
 		Provider     string         `json:"provider"`
 		ID           string         `json:"id"`
