@@ -64,8 +64,9 @@ func RegisterCaseCommands(registry *Registry, service *moderation.Service) error
 				}
 				for _, item := range items {
 					reason := item.Reason
-					if len(reason) > 900 {
-						reason = reason[:900] + "…"
+					runes := []rune(reason)
+					if len(runes) > 900 {
+						reason = string(runes[:900]) + "…"
 					}
 					embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
 						Name: "#" + item.ID + " · " + string(item.Kind) + " · " + string(item.Status),
@@ -117,7 +118,11 @@ func createCaseCommand(
 		_, sendErr := session.ChannelMessageSend(message.ChannelID, "Could not record the case: "+err.Error())
 		return sendErr
 	}
+	label := "Warning"
+	if kind == moderation.KindNote {
+		label = "Staff note"
+	}
 	_, err = session.ChannelMessageSend(message.ChannelID,
-		fmt.Sprintf("%s case #%s recorded for <@%s>.", strings.Title(string(kind)), item.ID, targetID))
+		fmt.Sprintf("%s case #%s recorded for <@%s>.", label, item.ID, targetID))
 	return err
 }
