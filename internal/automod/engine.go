@@ -73,7 +73,6 @@ type Result struct {
 	ConfigError string
 }
 
-
 // ScoreFindings computes a bounded 0-100 risk score. Evidence is weighted by
 // both severity and confidence; within one detector category only the
 // strongest contribution is counted, preventing correlated duplicate hits
