@@ -28,8 +28,8 @@ func TestExemptionsBypassDetectors(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Spam.Enabled = true
 	cfg.Spam.Threshold = 2
-	cfg.ExemptRoleIDs = []string{"trusted"}
-	got := Evaluate(cfg, Event{GuildID: "g1", UserID: "u1", RoleIDs: []string{"trusted"}, RepeatedCount: 10})
+	cfg.ExemptRoleIDs = []string{"123456789012345678"}
+	got := Evaluate(cfg, Event{GuildID: "g1", UserID: "u1", RoleIDs: []string{"123456789012345678"}, RepeatedCount: 10})
 	if got.Decision != DecisionAllow {
 		t.Fatalf("exempt member should be allowed, got %s", got.Decision)
 	}
