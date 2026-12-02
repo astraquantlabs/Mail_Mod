@@ -43,6 +43,8 @@ type ContentConfig struct {
 	AdultDomains                   []string `json:"adult_domains"`
 	MaliciousLinkProtectionEnabled bool     `json:"malicious_link_protection_enabled"`
 	MaliciousDomains               []string `json:"malicious_domains"`
+	ShortenerProtectionEnabled     bool     `json:"shortener_protection_enabled"`
+	URLShortenerDomains            []string `json:"url_shortener_domains"`
 	ReputationEntries              []ReputationEntry `json:"reputation_entries"`
 }
 
@@ -144,6 +146,12 @@ func DetectContentAt(cfg ContentConfig, content string, now time.Time) []Finding
 	}
 	if cfg.AdultProtectionEnabled || cfg.MaliciousLinkProtectionEnabled {
 		for _, host := range extractHosts(content) {
+			if cfg.ShortenerProtectionEnabled && domainMatchesAny(host, cfg.URLShortenerDomains) {
+				findings = append(findings, Finding{
+					Category: "shortened_link", Severity: 20, Confidence: 55,
+					Reason: "URL host matched a configured shortener; destination inspection is required",
+				})
+			}
 			if cfg.AdultProtectionEnabled && (domainMatchesAny(host, cfg.AdultDomains) || reputationMatches(cfg.ReputationEntries, host, "adult_link", now)) {
 				findings = append(findings, Finding{
 					Category: "adult_link", Severity: 60, Confidence: 90,
