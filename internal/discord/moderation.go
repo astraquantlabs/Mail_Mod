@@ -6,39 +6,175 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	"github.com/astraquantlabs/Program_bot-/internal/moderation"
 	"github.com/bwmarrin/discordgo"
 )
 
-func RegisterModerationCommands(r *Registry,ownerID string)error{
-	commands:=[]Command{
-		{Name:"kick",Description:"Remove a member from this server.",Usage:"!kick @member [reason]",Category:"Moderation",StaffOnly:true,RequiredPermission:discordgo.PermissionKickMembers,Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,args []string)error{
-			if len(args)<1{_,err:=s.ChannelMessageSend(m.ChannelID,"Usage: !kick @member [reason]");return err}
-			target:=cleanDiscordID(args[0]);if !validSnowflake(target){_,err:=s.ChannelMessageSend(m.ChannelID,"Provide a valid member mention or ID.");return err}
-			if target==ownerID||target==m.Author.ID{_,err:=s.ChannelMessageSend(m.ChannelID,"That member cannot be kicked by this command.");return err}
-			reason:="No reason provided";if len(args)>1{reason=strings.Join(args[1:]," ")};if len(reason)>512{reason=reason[:512]}
-			if err:=s.GuildMemberDeleteWithReason(m.GuildID,target,reason);err!=nil{return err}
-			_,err:=s.ChannelMessageSend(m.ChannelID,fmt.Sprintf("Member <@%s> was kicked. Reason: %s",target,reason));return err
-		}},
-		{Name:"ban",Description:"Ban a member from this server.",Usage:"!ban @member [reason]",Category:"Moderation",StaffOnly:true,RequiredPermission:discordgo.PermissionBanMembers,Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,args []string)error{
-			if len(args)<1{_,err:=s.ChannelMessageSend(m.ChannelID,"Usage: !ban @member [reason]");return err}
-			target:=cleanDiscordID(args[0]);if !validSnowflake(target){_,err:=s.ChannelMessageSend(m.ChannelID,"Provide a valid member mention or ID.");return err}
-			if target==ownerID||target==m.Author.ID{_,err:=s.ChannelMessageSend(m.ChannelID,"That member cannot be banned by this command.");return err}
-			reason:="No reason provided";if len(args)>1{reason=strings.Join(args[1:]," ")};if len(reason)>512{reason=reason[:512]}
-			if err:=s.GuildBanCreateWithReason(m.GuildID,target,reason,0);err!=nil{return err}
-			_,err:=s.ChannelMessageSend(m.ChannelID,fmt.Sprintf("Member <@%s> was banned. Reason: %s",target,reason));return err
-		}},
-		{Name:"purge",Aliases:[]string{"clear"},Description:"Bulk-delete recent messages in this channel.",Usage:"!purge [2-100]",Category:"Moderation",StaffOnly:true,RequiredPermission:discordgo.PermissionManageMessages,Handler:func(ctx context.Context,s *discordgo.Session,m *discordgo.MessageCreate,args []string)error{
-			limit:=50;if len(args)>0{value,err:=strconv.Atoi(args[0]);if err!=nil||value<2||value>100{_,sendErr:=s.ChannelMessageSend(m.ChannelID,"Choose a message count from 2 to 100.");return sendErr};limit=value}
-			messages,err:=s.ChannelMessages(m.ChannelID,limit,"","","");if err!=nil{return err}
-			ids:=make([]string,0,len(messages));for _,message:=range messages{if time.Since(message.Timestamp)<14*24*time.Hour{ids=append(ids,message.ID)}}
-			if len(ids)==0{_,err:=s.ChannelMessageSend(m.ChannelID,"No eligible recent messages were found.");return err}
-			if len(ids)==1{err=s.ChannelMessageDelete(m.ChannelID,ids[0])}else{err=s.ChannelMessagesBulkDelete(m.ChannelID,ids)}
-			if err!=nil{return err}
-			_,err=s.ChannelMessageSend(m.ChannelID,fmt.Sprintf("Deleted %d recent messages.",len(ids)));return err
-		}},
+func RegisterModerationCommands(r *Registry, ownerID string, caseService *moderation.Service) error {
+	if caseService == nil {
+		return fmt.Errorf("moderation case service is required")
 	}
-	for _,cmd:=range commands{if err:=r.Register(cmd);err!=nil{return err}}
+
+	commands := []Command{
+		{
+			Name: "kick", Description: "Remove a member and record the moderation case.",
+			Usage: "!kick @member [reason]", Category: "Moderation",
+			StaffOnly: true, RequiredPermission: discordgo.PermissionKickMembers,
+			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
+				return executeMemberAction(ctx, s, m, args, ownerID, caseService, moderation.KindKick,
+					func(targetID, reason string) error {
+						return s.GuildMemberDeleteWithReason(m.GuildID, targetID, reason)
+					})
+			},
+		},
+		{
+			Name: "ban", Description: "Ban a member and record the moderation case.",
+			Usage: "!ban @member [reason]", Category: "Moderation",
+			StaffOnly: true, RequiredPermission: discordgo.PermissionBanMembers,
+			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
+				return executeMemberAction(ctx, s, m, args, ownerID, caseService, moderation.KindBan,
+					func(targetID, reason string) error {
+						return s.GuildBanCreateWithReason(m.GuildID, targetID, reason, 0)
+					})
+			},
+		},
+		{
+			Name: "purge", Aliases: []string{"clear"},
+			Description: "Bulk-delete recent messages in this channel.",
+			Usage: "!purge [2-100]", Category: "Moderation",
+			StaffOnly: true, RequiredPermission: discordgo.PermissionManageMessages,
+			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
+				limit := 50
+				if len(args) > 0 {
+					value, err := strconv.Atoi(args[0])
+					if err != nil || value < 2 || value > 100 {
+						_, sendErr := s.ChannelMessageSend(m.ChannelID, "Choose a message count from 2 to 100.")
+						return sendErr
+					}
+					limit = value
+				}
+				messages, err := s.ChannelMessages(m.ChannelID, limit, "", "", "")
+				if err != nil {
+					return err
+				}
+				ids := make([]string, 0, len(messages))
+				for _, message := range messages {
+					if time.Since(message.Timestamp) < 14*24*time.Hour {
+						ids = append(ids, message.ID)
+					}
+				}
+				if len(ids) == 0 {
+					_, err := s.ChannelMessageSend(m.ChannelID, "No eligible recent messages were found.")
+					return err
+				}
+				if len(ids) == 1 {
+					err = s.ChannelMessageDelete(m.ChannelID, ids[0])
+				} else {
+					err = s.ChannelMessagesBulkDelete(m.ChannelID, ids)
+				}
+				if err != nil {
+					return err
+				}
+				_, err = s.ChannelMessageSend(m.ChannelID, fmt.Sprintf("Deleted %d recent messages.", len(ids)))
+				return err
+			},
+		},
+	}
+
+	for _, command := range commands {
+		if err := r.Register(command); err != nil {
+			return err
+		}
+	}
 	return nil
 }
-func validSnowflake(value string)bool{if len(value)<17||len(value)>20{return false};for _,r:=range value{if r<'0'||r>'9'{return false}};return true}
+
+func executeMemberAction(
+	ctx context.Context,
+	session *discordgo.Session,
+	message *discordgo.MessageCreate,
+	args []string,
+	ownerID string,
+	caseService *moderation.Service,
+	kind moderation.Kind,
+	action func(string, string) error,
+) error {
+	if len(args) < 1 {
+		_, err := session.ChannelMessageSend(message.ChannelID, "Provide a member mention or ID and an optional reason.")
+		return err
+	}
+	targetID := cleanDiscordID(args[0])
+	if !validSnowflake(targetID) {
+		_, err := session.ChannelMessageSend(message.ChannelID, "Provide a valid member mention or ID.")
+		return err
+	}
+	if targetID == ownerID || targetID == message.Author.ID ||
+		(session.State != nil && session.State.User != nil && targetID == session.State.User.ID) {
+		_, err := session.ChannelMessageSend(message.ChannelID, "That member cannot be targeted by this command.")
+		return err
+	}
+
+	reason := "No reason provided"
+	if len(args) > 1 {
+		reason = strings.TrimSpace(strings.Join(args[1:], " "))
+	}
+	if reason == "" {
+		reason = "No reason provided"
+	}
+	if utf8.RuneCountInString(reason) > 512 {
+		runes := []rune(reason)
+		reason = string(runes[:512])
+	}
+
+	item, err := caseService.Create(ctx, moderation.CreateInput{
+		GuildID: message.GuildID, ActorUserID: message.Author.ID,
+		TargetUserID: targetID, Kind: kind, Reason: reason,
+	})
+	if err != nil {
+		_, sendErr := session.ChannelMessageSend(message.ChannelID, "The moderation case could not be recorded; no action was taken.")
+		if sendErr != nil {
+			return fmt.Errorf("create moderation case: %v; notify moderator: %w", err, sendErr)
+		}
+		return nil
+	}
+
+	if err := action(targetID, reason); err != nil {
+		if statusErr := caseService.UpdateStatus(ctx, message.GuildID, item.ID, moderation.StatusFailed); statusErr != nil {
+			return fmt.Errorf("%s failed: %v; case #%s status update failed: %w", kind, err, item.ID, statusErr)
+		}
+		_, sendErr := session.ChannelMessageSend(message.ChannelID,
+			fmt.Sprintf("%s failed. Case #%s was retained with failed status.", strings.ToUpper(string(kind[:1]))+string(kind[1:]), item.ID))
+		if sendErr != nil {
+			return fmt.Errorf("%s failed: %v; notify moderator: %w", kind, err, sendErr)
+		}
+		return nil
+	}
+
+	if err := caseService.UpdateStatus(ctx, message.GuildID, item.ID, moderation.StatusApplied); err != nil {
+		_, sendErr := session.ChannelMessageSend(message.ChannelID,
+			fmt.Sprintf("%s succeeded, but case #%s could not be marked applied. Contact the bot owner.", kind, item.ID))
+		if sendErr != nil {
+			return fmt.Errorf("%s succeeded but case status update failed: %v; notify moderator: %w", kind, err, sendErr)
+		}
+		return err
+	}
+
+	_, err = session.ChannelMessageSend(message.ChannelID,
+		fmt.Sprintf("%s completed for <@%s>. Case #%s. Reason: %s",
+			strings.ToUpper(string(kind[:1]))+string(kind[1:]), targetID, item.ID, reason))
+	return err
+}
+
+func validSnowflake(value string) bool {
+	if len(value) < 17 || len(value) > 20 {
+		return false
+	}
+	for _, character := range value {
+		if character < '0' || character > '9' {
+			return false
+		}
+	}
+	return true
+}
