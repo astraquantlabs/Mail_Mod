@@ -212,6 +212,7 @@ func TestLexiconPackRejectsDuplicatesAndUnsafeShortTerms(t *testing.T) {
 	}
 }
 
+
 func TestLoadLexiconPackValidatesJSONAndReturnsNormalizedTerms(t *testing.T) {
 	pack := LexiconPack{Version: "1.0.0", Language: "en", Source: "reviewed test fixture", License: "CC0-1.0"}
 	for i := 0; i < 500; i++ {
@@ -257,6 +258,7 @@ func TestLexiconPackRejectsUnsupportedCategoryAndSeverity(t *testing.T) {
 	}
 }
 
+
 func TestDetectContentUsesVersionedLanguagePacksAndSeverity(t *testing.T) {
 	pack := LexiconPack{Version: "1.0.0", Language: "en", Source: "reviewed test fixture", License: "CC0-1.0"}
 	for i := 0; i < 500; i++ {
@@ -277,6 +279,7 @@ func TestDetectContentIgnoresInvalidLexiconPack(t *testing.T) {
 		t.Fatalf("invalid pack must not be used: %#v", got)
 	}
 }
+
 
 func TestURLProtectionFlagsConfiguredShortenersForReview(t *testing.T) {
 	cfg := ContentConfig{
