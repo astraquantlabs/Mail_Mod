@@ -43,14 +43,26 @@ const DEFAULT_APPLICATION_CHANNEL_ID = '1574044677399912468';
 const SNOWFLAKE_PATTERN = /^\d{17,20}$/;
 const PLACEHOLDER_PATTERN = /replace[_ -]?me|replace[_ -]?with|your[_ -]|placeholder/i;
 
-function required(env: Readonly<Record<string, string | undefined>>, key: string, issues: string[], preserveWhitespace = false): string {
+function required(
+  env: Readonly<Record<string, string | undefined>>,
+  key: string,
+  issues: string[],
+  preserveWhitespace = false,
+): string {
   const value = env[key] ?? '';
   const normalized = preserveWhitespace ? value : value.trim();
   if (normalized.length === 0 || PLACEHOLDER_PATTERN.test(normalized)) issues.push(`${key}: invalid or missing value`);
   return normalized;
 }
 
-function integer(value: string | undefined, fallback: number, key: string, issues: string[], min: number, max: number): number {
+function integer(
+  value: string | undefined,
+  fallback: number,
+  key: string,
+  issues: string[],
+  min: number,
+  max: number,
+): number {
   if (value === undefined || value.trim() === '') return fallback;
   if (!/^\d+$/.test(value.trim())) {
     issues.push(`${key}: invalid or missing value`);
@@ -127,14 +139,28 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   const sessionSecret = required(env, 'SESSION_SECRET', issues, true);
   const csrfSecret = required(env, 'CSRF_SECRET', issues, true);
   const sessionCookieName = (env.SESSION_COOKIE_NAME ?? 'programming_bot_session').trim();
-  const sessionCookieSecure = boolean(env.SESSION_COOKIE_SECURE, appEnv === 'production', 'SESSION_COOKIE_SECURE', issues);
+  const sessionCookieSecure = boolean(
+    env.SESSION_COOKIE_SECURE,
+    appEnv === 'production',
+    'SESSION_COOKIE_SECURE',
+    issues,
+  );
   const sameSiteRaw = (env.SESSION_COOKIE_SAME_SITE ?? 'lax').trim().toLowerCase();
   const sessionCookieSameSite: SameSite = sameSiteRaw === 'strict' || sameSiteRaw === 'none' ? sameSiteRaw : 'lax';
-  if (!['lax', 'strict', 'none'].includes(sameSiteRaw)) issues.push('SESSION_COOKIE_SAME_SITE: invalid or missing value');
+  if (!['lax', 'strict', 'none'].includes(sameSiteRaw)) {
+    issues.push('SESSION_COOKIE_SAME_SITE: invalid or missing value');
+  }
 
   const port = integer(env.PORT, 8080, 'PORT', issues, 1, 65535);
   const shutdownTimeoutMs = integer(env.SHUTDOWN_TIMEOUT_MS, 15000, 'SHUTDOWN_TIMEOUT_MS', issues, 1000, 120000);
-  const httpRequestTimeoutMs = integer(env.HTTP_REQUEST_TIMEOUT_MS, 20000, 'HTTP_REQUEST_TIMEOUT_MS', issues, 1000, 120000);
+  const httpRequestTimeoutMs = integer(
+    env.HTTP_REQUEST_TIMEOUT_MS,
+    20000,
+    'HTTP_REQUEST_TIMEOUT_MS',
+    issues,
+    1000,
+    120000,
+  );
   const logLevelRaw = (env.LOG_LEVEL ?? 'info').trim().toLowerCase();
   const logLevel: LogLevel = ['debug', 'warn', 'error'].includes(logLevelRaw) ? logLevelRaw as LogLevel : 'info';
   if (!['debug', 'info', 'warn', 'error'].includes(logLevelRaw)) issues.push('LOG_LEVEL: invalid or missing value');
@@ -154,23 +180,43 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     if (!SNOWFLAKE_PATTERN.test(value)) issues.push(`${key}: invalid or missing value`);
   }
 
-  if (commandPrefix.length < 1 || commandPrefix.length > 3 || /\s/.test(commandPrefix)) issues.push('COMMAND_PREFIX: invalid or missing value');
-  if (sessionSecret.length < 32) issues.push('SESSION_SECRET: invalid or missing value');
-  if (csrfSecret.length < 32 || csrfSecret === sessionSecret) issues.push('CSRF_SECRET: invalid or missing value');
-  if (!sessionCookieName || /[;\s]/.test(sessionCookieName)) issues.push('SESSION_COOKIE_NAME: invalid or missing value');
-  if (sessionCookieSameSite === 'none' && !sessionCookieSecure) issues.push('SESSION_COOKIE_SECURE: invalid or missing value');
+  if (commandPrefix.length < 1 || commandPrefix.length > 3 || /\s/.test(commandPrefix)) {
+    issues.push('COMMAND_PREFIX: invalid or missing value');
+  }
+  if (sessionSecret.trim().length < 32) issues.push('SESSION_SECRET: invalid or missing value');
+  if (csrfSecret.trim().length < 32 || csrfSecret === sessionSecret) {
+    issues.push('CSRF_SECRET: invalid or missing value');
+  }
+  if (!sessionCookieName || /[;\s]/.test(sessionCookieName)) {
+    issues.push('SESSION_COOKIE_NAME: invalid or missing value');
+  }
+  if (sessionCookieSameSite === 'none' && !sessionCookieSecure) {
+    issues.push('SESSION_COOKIE_SECURE: invalid or missing value');
+  }
 
   const supabaseParsed = parseURL(supabaseUrl, 'SUPABASE_URL', issues, ['https:']);
-  const publicParsed = parseURL(publicBaseUrl, 'PUBLIC_BASE_URL', issues, appEnv === 'production' ? ['https:'] : ['https:', 'http:']);
-  if (publicParsed && (publicParsed.pathname !== '/' || publicParsed.search || publicParsed.hash)) issues.push('PUBLIC_BASE_URL: invalid or missing value');
+  const publicParsed = parseURL(
+    publicBaseUrl,
+    'PUBLIC_BASE_URL',
+    issues,
+    appEnv === 'production' ? ['https:'] : ['https:', 'http:'],
+  );
+  if (publicParsed && (publicParsed.pathname !== '/' || publicParsed.search || publicParsed.hash)) {
+    issues.push('PUBLIC_BASE_URL: invalid or missing value');
+  }
   const databaseParsed = parseURL(supabaseDbUrl, 'SUPABASE_DB_URL', issues, ['postgres:', 'postgresql:'], true);
-  if (databaseParsed && !['require', 'verify-ca', 'verify-full'].includes(databaseParsed.searchParams.get('sslmode') ?? '')) {
+  if (
+    databaseParsed &&
+    !['require', 'verify-ca', 'verify-full'].includes(databaseParsed.searchParams.get('sslmode') ?? '')
+  ) {
     issues.push('SUPABASE_DB_URL: invalid or missing value');
   }
 
   if (redisUrl) {
     const redisParsed = parseURL(redisUrl, 'REDIS_URL', issues, ['redis:', 'rediss:']);
-    if (appEnv === 'production' && redisParsed?.protocol !== 'rediss:') issues.push('REDIS_URL: invalid or missing value');
+    if (appEnv === 'production' && redisParsed?.protocol !== 'rediss:') {
+      issues.push('REDIS_URL: invalid or missing value');
+    }
   } else if (appEnv === 'production') {
     issues.push('REDIS_URL: invalid or missing value');
   }
@@ -180,7 +226,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   }
   if (appEnv === 'production') {
     if (!sessionCookieSecure) issues.push('SESSION_COOKIE_SECURE: invalid or missing value');
-    if (allowedOrigins.some((origin) => !origin.startsWith('https://'))) issues.push('ALLOWED_ORIGINS: invalid or missing value');
+    if (allowedOrigins.some((origin) => !origin.startsWith('https://'))) {
+      issues.push('ALLOWED_ORIGINS: invalid or missing value');
+    }
   }
 
   if (issues.length > 0) throw new ConfigValidationError([...new Set(issues)]);
