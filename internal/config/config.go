@@ -189,6 +189,9 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("REDIS_URL must be a valid redis:// or rediss:// URL")
 		}
 	}
+	if cfg.AppEnv == "production" && cfg.RedisURL != "" && !strings.HasPrefix(strings.ToLower(cfg.RedisURL), "rediss://") {
+		return Config{}, fmt.Errorf("REDIS_URL must use rediss:// in production")
+	}
 
 	databaseURL, err := url.ParseRequestURI(cfg.SupabaseDBURL)
 	if err != nil || databaseURL.Host == "" || (databaseURL.Scheme != "postgres" && databaseURL.Scheme != "postgresql") {
