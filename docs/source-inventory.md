@@ -3,12 +3,12 @@
 **Source archive:** `Modmail-Python.bot-main (2).zip`  
 **Inspection date:** 2026-12-01  
 **Destination:** private repository `astraquantlabs/Program_bot-`  
-**Port target:** Go, Supabase PostgreSQL, Go templates + HTMX
+**Port target:** Node.js + strict TypeScript, discord.js, Fastify, Supabase PostgreSQL, lightweight dashboard
 
 ## Archive facts
 
 - 180 ZIP entries; approximately 691 KB uncompressed.
-- 29 Python cog modules under `bot/cogs/`.
+- 28 functional Python cog modules under `bot/cogs/`, plus the package initializer.
 - 35 Python test modules under `tests/`.
 - A separate `runner/` service with API, sandbox engine, language adapters and Docker images for Python, JavaScript, C, C++ and Java.
 - Existing persistence implementations: JSON store and SQLite store.
@@ -26,7 +26,7 @@
 
 ## Cog and command decorator inventory
 
-Static AST inspection found 117 command/group decorator sites. This count includes parent groups and nested groups, so it is not a count of 117 independent leaf commands.
+Static AST inspection found 117 command/group decorator sites. This count includes parent groups and nested groups, so it is not a count of 117 independent leaf commands. The current Git tree contains 28 functional cog files; the earlier archive summary's 29-module count included the package initializer.
 
 | Cog | Decorated command/group sites |
 |---|---:|
@@ -76,7 +76,7 @@ A baseline `python -m pytest -q` attempt in the inspection environment could not
 
 - This archive is the source of truth for feature behavior; README summaries alone are insufficient.
 - Do not copy Python runtime dependencies into the Go bot.
-- Use Go for the bot, dashboard server, API, OAuth/install flow, and runner API unless a later explicit decision changes scope.
+- Use Node.js + TypeScript for the bot, dashboard server, API, and OAuth/install flow. Keep code execution in a separately operated isolated runner; do not port runner execution into the bot process.
 - Keep submitted-code execution isolated from the bot/dashboard process. Preserve network-disabled execution and hard resource ceilings.
 - Use Supabase PostgreSQL with schema migrations, row-level security, and guild-scoped records.
 - No deployment is authorized.
