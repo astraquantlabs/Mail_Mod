@@ -79,6 +79,7 @@ func (p *Processor) Process(ctx context.Context, event Event) (Result, error) {
 	}
 	signals := tracker.Observe(event.GuildID, event.UserID, event.Content, now)
 	event.RepeatedCount = signals.RepeatedCount
+	event.MessageCount = signals.MessageCount
 	result := Evaluate(cfg, event)
 	if len(result.Findings) == 0 {
 		return result, nil
