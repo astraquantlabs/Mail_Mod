@@ -163,3 +163,11 @@ func TestLoadFromNormalizesProductionEnvironmentCase(t *testing.T) {
 		t.Fatal("mixed-case production environment must enforce secure cookies")
 	}
 }
+
+func TestLoadFromRejectsUnknownLogLevel(t *testing.T) {
+	values := validEnvironment()
+	values["LOG_LEVEL"] = "verbose"
+	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
+		t.Fatal("expected unsupported log level to be rejected")
+	}
+}
