@@ -6,7 +6,7 @@ func TestEvaluateUsesDashboardPolicy(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Policy = PolicyConservative
 	cfg.Spam.Enabled = true
-	cfg.Spam.RepeatedMessageThreshold = 3
+	cfg.Spam.Threshold = 3
 	cfg.Spam.WindowSeconds = 10
 
 	event := Event{GuildID:"g1", UserID:"u1", Content:"same message", RepeatedCount:3}
@@ -16,19 +16,22 @@ func TestEvaluateUsesDashboardPolicy(t *testing.T) {
 	}
 	cfg.Policy = PolicyBalanced
 	got = Evaluate(cfg, event)
-	if got.Decision != DecisionDelete {
-		t.Fatalf("balanced policy: want delete, got %s", got.Decision)
+	if got.Decision != DecisionReview {
+		t.Fatalf("weak heuristic evidence must be reviewed, not punished; got %s", got.Decision)
 	}
 }
 
 func TestExemptionsBypassDetectors(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Spam.Enabled = true
-	cfg.Spam.RepeatedMessageThreshold = 2
+	cfg.Spam.Threshold = 2
 	cfg.ExemptRoleIDs = []string{"trusted"}
 	got := Evaluate(cfg, Event{GuildID:"g1", UserID:"u1", RoleIDs:[]string{"trusted"}, RepeatedCount:10})
 	if got.Decision != DecisionAllow {
 		t.Fatalf("exempt member should be allowed, got %s", got.Decision)
+	}
+	if len(got.Findings) != 0 {
+		t.Fatalf("exempt member should not create findings: %#v", got.Findings)
 	}
 }
 
@@ -39,17 +42,17 @@ func TestGuildIsolationIsPartOfEventAndResult(t *testing.T) {
 	}
 }
 
-func TestMultipleSignalsAccumulateWithoutAutoEscalatingUncertainCases(t *testing.T) {
+func TestWeakCombinedSignalsNeverCauseAutomaticPunishment(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.Policy = PolicyConservative
+	cfg.Policy = PolicyStrict
 	cfg.Spam.Enabled = true
 	cfg.Mentions.Enabled = true
 	got := Evaluate(cfg, Event{GuildID:"g1", UserID:"u1", RepeatedCount:8, MentionCount:12})
 	if got.RiskScore < 1 {
 		t.Fatal("expected risk signals")
 	}
-	if got.Decision == DecisionBan {
-		t.Fatal("uncertain heuristic signals must never directly ban")
+	if got.Decision == DecisionDelete || got.Decision == DecisionTimeout {
+		t.Fatalf("uncorroborated heuristic signals must go to review, got %s", got.Decision)
 	}
 }
 
@@ -61,5 +64,14 @@ func TestEmergencyDisableStopsEnforcement(t *testing.T) {
 	got := Evaluate(cfg, Event{GuildID:"g1", UserID:"u1", RepeatedCount:50})
 	if got.Decision != DecisionAllow || len(got.Findings) != 0 {
 		t.Fatalf("disabled AutoMod must not enforce or create findings: %#v", got)
+	}
+}
+
+func TestMissingIdentityFailsOpenWithoutSideEffects(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Spam.Threshold = 1
+	got := Evaluate(cfg, Event{UserID:"u1", RepeatedCount:50})
+	if got.Decision != DecisionAllow || len(got.Findings) != 0 {
+		t.Fatalf("incomplete event must not trigger action: %#v", got)
 	}
 }
