@@ -56,7 +56,8 @@ func RegisterModerationCommands(r *Registry, ownerID string, caseService *modera
 				}
 				return executeMemberAction(ctx, s, m, append([]string{args[0]}, strings.Fields(reason)...), ownerID, caseService, moderation.KindTimeout,
 					func(targetID, reason string) error {
-						return s.GuildMemberTimeout(m.GuildID, targetID, time.Now().Add(duration))
+						until := time.Now().Add(duration)
+						return s.GuildMemberTimeout(m.GuildID, targetID, &until)
 					})
 			},
 		},
