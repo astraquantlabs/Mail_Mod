@@ -59,9 +59,6 @@ func containsNormalizedTerm(normalized, term string) bool {
 	if strings.Contains(normalized, term) {
 		return true
 	}
-	if len(runes) < 5 {
-		return false
-	}
 	for omitted := range runes {
 		variant := make([]rune, 0, len(runes)-1)
 		variant = append(variant, runes[:omitted]...)
