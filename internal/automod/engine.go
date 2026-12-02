@@ -3,6 +3,7 @@
 package automod
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 )
@@ -180,4 +181,48 @@ func containsURL(content string) bool {
 		}
 	}
 	return false
+}
+
+
+// ValidateConfig rejects unsafe or malformed settings before they are stored.
+// Server policy may increase the confidence requirement, but never lower it.
+func ValidateConfig(cfg Config) error {
+	switch cfg.Policy {
+	case PolicyConservative, PolicyBalanced, PolicyStrict:
+	default:
+		return fmt.Errorf("unknown AutoMod policy %q", cfg.Policy)
+	}
+	if cfg.MinEnforcementConfidence < 80 || cfg.MinEnforcementConfidence > 100 {
+		return fmt.Errorf("minimum enforcement confidence must be between 80 and 100")
+	}
+	if cfg.Spam.Threshold < 2 || cfg.Spam.Threshold > 50 || cfg.Spam.WindowSeconds < 1 || cfg.Spam.WindowSeconds > 3600 {
+		return fmt.Errorf("spam threshold or window is outside allowed bounds")
+	}
+	if cfg.Mentions.Threshold < 2 || cfg.Mentions.Threshold > 100 || cfg.Mentions.WindowSeconds < 1 || cfg.Mentions.WindowSeconds > 3600 {
+		return fmt.Errorf("mention threshold or window is outside allowed bounds")
+	}
+	if cfg.Links.Threshold < 1 || cfg.Links.Threshold > 50 || cfg.Links.WindowSeconds < 1 || cfg.Links.WindowSeconds > 3600 {
+		return fmt.Errorf("link threshold or window is outside allowed bounds")
+	}
+	if len(cfg.ExemptRoleIDs) > 100 || len(cfg.ExemptChannelIDs) > 100 {
+		return fmt.Errorf("too many exempt roles or channels")
+	}
+	for _, id := range append(append([]string(nil), cfg.ExemptRoleIDs...), cfg.ExemptChannelIDs...) {
+		if !validDiscordID(id) {
+			return fmt.Errorf("invalid exempt role or channel ID")
+		}
+	}
+	return nil
+}
+
+func validDiscordID(value string) bool {
+	if len(value) < 17 || len(value) > 20 {
+		return false
+	}
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
