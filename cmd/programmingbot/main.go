@@ -64,7 +64,8 @@ func main() {
 	auth := dashboard.NewSupabaseAuth(dashboard.AuthConfig{
 		SupabaseURL: cfg.SupabaseURL, PublishableKey: cfg.SupabasePublishableKey,
 		PublicBaseURL: cfg.PublicBaseURL, CookieName: cfg.SessionCookieName,
-		CookieSecure: cfg.SessionCookieSecure, SessionSecret: cfg.SessionSecret,
+		CookieSecure: cfg.SessionCookieSecure, SessionCookieSameSite: cfg.SessionCookieSameSite,
+		SessionSecret: cfg.SessionSecret,
 		OwnerDiscordID: cfg.OwnerDiscordID, CSRFSecret: cfg.CSRFSecret,
 		AllowedOrigins: cfg.AllowedOrigins,
 	})
