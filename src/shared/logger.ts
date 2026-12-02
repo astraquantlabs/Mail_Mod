@@ -18,13 +18,17 @@ function sanitize(value: unknown, key = '', depth = 0): unknown {
   if (SECRET_FIELD_PATTERN.test(key)) return '[REDACTED]';
   if (depth > 5) return '[TRUNCATED]';
   if (typeof value === 'string') {
-    return value.replace(BEARER_PATTERN, 'Bearer [REDACTED]').replace(URL_CREDENTIAL_PATTERN, '$1[REDACTED]@');
+    return value
+      .replace(BEARER_PATTERN, 'Bearer [REDACTED]')
+      .replace(URL_CREDENTIAL_PATTERN, '$1[REDACTED]@');
   }
   if (value instanceof Error) return { name: value.name };
   if (Array.isArray(value)) return value.slice(0, 100).map((item) => sanitize(item, '', depth + 1));
   if (value !== null && typeof value === 'object') {
     const output: Record<string, unknown> = {};
-    for (const [childKey, childValue] of Object.entries(value)) output[childKey] = sanitize(childValue, childKey, depth + 1);
+    for (const [childKey, childValue] of Object.entries(value)) {
+      output[childKey] = sanitize(childValue, childKey, depth + 1);
+    }
     return output;
   }
   if (typeof value === 'bigint') return value.toString();
@@ -38,7 +42,12 @@ export function createLogger(minimumLevel: LoggerLevel = 'info', sink?: LogSink)
     if (LEVEL_WEIGHT[level] < LEVEL_WEIGHT[minimumLevel]) return;
     const safeFields = sanitize(fields) as Record<string, unknown>;
     const safeMessage = sanitize(message) as string;
-    const line = JSON.stringify({ ...safeFields, timestamp: new Date().toISOString(), level, message: safeMessage });
+    const line = JSON.stringify({
+      ...safeFields,
+      timestamp: new Date().toISOString(),
+      level,
+      message: safeMessage,
+    });
     write(level, line);
   };
 
