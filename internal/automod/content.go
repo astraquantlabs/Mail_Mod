@@ -110,19 +110,28 @@ func extractHosts(content string) []string {
 	var hosts []string
 	seen := make(map[string]struct{})
 	for _, token := range strings.Fields(content) {
-		candidate := strings.Trim(token, "()<>{}[],'\"")
-		if !strings.Contains(candidate, "://") {
+		candidate := strings.Trim(token, "()<>{}[],'\\\"")
+		candidate = strings.TrimRight(candidate, ".,!?;:")
+		if candidate == "" {
 			continue
 		}
+		// Accept explicit HTTP(S) URLs and common bare www links. Other
+		// schemes are intentionally ignored; no URL is fetched in this path.
+		if !strings.Contains(candidate, "://") {
+			if !strings.HasPrefix(strings.ToLower(candidate), "www.") {
+				continue
+			}
+			candidate = "https://" + candidate
+		}
 		u, err := url.Parse(candidate)
-		if err != nil || u.Host == "" {
+		if err != nil || u.Host == "" || u.User != nil {
+			continue
+		}
+		if u.Scheme != "http" && u.Scheme != "https" {
 			continue
 		}
 		host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-		if host == "" {
-			continue
-		}
-		if ip := net.ParseIP(host); ip != nil {
+		if !validPublicHostname(host) {
 			continue
 		}
 		if _, ok := seen[host]; !ok {
@@ -131,6 +140,32 @@ func extractHosts(content string) []string {
 		}
 	}
 	return hosts
+}
+
+// validPublicHostname rejects IP literals and local/private names. This
+// parsing guard does not replace DNS/IP checks in an isolated redirect service.
+func validPublicHostname(host string) bool {
+	if host == "" || strings.Contains(host, "%") {
+		return false
+	}
+	if net.ParseIP(host) != nil {
+		return false
+	}
+	if !strings.Contains(host, ".") || strings.HasSuffix(host, ".local") ||
+		host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, r := range label {
+			if !(r >= 'a' && r <= 'z') && !(r >= '0' && r <= '9') && r != '-' {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func domainMatchesAny(host string, domains []string) bool {
