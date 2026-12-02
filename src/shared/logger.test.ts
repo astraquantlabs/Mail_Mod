@@ -26,6 +26,7 @@ test('redacts bearer credentials and URL user information in string fields', () 
   });
   assert.equal(lines[0]?.includes('abc.def.ghi'), false);
   assert.equal(lines[0]?.includes('alice:password'), false);
+  assert.equal(lines[0]?.includes('default:redis-pass'), false);
 });
 
 test('does not serialize raw Error messages that may contain credentials', () => {
