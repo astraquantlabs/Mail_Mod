@@ -3,32 +3,42 @@ package commands
 import "errors"
 
 var (
-	ErrUnknownCommand = errors.New("unknown command")
+	ErrUnknownCommand  = errors.New("unknown command")
 	ErrUnauthenticated = errors.New("authentication required")
-	ErrForbidden = errors.New("insufficient permissions")
+	ErrForbidden       = errors.New("insufficient permissions")
 )
 
 type Principal struct {
 	Authenticated bool
-	IsStaff bool
+	IsStaff       bool
 	IsServerOwner bool
-	IsBotOwner bool
+	IsBotOwner    bool
 }
 
 // Authorize fails closed for unknown commands and unauthenticated principals.
-func (c Catalog) Authorize(commandKey string, principal Principal) error {
-	command, ok := c.Commands[commandKey]
-	if !ok { return ErrUnknownCommand }
-	if !principal.Authenticated { return ErrUnauthenticated }
-	switch command.Access {
+func (c Catalog) Authorize(key string, p Principal) error {
+	cmd, ok := c.Commands[key]
+	if !ok {
+		return ErrUnknownCommand
+	}
+	if !p.Authenticated {
+		return ErrUnauthenticated
+	}
+	switch cmd.Access {
 	case AccessMember:
 		return nil
 	case AccessStaff:
-		if principal.IsStaff || principal.IsServerOwner || principal.IsBotOwner { return nil }
+		if p.IsStaff || p.IsServerOwner || p.IsBotOwner {
+			return nil
+		}
 	case AccessServerOwner:
-		if principal.IsServerOwner || principal.IsBotOwner { return nil }
+		if p.IsServerOwner || p.IsBotOwner {
+			return nil
+		}
 	case AccessBotOwner:
-		if principal.IsBotOwner { return nil }
+		if p.IsBotOwner {
+			return nil
+		}
 	}
 	return ErrForbidden
 }
