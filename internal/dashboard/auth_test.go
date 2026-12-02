@@ -16,3 +16,24 @@ func TestSessionCookieRejectsTampering(t *testing.T){
 	tampered:=sealed[:len(sealed)-1]+string(replacement)
 	if _,err:=auth.open(tampered);err==nil{t.Fatal("tampered cookie must not decrypt")}
 }
+
+func TestDiscordIdentityIgnoresUserEditableMetadata(t *testing.T) {
+	user := authUser{
+		UserMetadata: map[string]any{
+			"discord_id": "123456789012345678",
+			"provider_id": "123456789012345678",
+		},
+	}
+	if got := discordIdentity(user); got != "" {
+		t.Fatalf("discordIdentity accepted user-editable metadata: %q", got)
+	}
+}
+
+func TestDiscordIdentityUsesTrustedDiscordIdentity(t *testing.T) {
+	user := authUser{
+		AppMetadata: map[string]any{"provider_id": "123456789012345678"},
+	}
+	if got := discordIdentity(user); got != "123456789012345678" {
+		t.Fatalf("discordIdentity() = %q, want trusted provider ID", got)
+	}
+}
