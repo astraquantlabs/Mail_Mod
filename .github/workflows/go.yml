@@ -41,6 +41,21 @@ jobs:
             printf 'Duplicate Supabase migration version(s):\n%s\n' "$duplicates"
             exit 1
           fi
+      - name: Check SQL function delimiters
+        shell: bash
+        run: |
+          if grep -nE '^[[:space:]]*AS[[:space:]]+\$[[:space:]]*      - name: Resolve module graph and checksums
+        run: go mod tidy -diff
+      - name: Test
+        run: go test ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build ./cmd/programmingbot
+ supabase/migrations/*.sql; then
+            echo "Invalid single-dollar PostgreSQL function delimiter found."
+            exit 1
+          fi
       - name: Resolve module graph and checksums
         run: go mod tidy -diff
       - name: Test
