@@ -16,9 +16,6 @@
     "sourceMap": true,
     "outDir": "dist",
     "rootDir": "src",
-    "types": [
-      "node"
-    ],
     "verbatimModuleSyntax": true
   },
   "include": [
