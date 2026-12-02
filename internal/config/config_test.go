@@ -68,6 +68,7 @@ func TestLoadFromRequiresSecureCookiesInProduction(t *testing.T) {
 	values := validEnvironment()
 	values["APP_ENV"] = "production"
 	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
+	values["PUBLIC_BASE_URL"] = "https://dashboard.example.com"
 	values["REDIS_URL"] = "rediss://redis.example.com:6380/0"
 	values["SESSION_COOKIE_SECURE"] = "false"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
@@ -119,6 +120,7 @@ func TestLoadFromRequiresRedisInProduction(t *testing.T) {
 	values := validEnvironment()
 	values["APP_ENV"] = "production"
 	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
+	values["PUBLIC_BASE_URL"] = "https://dashboard.example.com"
 	values["SESSION_COOKIE_SECURE"] = "true"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
 		t.Fatal("expected production configuration without Redis to be rejected")
@@ -182,5 +184,17 @@ func TestLoadFromRequiresTLSRedisInProduction(t *testing.T) {
 	values["REDIS_URL"] = "redis://redis.example.com:6379/0"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
 		t.Fatal("expected plaintext Redis URL to be rejected in production")
+	}
+}
+
+func TestLoadFromRequiresPublicHTTPSBaseURLInProduction(t *testing.T) {
+	values := validEnvironment()
+	values["APP_ENV"] = "production"
+	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
+	values["SESSION_COOKIE_SECURE"] = "true"
+	values["REDIS_URL"] = "rediss://redis.example.com:6380/0"
+	values["PUBLIC_BASE_URL"] = "http://dashboard.example.com"
+	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
+		t.Fatal("expected non-HTTPS production base URL to be rejected")
 	}
 }
