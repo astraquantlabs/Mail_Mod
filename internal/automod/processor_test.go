@@ -58,6 +58,9 @@ func TestProcessorUsesBoundedMessageSignalsAndRecordsFindings(t *testing.T) {
 	if len(recorder.results) != 1 {
 		t.Fatalf("expected one audit record, got %d", len(recorder.results))
 	}
+	if configs.calls != 1 {
+		t.Fatalf("guild configuration should be cached across messages, loaded %d times", configs.calls)
+	}
 }
 
 func TestProcessorFailsOpenWhenConfigurationCannotLoad(t *testing.T) {
@@ -109,5 +112,42 @@ func TestProcessorReturnsAuditFailureInsteadOfSilentlyProceeding(t *testing.T) {
 	_, err := processor.Process(context.Background(), Event{GuildID: "guild-a", UserID: "user-a", Content: "message"})
 	if err == nil {
 		t.Fatal("audit failure must be surfaced to the caller")
+	}
+}
+
+func TestProcessorRefreshesExpiredGuildConfiguration(t *testing.T) {
+	configs := &testConfigStore{config: DefaultConfig()}
+	processor := NewProcessor(configs, &testEventRecorder{}, NewWindowTracker(10, time.Minute, 10))
+	now := time.Now()
+	processor.Now = func() time.Time { return now }
+	event := Event{GuildID: "guild-a", UserID: "user-a", Content: "message"}
+
+	if _, err := processor.Process(context.Background(), event); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(16 * time.Second)
+	if _, err := processor.Process(context.Background(), event); err != nil {
+		t.Fatal(err)
+	}
+	if configs.calls != 2 {
+		t.Fatalf("expired config should be refreshed, calls=%d", configs.calls)
+	}
+}
+
+func TestProcessorBoundsCachedGuildConfigurations(t *testing.T) {
+	configs := &testConfigStore{config: DefaultConfig()}
+	processor := NewProcessor(configs, &testEventRecorder{}, NewWindowTracker(10, time.Minute, 10))
+	processor.MaxCachedGuilds = 2
+	now := time.Now()
+	processor.Now = func() time.Time { return now }
+
+	for _, guildID := range []string{"guild-a", "guild-b", "guild-c"} {
+		if _, err := processor.Process(context.Background(), Event{GuildID: guildID, UserID: "user-a", Content: "x"}); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(time.Second)
+	}
+	if len(processor.configCache) > 2 {
+		t.Fatalf("configuration cache exceeded cap: %d", len(processor.configCache))
 	}
 }
