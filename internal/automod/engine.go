@@ -51,6 +51,7 @@ type Event struct {
 	RoleIDs       []string
 	Content       string
 	RepeatedCount int
+	MessageCount  int
 	MentionCount  int
 	HasInviteLink bool
 }
@@ -97,8 +98,13 @@ func Evaluate(cfg Config, event Event) Result {
 	if contains(cfg.ExemptChannelIDs, event.ChannelID) || intersects(cfg.ExemptRoleIDs, event.RoleIDs) {
 		return out
 	}
-	if cfg.Spam.Enabled && cfg.Spam.Threshold > 0 && event.RepeatedCount >= cfg.Spam.Threshold {
-		out.Findings = append(out.Findings, Finding{Category: "spam", Severity: 35, Confidence: 60, Reason: "repeated messages exceeded configured threshold"})
+	if cfg.Spam.Enabled && cfg.Spam.Threshold > 0 {
+		switch {
+		case event.RepeatedCount >= cfg.Spam.Threshold:
+			out.Findings = append(out.Findings, Finding{Category: "spam", Severity: 35, Confidence: 60, Reason: "repeated messages exceeded configured threshold"})
+		case event.MessageCount >= cfg.Spam.Threshold:
+			out.Findings = append(out.Findings, Finding{Category: "spam", Severity: 35, Confidence: 55, Reason: "message burst exceeded configured threshold"})
+		}
 	}
 	if cfg.Mentions.Enabled && cfg.Mentions.Threshold > 0 && event.MentionCount >= cfg.Mentions.Threshold {
 		out.Findings = append(out.Findings, Finding{Category: "mention_abuse", Severity: 35, Confidence: 55, Reason: "mention count exceeded configured threshold"})
