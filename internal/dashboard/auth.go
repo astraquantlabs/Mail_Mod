@@ -42,7 +42,6 @@ type SupabaseAuth struct {
 type authUser struct {
 	ID string `json:"id"`
 	AppMetadata map[string]any `json:"app_metadata"`
-	UserMetadata map[string]any `json:"user_metadata"`
 	Identities []struct { Provider string `json:"provider"`; ID string `json:"id"`; IdentityData map[string]any `json:"identity_data"` } `json:"identities"`
 }
 type tokenResponse struct { AccessToken string `json:"access_token"`; RefreshToken string `json:"refresh_token"`; ExpiresIn int64 `json:"expires_in"`; ProviderToken string `json:"provider_token"`; ProviderRefreshToken string `json:"provider_refresh_token"`; User authUser `json:"user"` }
@@ -110,19 +109,27 @@ func(a *SupabaseAuth)refresh(ctx context.Context,refresh,providerAccess,provider
 	if result.ProviderToken==""{result.ProviderToken=providerAccess};if result.ProviderRefreshToken==""{result.ProviderRefreshToken=providerRefresh}
 	return tokenSet{AccessToken:result.AccessToken,RefreshToken:result.RefreshToken,ProviderToken:result.ProviderToken,ProviderRefreshToken:result.ProviderRefreshToken,ExpiresAt:time.Now().Add(time.Duration(result.ExpiresIn)*time.Second).Unix()},nil
 }
-func discordIdentity(user authUser)string{
-	for _,source:=range []map[string]any{user.AppMetadata,user.UserMetadata}{
-		for _,key:=range []string{"provider_id","sub","discord_id"}{
-			switch value:=source[key].(type){
-			case string: if validSnowflake(value){return value}
-			case json.Number: if validSnowflake(value.String()){return value.String()}
-			case float64: candidate:=strconv.FormatInt(int64(value),10);if validSnowflake(candidate){return candidate}
-			}
+func discordIdentity(user authUser) string {
+	// user_metadata is editable by the authenticated user and must never be
+	// used for authorization. Only Supabase-managed app_metadata and the
+	// provider-linked Discord identity are trusted identity sources.
+	if value, ok := user.AppMetadata["provider_id"].(string); ok && validSnowflake(value) {
+		return value
+	}
+	for _, identity := range user.Identities {
+		if identity.Provider != "discord" {
+			continue
+		}
+		if validSnowflake(identity.ID) {
+			return identity.ID
+		}
+		if value, ok := identity.IdentityData["sub"].(string); ok && validSnowflake(value) {
+			return value
 		}
 	}
-	for _,identity:=range user.Identities{if identity.Provider=="discord"{if validSnowflake(identity.ID){return identity.ID};if value,ok:=identity.IdentityData["sub"].(string);ok&&validSnowflake(value){return value}}}
 	return ""
 }
+
 func(a *SupabaseAuth)cookieName()string{if a.cfg.CookieName!=""{return a.cfg.CookieName};return "programming_bot_session"}
 func(a *SupabaseAuth)seal(tokens tokenSet)(string,error){
 	key:=sha256.Sum256([]byte(a.cfg.SessionSecret));block,err:=aes.NewCipher(key[:]);if err!=nil{return "",err};gcm,err:=cipher.NewGCM(block);if err!=nil{return "",err}
