@@ -128,12 +128,8 @@ func main() {
 		logger.Error("command registration failed", "error", err)
 		os.Exit(1)
 	}
-	if err := discord.RegisterProgrammingCommands(registry); err != nil {
-		logger.Error("programming command registration failed", "error", err)
-		os.Exit(1)
-	}
-	if err := discord.RegisterCommunityCommands(registry); err != nil {
-		logger.Error("community command registration failed", "error", err)
+	if err := registerProfileCommands(registry, cfg.DeploymentProfile); err != nil {
+		logger.Error("profile command registration failed", "profile", cfg.DeploymentProfile, "error", err)
 		os.Exit(1)
 	}
 	caseService := moderation.NewService(db)
