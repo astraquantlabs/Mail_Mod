@@ -78,7 +78,7 @@ func (p *Postgres) RecordAutoModEvent(ctx context.Context, result automod.Result
 	}
 	_, err = p.pool.Exec(ctx, `insert into public.automod_events(guild_id, user_id, category, risk_score, decision, evidence)
 		values($1, $2, $3, $4, $5, $6)`,
-		result.GuildID, result.UserID, strings.Join(categories, ","), result.RiskScore, string(result.Decision), evidence)
+		result.GuildID, result.UserID, strings.Join(categories, ","), result.RiskScore, string(result.Decision), string(evidence))
 	if err != nil {
 		return fmt.Errorf("persist AutoMod event: %w", err)
 	}
