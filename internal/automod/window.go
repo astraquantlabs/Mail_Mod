@@ -1,6 +1,7 @@
 package automod
 
 import (
+	"container/list"
 	"crypto/sha256"
 	"sync"
 	"time"
@@ -21,12 +22,18 @@ type messageBucket struct {
 	events   []messageSample
 }
 
+type trackedEntry struct {
+	key    string
+	bucket *messageBucket
+}
+
 // WindowTracker keeps bounded, content-hash-only message history per guild
 // and user. It never stores message bodies and is safe for concurrent gateway
 // handlers. Entry and event caps prevent unbounded memory growth.
 type WindowTracker struct {
 	mu         sync.Mutex
-	entries    map[string]*messageBucket
+	entries    map[string]*list.Element
+	lru        *list.List
 	maxEntries int
 	maxEvents  int
 	window     time.Duration
@@ -43,7 +50,8 @@ func NewWindowTracker(maxEntries int, window time.Duration, maxEvents int) *Wind
 		maxEvents = 20
 	}
 	return &WindowTracker{
-		entries:    make(map[string]*messageBucket),
+		entries:    make(map[string]*list.Element),
+		lru:        list.New(),
 		maxEntries: maxEntries,
 		maxEvents:  maxEvents,
 		window:     window,
@@ -60,13 +68,18 @@ func (t *WindowTracker) Observe(guildID, userID, content string, now time.Time) 
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	bucket, ok := t.entries[key]
-	if !ok {
+	element, ok := t.entries[key]
+	var bucket *messageBucket
+	if ok {
+		bucket = element.Value.(trackedEntry).bucket
+		t.lru.MoveToBack(element)
+	} else {
 		if len(t.entries) >= t.maxEntries {
-			t.evictOldestLocked(now)
+			t.evictOldestLocked()
 		}
 		bucket = &messageBucket{}
-		t.entries[key] = bucket
+		element = t.lru.PushBack(trackedEntry{key: key, bucket: bucket})
+		t.entries[key] = element
 	}
 
 	if now.Before(bucket.lastSeen) {
@@ -107,20 +120,12 @@ func (t *WindowTracker) EntryCount() int {
 	return len(t.entries)
 }
 
-func (t *WindowTracker) evictOldestLocked(now time.Time) {
-	var oldestKey string
-	var oldest time.Time
-	for key, bucket := range t.entries {
-		if now.Sub(bucket.lastSeen) > t.window*2 {
-			delete(t.entries, key)
-			continue
-		}
-		if oldestKey == "" || bucket.lastSeen.Before(oldest) {
-			oldestKey = key
-			oldest = bucket.lastSeen
-		}
+func (t *WindowTracker) evictOldestLocked() {
+	oldest := t.lru.Front()
+	if oldest == nil {
+		return
 	}
-	if len(t.entries) >= t.maxEntries && oldestKey != "" {
-		delete(t.entries, oldestKey)
-	}
+	entry := oldest.Value.(trackedEntry)
+	delete(t.entries, entry.key)
+	t.lru.Remove(oldest)
 }
