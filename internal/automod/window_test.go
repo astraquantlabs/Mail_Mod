@@ -69,3 +69,22 @@ func TestWindowTrackerRejectsMissingTenantIdentity(t *testing.T) {
 		t.Fatalf("invalid identity must not be tracked: %+v", got)
 	}
 }
+
+func TestWindowTrackerEvictsLeastRecentlyUsedEntryAtCapacity(t *testing.T) {
+	tracker := NewWindowTracker(2, time.Minute, 10)
+	now := time.Now().UTC()
+	tracker.Observe("guild-a", "user-a", "a", now)
+	tracker.Observe("guild-a", "user-b", "b", now.Add(time.Second))
+	tracker.Observe("guild-a", "user-a", "a", now.Add(2*time.Second))
+	tracker.Observe("guild-a", "user-c", "c", now.Add(3*time.Second))
+
+	// user-b was least recently used and should have been evicted.
+	got := tracker.Observe("guild-a", "user-b", "b", now.Add(4*time.Second))
+	if got.MessageCount != 1 {
+		t.Fatalf("least-recently-used entry should reset after eviction, got %+v", got)
+	}
+	got = tracker.Observe("guild-a", "user-a", "a", now.Add(5*time.Second))
+	if got.MessageCount != 3 {
+		t.Fatalf("recently used entry should remain tracked, got %+v", got)
+	}
+}
