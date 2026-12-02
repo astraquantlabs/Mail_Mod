@@ -10,7 +10,7 @@ This file is for the repository owner. Do not put credentials into GitHub or sen
 4. In the Discord Developer Portal, register Supabase's provider callback URL: https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback.
 5. In Supabase Authentication > URL Configuration, allow the dashboard callback URL: https://YOUR-DASHBOARD-HOST/auth/callback.
 6. Ensure the Discord provider requests the `identify` and `guilds` scopes. The dashboard needs the user's Discord guild list and permission bitfields to discover manageable servers.
-7. Apply `supabase/migrations/001_initial_schema.sql` using the Supabase SQL Editor or the Supabase CLI.
+7. Apply the SQL migrations in `supabase/migrations/` in filename order using the Supabase CLI or SQL Editor. This includes `202612020004_moderation_cases.sql`, which creates the durable, guild-scoped moderation case table. Do not skip migrations or apply the same migration twice manually.
 8. After the first successful dashboard login, find that user's UUID in Authentication > Users and insert it into `public.global_owners`:
    `insert into public.global_owners(user_id) values ('YOUR_AUTH_USER_UUID');`
    Replace the placeholder with your actual Supabase Auth user UUID. Do not commit the real UUID to source control.
