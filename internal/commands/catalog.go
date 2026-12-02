@@ -41,7 +41,16 @@ func DefaultCatalog() Catalog {
 			if group == "auto-moderation" { root = "auto-moderation" }
 			if key == "automod" || key == "security" || key == "setup" { path = "" }
 			if path != "" && len(path) > len(group)+1 && path[:len(group)+1] == group+"." { path = path[len(group)+1:] }
-			if path == "" { prefix, slash = "!" + root, "/" + root } else { prefix, slash = "!" + root + " " + path, "/" + root + " " + path }
+			if path == "" {
+				prefix, slash = "!" + root, "/" + root
+			} else {
+				prefix = "!" + root + " " + strings.ReplaceAll(path, ".", " ")
+				slashPath := strings.Split(path, ".")
+				if len(slashPath) > 2 {
+					slashPath = []string{strings.Join(slashPath[:len(slashPath)-1], "-"), slashPath[len(slashPath)-1]}
+				}
+				slash = "/" + root + " " + strings.Join(slashPath, " ")
+			}
 		}
 		c.Commands[key] = Command{Name: path, Group: group, Access: access, PrefixName: prefix, SlashName: slash, Aliases: aliases, Description: description}
 	}
