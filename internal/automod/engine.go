@@ -131,7 +131,9 @@ func Evaluate(cfg Config, event Event) Result {
 	if minimumConfidence < 80 || minimumConfidence > 100 {
 		minimumConfidence = 80
 	}
-	if strongestConfidence < minimumConfidence {
+	if strongestConfidence < minimumConfidence || independentFindingCategories(out.Findings) < 2 {
+		// A single detector family can be wrong. Destructive actions require
+		// corroboration from at least two distinct detector categories.
 		out.Decision = DecisionReview
 		return out
 	}
@@ -231,4 +233,15 @@ func validDiscordID(value string) bool {
 		}
 	}
 	return true
+}
+
+func independentFindingCategories(findings []Finding) int {
+	seen := make(map[string]struct{}, len(findings))
+	for _, finding := range findings {
+		if finding.Category == "" {
+			continue
+		}
+		seen[finding.Category] = struct{}{}
+	}
+	return len(seen)
 }
