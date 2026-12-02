@@ -12,41 +12,41 @@ const ApplicationChannelID = "1574044677399912468"
 var discordIDPattern = regexp.MustCompile(`^[0-9]{17,20}$`)
 
 type Config struct {
-	AppEnv                 string
-	DeploymentProfile      string
-	RedisURL               string
-	DiscordToken string
+	AppEnv               string
+	DeploymentProfile    string
+	RedisURL             string
+	DiscordToken         string
 	DiscordApplicationID string
-	OwnerDiscordID string
-	OwnerGuildID string
+	OwnerDiscordID       string
+	OwnerGuildID         string
 	ApplicationChannelID string
-	CommandPrefix string
+	CommandPrefix        string
 
-	PublicBaseURL string
-	DashboardAddr string
-	TrustedProxyCIDRs string
-	AllowedOrigins string
-	SessionSecret string
-	CSRFSecret string
-	SessionCookieName string
-	SessionCookieSecure bool
+	PublicBaseURL         string
+	DashboardAddr         string
+	TrustedProxyCIDRs     string
+	AllowedOrigins        string
+	SessionSecret         string
+	CSRFSecret            string
+	SessionCookieName     string
+	SessionCookieSecure   bool
 	SessionCookieSameSite string
 
-	SupabaseURL string
+	SupabaseURL            string
 	SupabasePublishableKey string
-	SupabaseSecretKey string
-	SupabaseJWKSURL string
-	SupabaseJWTIssuer string
-	SupabaseDBURL string
+	SupabaseSecretKey      string
+	SupabaseJWKSURL        string
+	SupabaseJWTIssuer      string
+	SupabaseDBURL          string
 
-	CodeRunnerURL string
+	CodeRunnerURL    string
 	CodeRunnerAPIKey string
 
-	LogLevel string
-	ShutdownTimeout string
-	HTTPReadTimeout string
+	LogLevel         string
+	ShutdownTimeout  string
+	HTTPReadTimeout  string
 	HTTPWriteTimeout string
-	HTTPIdleTimeout string
+	HTTPIdleTimeout  string
 }
 
 // Load reads runtime configuration from the process environment.
@@ -61,37 +61,37 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	}
 	get := func(key string) string { return strings.TrimSpace(getenv(key)) }
 	cfg := Config{
-		AppEnv: get("APP_ENV"),
-		DeploymentProfile: get("DEPLOYMENT_PROFILE"),
-		RedisURL: get("REDIS_URL"),
-		DiscordToken: get("DISCORD_TOKEN"),
-		DiscordApplicationID: get("DISCORD_APPLICATION_ID"),
-		OwnerDiscordID: get("OWNER_DISCORD_ID"),
-		OwnerGuildID: get("OWNER_GUILD_ID"),
-		ApplicationChannelID: get("APPLICATION_CHANNEL_ID"),
-		CommandPrefix: get("COMMAND_PREFIX"),
-		PublicBaseURL: get("PUBLIC_BASE_URL"),
-		DashboardAddr: get("DASHBOARD_ADDR"),
-		TrustedProxyCIDRs: get("TRUSTED_PROXY_CIDRS"),
-		AllowedOrigins: get("ALLOWED_ORIGINS"),
-		SessionSecret: getenv("SESSION_SECRET"),
-		CSRFSecret: getenv("CSRF_SECRET"),
-		SessionCookieName: get("SESSION_COOKIE_NAME"),
-		SessionCookieSecure: strings.EqualFold(get("SESSION_COOKIE_SECURE"), "true"),
-		SessionCookieSameSite: get("SESSION_COOKIE_SAME_SITE"),
-		SupabaseURL: get("SUPABASE_URL"),
+		AppEnv:                 get("APP_ENV"),
+		DeploymentProfile:      get("DEPLOYMENT_PROFILE"),
+		RedisURL:               get("REDIS_URL"),
+		DiscordToken:           get("DISCORD_TOKEN"),
+		DiscordApplicationID:   get("DISCORD_APPLICATION_ID"),
+		OwnerDiscordID:         get("OWNER_DISCORD_ID"),
+		OwnerGuildID:           get("OWNER_GUILD_ID"),
+		ApplicationChannelID:   get("APPLICATION_CHANNEL_ID"),
+		CommandPrefix:          get("COMMAND_PREFIX"),
+		PublicBaseURL:          get("PUBLIC_BASE_URL"),
+		DashboardAddr:          get("DASHBOARD_ADDR"),
+		TrustedProxyCIDRs:      get("TRUSTED_PROXY_CIDRS"),
+		AllowedOrigins:         get("ALLOWED_ORIGINS"),
+		SessionSecret:          getenv("SESSION_SECRET"),
+		CSRFSecret:             getenv("CSRF_SECRET"),
+		SessionCookieName:      get("SESSION_COOKIE_NAME"),
+		SessionCookieSecure:    strings.EqualFold(get("SESSION_COOKIE_SECURE"), "true"),
+		SessionCookieSameSite:  get("SESSION_COOKIE_SAME_SITE"),
+		SupabaseURL:            get("SUPABASE_URL"),
 		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY"),
-		SupabaseSecretKey: getenv("SUPABASE_SECRET_KEY"),
-		SupabaseJWKSURL: get("SUPABASE_JWKS_URL"),
-		SupabaseJWTIssuer: get("SUPABASE_JWT_ISSUER"),
-		SupabaseDBURL: getenv("SUPABASE_DB_URL"),
-		CodeRunnerURL: get("CODE_RUNNER_URL"),
-		CodeRunnerAPIKey: getenv("CODE_RUNNER_API_KEY"),
-		LogLevel: get("LOG_LEVEL"),
-		ShutdownTimeout: get("SHUTDOWN_TIMEOUT"),
-		HTTPReadTimeout: get("HTTP_READ_TIMEOUT"),
-		HTTPWriteTimeout: get("HTTP_WRITE_TIMEOUT"),
-		HTTPIdleTimeout: get("HTTP_IDLE_TIMEOUT"),
+		SupabaseSecretKey:      getenv("SUPABASE_SECRET_KEY"),
+		SupabaseJWKSURL:        get("SUPABASE_JWKS_URL"),
+		SupabaseJWTIssuer:      get("SUPABASE_JWT_ISSUER"),
+		SupabaseDBURL:          getenv("SUPABASE_DB_URL"),
+		CodeRunnerURL:          get("CODE_RUNNER_URL"),
+		CodeRunnerAPIKey:       getenv("CODE_RUNNER_API_KEY"),
+		LogLevel:               get("LOG_LEVEL"),
+		ShutdownTimeout:        get("SHUTDOWN_TIMEOUT"),
+		HTTPReadTimeout:        get("HTTP_READ_TIMEOUT"),
+		HTTPWriteTimeout:       get("HTTP_WRITE_TIMEOUT"),
+		HTTPIdleTimeout:        get("HTTP_IDLE_TIMEOUT"),
 	}
 	if cfg.AppEnv == "" {
 		cfg.AppEnv = "development"

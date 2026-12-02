@@ -206,4 +206,3 @@ func TestRiskScoreIgnoresInvalidEvidenceAndClampsValues(t *testing.T) {
 		t.Fatalf("score should clamp valid evidence to 100 and ignore unclassified evidence, got %d", got)
 	}
 }
-

@@ -4,9 +4,9 @@ import "testing"
 
 func TestDashboardConfigurationRequiresOwnerOrManageGuild(t *testing.T) {
 	cases := []struct {
-		name string
+		name  string
 		actor Actor
-		want bool
+		want  bool
 	}{
 		{"guild owner", Actor{GuildID: "g1", UserID: "u1", IsGuildOwner: true}, true},
 		{"manager", Actor{GuildID: "g1", UserID: "u2", ManageGuild: true}, true},
@@ -36,9 +36,9 @@ func TestConfiguredStaffCanUseStaffCommandsButCannotManageDashboard(t *testing.T
 func TestModCommandAllowsOwnerManagerOrConfiguredStaff(t *testing.T) {
 	staffRoles := []string{"moderator"}
 	cases := []struct {
-		name string
+		name  string
 		actor Actor
-		want bool
+		want  bool
 	}{
 		{"owner", Actor{GuildID: "g1", UserID: "u1", IsGuildOwner: true}, true},
 		{"manager", Actor{GuildID: "g1", UserID: "u2", ManageGuild: true}, true},

@@ -12,7 +12,7 @@ func TestParseTimeoutArgsRequiresBoundedDurationAndReason(t *testing.T) {
 		name string
 		args []string
 		want time.Duration
-		ok bool
+		ok   bool
 	}{
 		{name: "valid minutes", args: []string{"10m", "spam"}, want: 10 * time.Minute, ok: true},
 		{name: "valid maximum", args: []string{"28d", "spam"}, want: 28 * 24 * time.Hour, ok: true},

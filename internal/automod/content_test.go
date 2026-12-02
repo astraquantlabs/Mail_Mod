@@ -43,10 +43,10 @@ func TestProfanityDetectorDoesNotMatchShortTerms(t *testing.T) {
 
 func TestURLProtectionClassifiesAdultAndMaliciousDomains(t *testing.T) {
 	cfg := ContentConfig{
-		AdultProtectionEnabled: true,
+		AdultProtectionEnabled:         true,
 		MaliciousLinkProtectionEnabled: true,
-		AdultDomains: []string{"adult.example"},
-		MaliciousDomains: []string{"phish.example"},
+		AdultDomains:                   []string{"adult.example"},
+		MaliciousDomains:               []string{"phish.example"},
 	}
 	got := DetectContent(cfg, "visit https://sub.adult.example/path and https://phish.example/login")
 	if !hasCategory(got, "adult_link") || !hasCategory(got, "malicious_link") {
@@ -121,7 +121,7 @@ func TestURLProtectionDetectsBareWWWDomain(t *testing.T) {
 func TestURLProtectionIgnoresExpiredReputationEntries(t *testing.T) {
 	cfg := ContentConfig{
 		MaliciousLinkProtectionEnabled: true,
-		MaliciousDomains: []string{"phish.example"},
+		MaliciousDomains:               []string{"phish.example"},
 	}
 	// Expiry-aware feed support will be added through ReputationEntry;
 	// legacy static admin blocklists remain active until explicitly removed.
@@ -212,7 +212,6 @@ func TestLexiconPackRejectsDuplicatesAndUnsafeShortTerms(t *testing.T) {
 	}
 }
 
-
 func TestLoadLexiconPackValidatesJSONAndReturnsNormalizedTerms(t *testing.T) {
 	pack := LexiconPack{Version: "1.0.0", Language: "en", Source: "reviewed test fixture", License: "CC0-1.0"}
 	for i := 0; i < 500; i++ {
@@ -258,7 +257,6 @@ func TestLexiconPackRejectsUnsupportedCategoryAndSeverity(t *testing.T) {
 	}
 }
 
-
 func TestDetectContentUsesVersionedLanguagePacksAndSeverity(t *testing.T) {
 	pack := LexiconPack{Version: "1.0.0", Language: "en", Source: "reviewed test fixture", License: "CC0-1.0"}
 	for i := 0; i < 500; i++ {
@@ -280,11 +278,10 @@ func TestDetectContentIgnoresInvalidLexiconPack(t *testing.T) {
 	}
 }
 
-
 func TestURLProtectionFlagsConfiguredShortenersForReview(t *testing.T) {
 	cfg := ContentConfig{
 		ShortenerProtectionEnabled: true,
-		URLShortenerDomains: []string{"short.example"},
+		URLShortenerDomains:        []string{"short.example"},
 	}
 	got := DetectContent(cfg, "https://short.example/abc")
 	if !hasCategory(got, "shortened_link") {
@@ -295,7 +292,7 @@ func TestURLProtectionFlagsConfiguredShortenersForReview(t *testing.T) {
 func TestURLProtectionDoesNotFlagShortenerLookalikes(t *testing.T) {
 	cfg := ContentConfig{
 		ShortenerProtectionEnabled: true,
-		URLShortenerDomains: []string{"short.example"},
+		URLShortenerDomains:        []string{"short.example"},
 	}
 	got := DetectContent(cfg, "https://notshort.example/abc")
 	if hasCategory(got, "shortened_link") {

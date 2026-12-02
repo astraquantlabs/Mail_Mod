@@ -36,7 +36,7 @@ func RegisterCaseCommands(registry *Registry, service *moderation.Service) error
 		{
 			Name: "cases", Aliases: []string{"infractions"},
 			Description: "View recent moderation cases for this server.",
-			Usage: "!cases [@member]", Category: "Moderation",
+			Usage:       "!cases [@member]", Category: "Moderation",
 			StaffOnly: true, RequiredPermission: discordgo.PermissionManageMessages,
 			Handler: func(ctx context.Context, session *discordgo.Session, message *discordgo.MessageCreate, args []string) error {
 				if len(args) > 1 {

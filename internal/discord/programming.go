@@ -23,13 +23,23 @@ func RegisterProgrammingCommands(r *Registry) error {
 			Usage: "!json { ... }", Category: "Programming",
 			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
 				raw := rawCommandArgs(m.Content)
-				if raw == "" { _, err := s.ChannelMessageSend(m.ChannelID, "Provide JSON after the command."); return err }
+				if raw == "" {
+					_, err := s.ChannelMessageSend(m.ChannelID, "Provide JSON after the command.")
+					return err
+				}
 				var value any
-				if err := json.Unmarshal([]byte(raw), &value); err != nil { _, sendErr := s.ChannelMessageSend(m.ChannelID, "Invalid JSON: "+err.Error()); return sendErr }
+				if err := json.Unmarshal([]byte(raw), &value); err != nil {
+					_, sendErr := s.ChannelMessageSend(m.ChannelID, "Invalid JSON: "+err.Error())
+					return sendErr
+				}
 				formatted, err := json.MarshalIndent(value, "", "  ")
-				if err != nil { return err }
+				if err != nil {
+					return err
+				}
 				output := string(formatted)
-				if len(output) > 1800 { output = output[:1800] + "\n... output truncated" }
+				if len(output) > 1800 {
+					output = output[:1800] + "\n... output truncated"
+				}
 				output = strings.ReplaceAll(output, "\x60\x60\x60", "\x60\x60\u200b\x60")
 				_, err = s.ChannelMessageSend(m.ChannelID, "\x60\x60\x60json\n"+output+"\n\x60\x60\x60")
 				return err
@@ -39,9 +49,15 @@ func RegisterProgrammingCommands(r *Registry) error {
 			Name: "snowflake", Aliases: []string{"snowflakeinfo"}, Description: "Decode a Discord snowflake timestamp.",
 			Usage: "!snowflake [ID]", Category: "Programming",
 			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
-				if len(args) != 1 { _, err := s.ChannelMessageSend(m.ChannelID, "Usage: !snowflake [Discord ID]"); return err }
+				if len(args) != 1 {
+					_, err := s.ChannelMessageSend(m.ChannelID, "Usage: !snowflake [Discord ID]")
+					return err
+				}
 				id, err := strconv.ParseUint(cleanDiscordID(args[0]), 10, 64)
-				if err != nil { _, sendErr := s.ChannelMessageSend(m.ChannelID, "That is not a valid Discord snowflake."); return sendErr }
+				if err != nil {
+					_, sendErr := s.ChannelMessageSend(m.ChannelID, "That is not a valid Discord snowflake.")
+					return sendErr
+				}
 				ms := int64(id>>22) + discordEpoch
 				created := time.UnixMilli(ms).UTC()
 				embed := &discordgo.MessageEmbed{Title: "Discord snowflake", Color: 0x5865F2, Fields: []*discordgo.MessageEmbedField{
@@ -58,7 +74,9 @@ func RegisterProgrammingCommands(r *Registry) error {
 			Category: "Information",
 			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, _ []string) error {
 				guild, err := s.Guild(m.GuildID)
-				if err != nil { return err }
+				if err != nil {
+					return err
+				}
 				embed := &discordgo.MessageEmbed{Title: guild.Name, Description: "Server information", Color: 0x5865F2, Fields: []*discordgo.MessageEmbedField{
 					{Name: "Server ID", Value: guild.ID, Inline: true},
 					{Name: "Owner ID", Value: guild.OwnerID, Inline: true},
@@ -75,11 +93,18 @@ func RegisterProgrammingCommands(r *Registry) error {
 			Usage: "!userinfo [mention or ID]", Category: "Information",
 			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
 				id := m.Author.ID
-				if len(args) > 0 { id = cleanDiscordID(args[0]) }
-				if !validSnowflake(id) { _, err := s.ChannelMessageSend(m.ChannelID, "Provide a valid Discord mention or ID."); return err }
+				if len(args) > 0 {
+					id = cleanDiscordID(args[0])
+				}
+				if !validSnowflake(id) {
+					_, err := s.ChannelMessageSend(m.ChannelID, "Provide a valid Discord mention or ID.")
+					return err
+				}
 				user, err := s.User(id)
-				if err != nil { return err }
-				created := time.UnixMilli(int64(mustSnowflake(id)>>22)+discordEpoch).UTC()
+				if err != nil {
+					return err
+				}
+				created := time.UnixMilli(int64(mustSnowflake(id)>>22) + discordEpoch).UTC()
 				embed := &discordgo.MessageEmbed{Title: user.Username, Description: "Discord user information", Color: 0x5865F2, Fields: []*discordgo.MessageEmbedField{
 					{Name: "User ID", Value: user.ID, Inline: true},
 					{Name: "Bot account", Value: fmt.Sprint(user.Bot), Inline: true},
@@ -99,26 +124,40 @@ func RegisterProgrammingCommands(r *Registry) error {
 				}
 				client := &http.Client{Timeout: 7 * time.Second}
 				req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://pypi.org/pypi/"+args[0]+"/json", nil)
-				if err != nil { return err }
+				if err != nil {
+					return err
+				}
 				resp, err := client.Do(req)
-				if err != nil { _, sendErr := s.ChannelMessageSend(m.ChannelID, "PyPI lookup is temporarily unavailable."); return sendErr }
+				if err != nil {
+					_, sendErr := s.ChannelMessageSend(m.ChannelID, "PyPI lookup is temporarily unavailable.")
+					return sendErr
+				}
 				defer resp.Body.Close()
-				if resp.StatusCode != http.StatusOK { _, sendErr := s.ChannelMessageSend(m.ChannelID, "Package not found on PyPI."); return sendErr }
+				if resp.StatusCode != http.StatusOK {
+					_, sendErr := s.ChannelMessageSend(m.ChannelID, "Package not found on PyPI.")
+					return sendErr
+				}
 				var result struct {
 					Info struct {
-						Name string `json:"name"`
-						Version string `json:"version"`
-						Summary string `json:"summary"`
+						Name       string `json:"name"`
+						Version    string `json:"version"`
+						Summary    string `json:"summary"`
 						ProjectURL string `json:"project_url"`
-						HomePage string `json:"home_page"`
+						HomePage   string `json:"home_page"`
 					} `json:"info"`
 				}
-				if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil { return err }
+				if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
+					return err
+				}
 				summary := result.Info.Summary
-				if len(summary) > 900 { summary = summary[:900] + "..." }
+				if len(summary) > 900 {
+					summary = summary[:900] + "..."
+				}
 				projectURL := result.Info.ProjectURL
-				if projectURL == "" { projectURL = result.Info.HomePage }
-				embed := &discordgo.MessageEmbed{Title: result.Info.Name, URL: "https://pypi.org/project/"+result.Info.Name+"/", Description: summary, Color: 0x5865F2, Fields: []*discordgo.MessageEmbedField{
+				if projectURL == "" {
+					projectURL = result.Info.HomePage
+				}
+				embed := &discordgo.MessageEmbed{Title: result.Info.Name, URL: "https://pypi.org/project/" + result.Info.Name + "/", Description: summary, Color: 0x5865F2, Fields: []*discordgo.MessageEmbedField{
 					{Name: "Latest version", Value: result.Info.Version, Inline: true},
 					{Name: "Project", Value: projectURL, Inline: false},
 				}}
@@ -152,24 +191,33 @@ func RegisterProgrammingCommands(r *Registry) error {
 			Usage: "!discordid [mention or ID]", Category: "Information",
 			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
 				id := m.Author.ID
-				if len(args) > 0 { id = cleanDiscordID(args[0]) }
-				if !validSnowflake(id) { _, err := s.ChannelMessageSend(m.ChannelID, "Provide a valid Discord mention or ID."); return err }
+				if len(args) > 0 {
+					id = cleanDiscordID(args[0])
+				}
+				if !validSnowflake(id) {
+					_, err := s.ChannelMessageSend(m.ChannelID, "Provide a valid Discord mention or ID.")
+					return err
+				}
 				_, err := s.ChannelMessageSend(m.ChannelID, "Discord ID: "+id)
 				return err
 			},
 		},
 	}
 	for _, cmd := range commands {
-		if err := r.Register(cmd); err != nil { return err }
+		if err := r.Register(cmd); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func cleanDiscordID(value string) string { return strings.Trim(value, "<@!#>") }
-func mustSnowflake(value string) uint64 { id, _ := strconv.ParseUint(value, 10, 64); return id }
+func mustSnowflake(value string) uint64  { id, _ := strconv.ParseUint(value, 10, 64); return id }
 
 func rawCommandArgs(content string) string {
 	_, args, found := strings.Cut(strings.TrimSpace(content), " ")
-	if !found { return "" }
+	if !found {
+		return ""
+	}
 	return strings.TrimSpace(args)
 }

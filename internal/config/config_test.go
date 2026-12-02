@@ -4,20 +4,20 @@ import "testing"
 
 func validEnvironment() map[string]string {
 	return map[string]string{
-		"APP_ENV": "development",
-		"DISCORD_TOKEN": "test-token-value",
-		"DISCORD_APPLICATION_ID": "345678901234567890",
-		"OWNER_DISCORD_ID": "123456789012345678",
-		"OWNER_GUILD_ID": "234567890123456789",
-		"APPLICATION_CHANNEL_ID": ApplicationChannelID,
-		"SESSION_SECRET": "0123456789abcdef0123456789abcdef",
-		"CSRF_SECRET": "abcdef0123456789abcdef0123456789",
-		"SUPABASE_URL": "https://project-ref.supabase.co",
+		"APP_ENV":                  "development",
+		"DISCORD_TOKEN":            "test-token-value",
+		"DISCORD_APPLICATION_ID":   "345678901234567890",
+		"OWNER_DISCORD_ID":         "123456789012345678",
+		"OWNER_GUILD_ID":           "234567890123456789",
+		"APPLICATION_CHANNEL_ID":   ApplicationChannelID,
+		"SESSION_SECRET":           "0123456789abcdef0123456789abcdef",
+		"CSRF_SECRET":              "abcdef0123456789abcdef0123456789",
+		"SUPABASE_URL":             "https://project-ref.supabase.co",
 		"SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
-		"SUPABASE_SECRET_KEY": "sb_secret_test_key",
-		"SUPABASE_JWKS_URL": "https://project-ref.supabase.co/auth/v1/.well-known/jwks.json",
-		"SUPABASE_JWT_ISSUER": "https://project-ref.supabase.co/auth/v1",
-		"SUPABASE_DB_URL": "postgresql://postgres:test-password@db.project-ref.supabase.co:5432/postgres?sslmode=require",
+		"SUPABASE_SECRET_KEY":      "sb_secret_test_key",
+		"SUPABASE_JWKS_URL":        "https://project-ref.supabase.co/auth/v1/.well-known/jwks.json",
+		"SUPABASE_JWT_ISSUER":      "https://project-ref.supabase.co/auth/v1",
+		"SUPABASE_DB_URL":          "postgresql://postgres:test-password@db.project-ref.supabase.co:5432/postgres?sslmode=require",
 	}
 }
 
@@ -92,7 +92,9 @@ func TestLoadFromAcceptsAutoModProfileAndRedisURL(t *testing.T) {
 	if cfg.DeploymentProfile != "automod" {
 		t.Fatalf("profile = %q, want automod", cfg.DeploymentProfile)
 	}
-	if cfg.RedisURL != values["REDIS_URL"] { t.Fatal("Redis URL was not loaded") }
+	if cfg.RedisURL != values["REDIS_URL"] {
+		t.Fatal("Redis URL was not loaded")
+	}
 }
 
 func TestLoadFromRejectsUnknownDeploymentProfile(t *testing.T) {

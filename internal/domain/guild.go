@@ -1,37 +1,37 @@
 package domain
 
 type DiscordGuild struct {
-	ID string
-	Name string
-	Owner bool
+	ID          string
+	Name        string
+	Owner       bool
 	Permissions int64
-	CanManage bool
+	CanManage   bool
 }
 
 type GuildSummary struct {
-	ID string
-	Name string
+	ID        string
+	Name      string
 	Installed bool
 }
 
 type ApplicationSummary struct {
-	ID string
+	ID                 string
 	ApplicantDiscordID string
-	InviteURL string
-	GuildID string
-	GuildName string
-	ClaimedMembers int
-	VerifiedMembers int
-	Status string
-	CreatedAt string
-	ExpiresAt string
+	InviteURL          string
+	GuildID            string
+	GuildName          string
+	ClaimedMembers     int
+	VerifiedMembers    int
+	Status             string
+	CreatedAt          string
+	ExpiresAt          string
 }
 
 type AuditSummary struct {
-	ID string
+	ID             string
 	ActorDiscordID string
-	GuildID string
-	EventType string
-	Details string
-	CreatedAt string
+	GuildID        string
+	EventType      string
+	Details        string
+	CreatedAt      string
 }

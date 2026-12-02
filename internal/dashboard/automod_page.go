@@ -36,30 +36,38 @@ button{background:#7588ff;color:#080d1b;border:0;border-radius:9px;padding:11px 
 </body></html>`))
 
 type automodView struct {
-	GuildName string
-	Policy string
-	Enabled bool
-	SpamEnabled bool
-	SpamThreshold int
-	MentionsEnabled bool
+	GuildName        string
+	Policy           string
+	Enabled          bool
+	SpamEnabled      bool
+	SpamThreshold    int
+	MentionsEnabled  bool
 	MentionThreshold int
-	LinksEnabled bool
-	LinkThreshold int
+	LinksEnabled     bool
+	LinkThreshold    int
 }
 
 // RenderAutoModPage writes an escaped, server-specific AutoMod settings view.
 // Authentication, guild authorization and persistence are enforced by the
 // HTTP handler/service layer; this renderer intentionally performs no I/O.
 func RenderAutoModPage(w io.Writer, guildName string, cfg automod.Config) error {
-	if cfg.Policy == "" { cfg.Policy = automod.PolicyConservative }
-	data := automodView{
-		GuildName:guildName, Policy:string(cfg.Policy), Enabled:cfg.Enabled,
-		SpamEnabled:cfg.Spam.Enabled, SpamThreshold:cfg.Spam.Threshold,
-		MentionsEnabled:cfg.Mentions.Enabled, MentionThreshold:cfg.Mentions.Threshold,
-		LinksEnabled:cfg.Links.Enabled, LinkThreshold:cfg.Links.Threshold,
+	if cfg.Policy == "" {
+		cfg.Policy = automod.PolicyConservative
 	}
-	if data.SpamThreshold == 0 { data.SpamThreshold = 4 }
-	if data.MentionThreshold == 0 { data.MentionThreshold = 8 }
-	if data.LinkThreshold == 0 { data.LinkThreshold = 1 }
-	return automodTemplate.Execute(w,data)
+	data := automodView{
+		GuildName: guildName, Policy: string(cfg.Policy), Enabled: cfg.Enabled,
+		SpamEnabled: cfg.Spam.Enabled, SpamThreshold: cfg.Spam.Threshold,
+		MentionsEnabled: cfg.Mentions.Enabled, MentionThreshold: cfg.Mentions.Threshold,
+		LinksEnabled: cfg.Links.Enabled, LinkThreshold: cfg.Links.Threshold,
+	}
+	if data.SpamThreshold == 0 {
+		data.SpamThreshold = 4
+	}
+	if data.MentionThreshold == 0 {
+		data.MentionThreshold = 8
+	}
+	if data.LinkThreshold == 0 {
+		data.LinkThreshold = 1
+	}
+	return automodTemplate.Execute(w, data)
 }

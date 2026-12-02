@@ -75,7 +75,7 @@ func RegisterModerationCommands(r *Registry, ownerID string, caseService *modera
 		{
 			Name: "purge", Aliases: []string{"clear"},
 			Description: "Bulk-delete recent messages in this channel.",
-			Usage: "!purge [2-100]", Category: "Moderation",
+			Usage:       "!purge [2-100]", Category: "Moderation",
 			StaffOnly: true, RequiredPermission: discordgo.PermissionManageMessages,
 			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
 				limit := 50

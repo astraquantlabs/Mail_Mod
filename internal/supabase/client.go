@@ -13,10 +13,10 @@ import (
 )
 
 type Client struct {
-	baseURL string
+	baseURL        string
 	publishableKey string
-	secretKey string
-	httpClient *http.Client
+	secretKey      string
+	httpClient     *http.Client
 }
 
 func New(cfg config.Config) (*Client, error) {
@@ -25,10 +25,10 @@ func New(cfg config.Config) (*Client, error) {
 		return nil, fmt.Errorf("invalid Supabase project URL")
 	}
 	return &Client{
-		baseURL: strings.TrimRight(base.String(), "/"),
+		baseURL:        strings.TrimRight(base.String(), "/"),
 		publishableKey: cfg.SupabasePublishableKey,
-		secretKey: cfg.SupabaseSecretKey,
-		httpClient: &http.Client{Timeout: 8 * time.Second},
+		secretKey:      cfg.SupabaseSecretKey,
+		httpClient:     &http.Client{Timeout: 8 * time.Second},
 	}, nil
 }
 
@@ -58,17 +58,23 @@ func (c *Client) IsGuildApproved(ctx context.Context, guildID string) (bool, err
 	query.Set("limit", "1")
 	endpoint := c.baseURL + "/rest/v1/guilds?" + query.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil { return false, fmt.Errorf("create guild authorization request: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("create guild authorization request: %w", err)
+	}
 	req.Header.Set("apikey", c.secretKey)
 	req.Header.Set("Authorization", "Bearer "+c.secretKey)
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.httpClient.Do(req)
-	if err != nil { return false, fmt.Errorf("query approved guild: %w", err) }
+	if err != nil {
+		return false, fmt.Errorf("query approved guild: %w", err)
+	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return false, fmt.Errorf("Supabase guild authorization returned HTTP %d", resp.StatusCode)
 	}
-	var rows []struct { GuildID string `json:"guild_id"` }
+	var rows []struct {
+		GuildID string `json:"guild_id"`
+	}
 	if err := json.NewDecoder(resp.Body).Decode(&rows); err != nil {
 		return false, fmt.Errorf("decode guild authorization response: %w", err)
 	}
@@ -79,27 +85,43 @@ func (c *Client) IsGuildApproved(ctx context.Context, guildID string) (bool, err
 // access token. The publishable key is used as the project API key; RLS evaluates
 // the user JWT. The privileged secret key is never sent on this path.
 func (c *Client) DoAsUser(ctx context.Context, method, resourcePath, accessToken string, body httpBody) (*http.Response, error) {
-	if accessToken == "" { return nil, fmt.Errorf("user access token is required") }
+	if accessToken == "" {
+		return nil, fmt.Errorf("user access token is required")
+	}
 	if !strings.HasPrefix(resourcePath, "/rest/v1/") || strings.HasPrefix(resourcePath, "//") {
 		return nil, fmt.Errorf("resource path must be a relative PostgREST path")
 	}
-	if strings.Contains(resourcePath, "://") { return nil, fmt.Errorf("absolute URLs are not allowed") }
+	if strings.Contains(resourcePath, "://") {
+		return nil, fmt.Errorf("absolute URLs are not allowed")
+	}
 	var reader = body
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+resourcePath, reader)
-	if err != nil { return nil, fmt.Errorf("create user-scoped Supabase request: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("create user-scoped Supabase request: %w", err)
+	}
 	req.Header.Set("apikey", c.publishableKey)
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/json")
-	if reader != nil { req.Header.Set("Content-Type", "application/json") }
+	if reader != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := c.httpClient.Do(req)
-	if err != nil { return nil, fmt.Errorf("execute user-scoped Supabase request: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("execute user-scoped Supabase request: %w", err)
+	}
 	return resp, nil
 }
 
-type httpBody interface { Read([]byte) (int, error) }
+type httpBody interface{ Read([]byte) (int, error) }
 
 func validSnowflake(value string) bool {
-	if len(value) < 17 || len(value) > 20 { return false }
-	for _, r := range value { if r < '0' || r > '9' { return false } }
+	if len(value) < 17 || len(value) > 20 {
+		return false
+	}
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
 	return true
 }

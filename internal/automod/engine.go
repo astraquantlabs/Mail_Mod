@@ -40,7 +40,7 @@ type Config struct {
 	Spam                     CategoryConfig `json:"spam"`
 	Mentions                 CategoryConfig `json:"mentions"`
 	Links                    CategoryConfig `json:"links"`
-	Content                  ContentConfig   `json:"content"`
+	Content                  ContentConfig  `json:"content"`
 	ExemptRoleIDs            []string       `json:"exempt_role_ids"`
 	ExemptChannelIDs         []string       `json:"exempt_channel_ids"`
 }
