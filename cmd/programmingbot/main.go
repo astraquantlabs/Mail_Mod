@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"github.com/astraquantlabs/Program_bot-/internal/dashboard"
 	"github.com/astraquantlabs/Program_bot-/internal/discord"
 	"github.com/astraquantlabs/Program_bot-/internal/storage"
+	"github.com/astraquantlabs/Program_bot-/internal/redisstore"
 	"github.com/bwmarrin/discordgo"
 )
 
@@ -36,6 +38,17 @@ func main() {
 	}
 	defer db.Close()
 
+	var redisClient *redisstore.Client
+	if cfg.RedisURL != "" {
+		redisClient, err = redisstore.New(ctx, cfg.RedisURL)
+		if err != nil {
+			logger.Error("Redis connection failed", "error", err)
+			os.Exit(1)
+		}
+		defer redisClient.Close()
+		logger.Info("Redis connected")
+	}
+
 	autoMod := automod.NewProcessor(db, db, automod.NewWindowTracker(8192, 10*time.Second, 20))
 	auth := dashboard.NewSupabaseAuth(dashboard.AuthConfig{
 		SupabaseURL: cfg.SupabaseURL, PublishableKey: cfg.SupabasePublishableKey,
@@ -46,11 +59,43 @@ func main() {
 	})
 	supabaseREST := dashboard.NewSupabaseREST(cfg.SupabaseURL, cfg.SupabasePublishableKey)
 	dashboardHandler := dashboard.New(auth, db, db, supabaseREST, db, supabaseREST).Handler()
+	mux := http.NewServeMux()
+	mux.Handle("/", dashboardHandler)
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = fmt.Fprintln(w, "ok")
+	})
+	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		checkCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := db.Ping(checkCtx); err != nil {
+			http.Error(w, "postgres unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if redisClient != nil {
+			if err := redisClient.Ping(checkCtx); err != nil {
+				http.Error(w, "redis unavailable", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = fmt.Fprintln(w, "ready")
+	})
 	readTimeout, _ := time.ParseDuration(cfg.HTTPReadTimeout)
 	writeTimeout, _ := time.ParseDuration(cfg.HTTPWriteTimeout)
 	idleTimeout, _ := time.ParseDuration(cfg.HTTPIdleTimeout)
 	web := &http.Server{
-		Addr: cfg.DashboardAddr, Handler: dashboardHandler,
+		Addr: cfg.DashboardAddr, Handler: mux,
 		ReadHeaderTimeout: readTimeout, ReadTimeout: readTimeout,
 		WriteTimeout: writeTimeout, IdleTimeout: idleTimeout,
 	}
@@ -161,7 +206,11 @@ func main() {
 	defer session.Close()
 	logger.Info("Programming Bot connected", "guilds", len(session.State.Guilds))
 	<-ctx.Done()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownDuration, durationErr := time.ParseDuration(cfg.ShutdownTimeout)
+	if durationErr != nil || shutdownDuration <= 0 {
+		shutdownDuration = 15 * time.Second
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownDuration)
 	defer cancel()
 	if err := web.Shutdown(shutdownCtx); err != nil {
 		logger.Warn("dashboard shutdown was not clean", "error", err)
