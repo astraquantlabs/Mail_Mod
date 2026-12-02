@@ -50,12 +50,12 @@ create index if not exists audit_events_guild_created_idx on public.audit_events
 
 create or replace function public.ensure_guild_settings_row()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
  insert into public.guild_settings(guild_id) values (new.guild_id) on conflict(guild_id) do nothing;
  return new;
 end;
-$;
+$$;
 drop trigger if exists bot_guilds_create_settings on public.bot_guilds;
 create trigger bot_guilds_create_settings after insert on public.bot_guilds
 for each row execute function public.ensure_guild_settings_row();
