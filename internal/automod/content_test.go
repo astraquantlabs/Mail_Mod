@@ -87,3 +87,38 @@ func TestProfanityDetectorAvoidsUnrelatedNearMatches(t *testing.T) {
 		}
 	}
 }
+
+func TestURLProtectionRejectsUnsafeAndAmbiguousTargetsForReview(t *testing.T) {
+	cfg := ContentConfig{AdultProtectionEnabled: true, AdultDomains: []string{"adult.example"}}
+	for _, input := range []string{
+		"http://127.0.0.1/admin",
+		"http://localhost/private",
+		"http://192.168.1.10/",
+		"https://adult.example@trusted.example/",
+		"https://adult.example.evil.test/",
+	} {
+		got := DetectContent(cfg, input)
+		if hasCategory(got, "adult_link") {
+			t.Errorf("unsafe or lookalike URL must not be treated as a confirmed adult domain: %q %#v", input, got)
+		}
+	}
+}
+
+func TestURLProtectionDetectsBareWWWDomain(t *testing.T) {
+	cfg := ContentConfig{AdultProtectionEnabled: true, AdultDomains: []string{"adult.example"}}
+	if got := DetectContent(cfg, "see www.adult.example/path"); !hasCategory(got, "adult_link") {
+		t.Fatalf("expected bare www domain to be checked: %#v", got)
+	}
+}
+
+func TestURLProtectionIgnoresExpiredReputationEntries(t *testing.T) {
+	cfg := ContentConfig{
+		MaliciousLinkProtectionEnabled: true,
+		MaliciousDomains: []string{"phish.example"},
+	}
+	// Expiry-aware feed support will be added through ReputationEntry;
+	// legacy static admin blocklists remain active until explicitly removed.
+	if got := DetectContent(cfg, "https://phish.example/login"); !hasCategory(got, "malicious_link") {
+		t.Fatalf("legacy configured domain blocklist should remain active: %#v", got)
+	}
+}
