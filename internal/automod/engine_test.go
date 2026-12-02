@@ -107,3 +107,27 @@ func TestConfigJSONUsesStableDashboardFieldNames(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateConfigEnforcesSafeDashboardBounds(t *testing.T) {
+	if err := ValidateConfig(DefaultConfig()); err != nil {
+		t.Fatalf("default config should be valid: %v", err)
+	}
+
+	unsafe := DefaultConfig()
+	unsafe.MinEnforcementConfidence = 79
+	if err := ValidateConfig(unsafe); err == nil {
+		t.Fatal("confidence below the hard safety floor must be rejected")
+	}
+
+	invalidPolicy := DefaultConfig()
+	invalidPolicy.Policy = "unrestricted"
+	if err := ValidateConfig(invalidPolicy); err == nil {
+		t.Fatal("unknown policy must be rejected")
+	}
+
+	invalidRole := DefaultConfig()
+	invalidRole.ExemptRoleIDs = []string{"not-a-discord-id"}
+	if err := ValidateConfig(invalidRole); err == nil {
+		t.Fatal("malformed exempt role ID must be rejected")
+	}
+}
