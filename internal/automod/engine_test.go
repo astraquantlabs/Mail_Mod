@@ -150,12 +150,12 @@ func TestDestructiveActionsRequireIndependentDetectorCategories(t *testing.T) {
 func TestEvaluateIncludesConfiguredContentDetectors(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Content = ContentConfig{
-		ProfanityEnabled: true,
-		ProfanityTerms: []string{"badword"},
-		AdultProtectionEnabled: true,
-		AdultDomains: []string{"adult.example"},
+		ProfanityEnabled:               true,
+		ProfanityTerms:                 []string{"badword"},
+		AdultProtectionEnabled:         true,
+		AdultDomains:                   []string{"adult.example"},
 		MaliciousLinkProtectionEnabled: true,
-		MaliciousDomains: []string{"phish.example"},
+		MaliciousDomains:               []string{"phish.example"},
 	}
 	got := Evaluate(cfg, Event{
 		GuildID: "guild-1", UserID: "user-1",
