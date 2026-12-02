@@ -122,3 +122,17 @@ func TestURLProtectionIgnoresExpiredReputationEntries(t *testing.T) {
 		t.Fatalf("legacy configured domain blocklist should remain active: %#v", got)
 	}
 }
+
+func TestExtractHostsRejectsUserInfoAndLocalTargets(t *testing.T) {
+	got := extractHosts("https://adult.example@trusted.example/ http://127.0.0.1/ http://localhost/")
+	if len(got) != 0 {
+		t.Fatalf("expected unsafe URLs to be excluded, got %#v", got)
+	}
+}
+
+func TestExtractHostsSupportsBareWWWAndStripsTrailingPunctuation(t *testing.T) {
+	got := extractHosts("visit www.adult.example/path, then https://safe.example/page.")
+	if len(got) != 2 || got[0] != "adult.example" || got[1] != "safe.example" {
+		t.Fatalf("unexpected host extraction: %#v", got)
+	}
+}
