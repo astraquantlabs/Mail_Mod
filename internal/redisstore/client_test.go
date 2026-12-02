@@ -32,7 +32,7 @@ func TestNewRejectsInvalidURL(t *testing.T) {
 
 func TestPingReportsUnavailableRedis(t *testing.T) {
 	server := miniredis.RunT(t)
-	client, err := New(context.Background(), server.URL())
+	client, err := New(context.Background(), "redis://"+server.Addr())
 	if err != nil {
 		t.Fatalf("New returned error: %v", err)
 	}
