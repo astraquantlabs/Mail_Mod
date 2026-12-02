@@ -131,3 +131,18 @@ func TestValidateConfigEnforcesSafeDashboardBounds(t *testing.T) {
 		t.Fatal("malformed exempt role ID must be rejected")
 	}
 }
+
+func TestDestructiveActionsRequireIndependentDetectorCategories(t *testing.T) {
+	single := []Finding{{Category: "spam", Severity: 80, Confidence: 95}}
+	if got := independentFindingCategories(single); got != 1 {
+		t.Fatalf("single detector category count = %d, want 1", got)
+	}
+	multiple := []Finding{
+		{Category: "spam", Severity: 40, Confidence: 90},
+		{Category: "mention_abuse", Severity: 40, Confidence: 92},
+		{Category: "spam", Severity: 20, Confidence: 95},
+	}
+	if got := independentFindingCategories(multiple); got != 2 {
+		t.Fatalf("duplicate findings must not count as independent categories; got %d", got)
+	}
+}
