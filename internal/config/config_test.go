@@ -67,17 +67,18 @@ func TestLoadFromRejectsSharedSessionAndCSRFSecrets(t *testing.T) {
 func TestLoadFromRequiresSecureCookiesInProduction(t *testing.T) {
 	values := validEnvironment()
 	values["APP_ENV"] = "production"
+	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
 	values["SESSION_COOKIE_SECURE"] = "false"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
 		t.Fatal("expected insecure production cookie configuration to be rejected")
 	}
 }
 
-func TestLoadFromRejectsPlaceholderSecrets(t *testing.T) {
+func TestLoadFromRejectsPlaceholderSessionSecret(t *testing.T) {
 	values := validEnvironment()
-	values["SUPABASE_SECRET_KEY"] = "sb_secret_replace_me"
+	values["SESSION_SECRET"] = "replace_with_a_real_random_secret_value"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
-		t.Fatal("expected placeholder secret to be rejected")
+		t.Fatal("expected placeholder session secret to be rejected")
 	}
 }
 
@@ -116,6 +117,7 @@ func TestLoadFromRejectsMalformedRedisURL(t *testing.T) {
 func TestLoadFromRequiresRedisInProduction(t *testing.T) {
 	values := validEnvironment()
 	values["APP_ENV"] = "production"
+	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
 	values["SESSION_COOKIE_SECURE"] = "true"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
 		t.Fatal("expected production configuration without Redis to be rejected")
@@ -155,6 +157,7 @@ func TestLoadFromRejectsInvalidHTTPTimeouts(t *testing.T) {
 func TestLoadFromNormalizesProductionEnvironmentCase(t *testing.T) {
 	values := validEnvironment()
 	values["APP_ENV"] = "Production"
+	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
 	values["SESSION_COOKIE_SECURE"] = "false"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
 		t.Fatal("mixed-case production environment must enforce secure cookies")
