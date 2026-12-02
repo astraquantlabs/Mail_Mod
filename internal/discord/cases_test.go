@@ -69,3 +69,21 @@ func TestRegisterModerationCommandsRegistersProtectedActions(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildCaseHistoryEmbedKeepsCaseDetailsInPrivatePayload(t *testing.T) {
+	items := []moderation.Case{{
+		ID: "42", Kind: moderation.KindNote, Status: moderation.StatusRecorded,
+		TargetUserID: "32345678901234567", ActorUserID: "22345678901234567",
+		Reason: "internal staff context",
+	}}
+	embed := buildCaseHistoryEmbed(items, "")
+	if embed == nil || len(embed.Fields) != 1 {
+		t.Fatalf("expected one case field, got %#v", embed)
+	}
+	if !strings.Contains(embed.Fields[0].Value, "internal staff context") {
+		t.Fatal("case reason missing from private history payload")
+	}
+	if !strings.Contains(embed.Fields[0].Value, "Moderator:") {
+		t.Fatal("moderator attribution missing from case history")
+	}
+}
