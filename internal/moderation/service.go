@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type Kind string
@@ -85,8 +86,8 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (Case, error) {
 	if reason == "" {
 		return Case{}, errors.New("moderation case reason is required")
 	}
-	if len(reason) > 512 {
-		return Case{}, errors.New("moderation case reason must not exceed 512 bytes")
+	if utf8.RuneCountInString(reason) > 512 {
+		return Case{}, errors.New("moderation case reason must not exceed 512 characters")
 	}
 
 	item := Case{
