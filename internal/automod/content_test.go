@@ -12,7 +12,7 @@ func TestNormalizeForModerationCatchesObfuscation(t *testing.T) {
 }
 
 func TestNormalizeForModerationRemovesZeroWidthAndMapsLeetspeak(t *testing.T) {
-	for _, input := range []string{"b4dword", "b​adword", "b#dword"} {
+	for _, input := range []string{"b4dword", "b​adword", "b.a.dword"} {
 		got := NormalizeForModeration(input)
 		if !containsNormalizedTerm(got, "badword") {
 			t.Errorf("expected obfuscated term in %q (normalized %q)", input, got)
