@@ -32,10 +32,13 @@ export function runAudit(root = process.cwd()) {
   });
 
   if (!result.ok) {
-    process.stderr.write(`Missing feature inventory entries:\n${result.missing.map((path) => `- ${path}`).join('\n')}\n`);
+    const missingPaths = result.missing.map((path) => `- ${path}`).join('\n');
+    process.stderr.write(`Missing feature inventory entries:\n${missingPaths}\n`);
     return 1;
   }
-  process.stdout.write(`Feature inventory complete: ${manifest.sourcePaths.length} source paths checked.\n`);
+  process.stdout.write(
+    `Feature inventory complete: ${manifest.sourcePaths.length} source paths checked.\n`,
+  );
   return 0;
 }
 
