@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 )
 
 type Policy string
@@ -140,9 +141,15 @@ func DefaultConfig() Config {
 	}
 }
 
-// Evaluate is pure and deterministic. Stateful rate counting belongs in a
-// bounded event-window service; callers provide its computed counters.
+// Evaluate uses the current wall clock for time-bounded reputation entries.
+// Stateful rate counting belongs in a bounded event-window service.
 func Evaluate(cfg Config, event Event) Result {
+	return EvaluateAt(cfg, event, time.Now())
+}
+
+// EvaluateAt is deterministic for a supplied clock. Callers provide bounded
+// event counters and the time used to evaluate expiring reputation entries.
+func EvaluateAt(cfg Config, event Event, now time.Time) Result {
 	out := Result{GuildID: event.GuildID, UserID: event.UserID, Decision: DecisionAllow}
 	if event.GuildID == "" || event.UserID == "" || !cfg.Enabled {
 		return out
@@ -172,7 +179,7 @@ func Evaluate(cfg Config, event Event) Result {
 	if containsURL(event.Content) && cfg.Links.Enabled && cfg.Links.Threshold > 1 && event.HasInviteLink {
 		out.Findings = append(out.Findings, Finding{Category: "link_signal", Severity: 10, Confidence: 25, Reason: "link signal requires policy review"})
 	}
-	out.Findings = append(out.Findings, DetectContent(cfg.Content, event.Content)...)
+	out.Findings = append(out.Findings, DetectContentAt(cfg.Content, event.Content, now)...)
 	out.RiskScore = ScoreFindings(out.Findings)
 	if len(out.Findings) == 0 {
 		return out
