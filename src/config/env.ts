@@ -261,7 +261,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   );
   if (
     databaseParsed &&
-    !['require', 'verify-ca', 'verify-full'].includes(databaseParsed.searchParams.get('sslmode') ?? '')
+    !['require', 'verify-ca', 'verify-full'].includes(
+      databaseParsed.searchParams.get('sslmode') ?? '',
+    )
   ) {
     issues.push('SUPABASE_DB_URL: invalid or missing value');
   }
