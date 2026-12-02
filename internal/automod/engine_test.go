@@ -191,7 +191,7 @@ func TestRiskScoreDoesNotDoubleCountSameDetectorCategory(t *testing.T) {
 		{Category: "spam", Severity: 70, Confidence: 90},
 		{Category: "spam", Severity: 60, Confidence: 95},
 	}
-	if got := ScoreFindings(findings); got != 57 {
+	if got := ScoreFindings(findings); got != 63 {
 		t.Fatalf("same detector family should contribute only its strongest evidence, got %d", got)
 	}
 }
