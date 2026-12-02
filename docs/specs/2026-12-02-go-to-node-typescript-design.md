@@ -20,7 +20,7 @@ This migration does not authorize production deployment, public exposure, destru
 - PostgreSQL through the `pg` driver, retaining Supabase as the managed database and preserving Supabase RLS semantics.
 - Upstash Redis through the official `redis` client, using TLS in production.
 - Zod for runtime validation at untrusted input boundaries.
-- Vitest for unit and integration test orchestration.
+- Node.js built-in test runner for lightweight unit tests; integration tests use the same runner with isolated local services.
 - ESLint and Prettier for static quality and formatting.
 - Lightweight server-rendered dashboard pages initially; avoid adding a heavyweight frontend runtime to the constrained bot host unless an audited requirement justifies it.
 
