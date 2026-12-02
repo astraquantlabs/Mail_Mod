@@ -1,3 +1,17 @@
+# Historical command groups and access policy (superseded)
+
+> **Superseded:** This document is retained as design history only. Its command
+> namespaces for AutoModeration, Security, and Setup conflict with the approved
+> dashboard-only configuration policy in
+> [2026-12-02 command access and feature policy](2026-12-02-command-access-and-feature-policy.md).
+> That newer policy is authoritative. Do not implement the command groups below.
+
+> **Implementation status:** Prefix/slash parity is a project requirement, but
+> the current Go registry is prefix-only. The only registered message-component
+> interaction flow is the owner application Accept/Deny workflow. Do not claim
+> slash-command parity until application commands are registered, authorized
+> through the shared command catalog, and covered by integration tests.
+
 # Command groups and access policy
 
 This specification applies to the private Go edition. Prefix and slash registrations
