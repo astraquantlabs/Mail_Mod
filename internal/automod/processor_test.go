@@ -100,3 +100,14 @@ func TestProcessorDoesNotRecordWithoutGuildIdentity(t *testing.T) {
 		t.Fatalf("invalid event must not touch storage: result=%+v calls=%d", result, configs.calls)
 	}
 }
+
+func TestProcessorReturnsAuditFailureInsteadOfSilentlyProceeding(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Spam.Threshold = 1
+	recorder := &testEventRecorder{err: errors.New("audit unavailable")}
+	processor := NewProcessor(&testConfigStore{config: cfg}, recorder, NewWindowTracker(10, time.Second, 2))
+	_, err := processor.Process(context.Background(), Event{GuildID: "guild-a", UserID: "user-a", Content: "message"})
+	if err == nil {
+		t.Fatal("audit failure must be surfaced to the caller")
+	}
+}
