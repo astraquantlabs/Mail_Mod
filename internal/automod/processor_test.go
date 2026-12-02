@@ -106,12 +106,33 @@ func TestProcessorDoesNotRecordWithoutGuildIdentity(t *testing.T) {
 
 func TestProcessorReturnsAuditFailureInsteadOfSilentlyProceeding(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.Spam.Threshold = 1
+	cfg.Spam.Threshold = 2
 	recorder := &testEventRecorder{err: errors.New("audit unavailable")}
 	processor := NewProcessor(&testConfigStore{config: cfg}, recorder, NewWindowTracker(10, time.Second, 2))
-	_, err := processor.Process(context.Background(), Event{GuildID: "guild-a", UserID: "user-a", Content: "message"})
+	event := Event{GuildID: "guild-a", UserID: "user-a", Content: "message"}
+	if _, err := processor.Process(context.Background(), event); err != nil {
+		t.Fatal(err)
+	}
+	_, err := processor.Process(context.Background(), event)
 	if err == nil {
 		t.Fatal("audit failure must be surfaced to the caller")
+	}
+}
+
+func TestProcessorRejectsInvalidConfigurationBeforeTracking(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Policy = Policy("invalid")
+	tracker := NewWindowTracker(10, time.Minute, 10)
+	processor := NewProcessor(&testConfigStore{config: cfg}, &testEventRecorder{}, tracker)
+	result, err := processor.Process(context.Background(), Event{GuildID: "guild-a", UserID: "user-a", Content: "repeat"})
+	if err == nil {
+		t.Fatal("invalid guild configuration must be surfaced for operator repair")
+	}
+	if result.Decision != DecisionReview || result.ConfigError == "" {
+		t.Fatalf("invalid configuration must be held for review: %+v", result)
+	}
+	if tracker.EntryCount() != 0 {
+		t.Fatalf("invalid configuration must not consume tracker capacity: %d", tracker.EntryCount())
 	}
 }
 
