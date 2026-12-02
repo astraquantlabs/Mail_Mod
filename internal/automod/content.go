@@ -92,7 +92,7 @@ func containsNormalizedTerm(normalized, term string) bool {
 		variant := make([]rune, 0, len(runes)-1)
 		variant = append(variant, runes[:omitted]...)
 		variant = append(variant, runes[omitted+1:]...)
-		if strings.Contains(normalized, string(variant)) {
+		if normalized == string(variant) {
 			return true
 		}
 	}
@@ -144,27 +144,25 @@ func DetectContentAt(cfg ContentConfig, content string, now time.Time) []Finding
 			}
 		}
 	}
-	if cfg.AdultProtectionEnabled || cfg.MaliciousLinkProtectionEnabled {
-		for _, host := range extractHosts(content) {
-			if cfg.ShortenerProtectionEnabled && domainMatchesAny(host, cfg.URLShortenerDomains) {
+	for _, host := range extractHosts(content) {
+		if cfg.ShortenerProtectionEnabled && domainMatchesAny(host, cfg.URLShortenerDomains) {
 				findings = append(findings, Finding{
 					Category: "shortened_link", Severity: 20, Confidence: 55,
 					Reason: "URL host matched a configured shortener; destination inspection is required",
 				})
 			}
-			if cfg.AdultProtectionEnabled && (domainMatchesAny(host, cfg.AdultDomains) || reputationMatches(cfg.ReputationEntries, host, "adult_link", now)) {
+		if cfg.AdultProtectionEnabled && (domainMatchesAny(host, cfg.AdultDomains) || reputationMatches(cfg.ReputationEntries, host, "adult_link", now)) {
 				findings = append(findings, Finding{
 					Category: "adult_link", Severity: 60, Confidence: 90,
 					Reason: "URL host matched the configured adult-domain blocklist",
 				})
 			}
-			if cfg.MaliciousLinkProtectionEnabled && (domainMatchesAny(host, cfg.MaliciousDomains) || reputationMatches(cfg.ReputationEntries, host, "malicious_link", now)) {
+		if cfg.MaliciousLinkProtectionEnabled && (domainMatchesAny(host, cfg.MaliciousDomains) || reputationMatches(cfg.ReputationEntries, host, "malicious_link", now)) {
 				findings = append(findings, Finding{
 					Category: "malicious_link", Severity: 80, Confidence: 95,
 					Reason: "URL host matched the configured malicious-domain blocklist",
 				})
 			}
-		}
 	}
 	return findings
 }
@@ -194,6 +192,7 @@ func extractHosts(content string) []string {
 			continue
 		}
 		host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+		host = strings.TrimPrefix(host, "www.")
 		if !validPublicHostname(host) {
 			continue
 		}
