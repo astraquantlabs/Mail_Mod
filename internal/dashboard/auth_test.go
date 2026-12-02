@@ -100,7 +100,7 @@ func TestDiscordIdentityIgnoresOtherLinkedProviders(t *testing.T) {
 func TestDiscordIdentityIgnoresNonDiscordAppMetadataProviderID(t *testing.T) {
 	user := authUser{
 		AppMetadata: map[string]any{
-			"provider": "google",
+			"provider":    "google",
 			"provider_id": "123456789012345678",
 		},
 	}
