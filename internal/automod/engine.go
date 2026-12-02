@@ -219,7 +219,7 @@ func ValidateConfig(cfg Config) error {
 	if cfg.Links.Threshold < 1 || cfg.Links.Threshold > 50 || cfg.Links.WindowSeconds < 1 || cfg.Links.WindowSeconds > 3600 {
 		return fmt.Errorf("link threshold or window is outside allowed bounds")
 	}
-	if len(cfg.Content.ProfanityTerms) > 10000 || len(cfg.Content.LexiconPacks) > 32 || len(cfg.Content.AdultDomains) > 50000 || len(cfg.Content.MaliciousDomains) > 50000 {
+	if len(cfg.Content.ProfanityTerms) > 10000 || len(cfg.Content.LexiconPacks) > 32 || len(cfg.Content.AdultDomains) > 50000 || len(cfg.Content.MaliciousDomains) > 50000 || len(cfg.Content.URLShortenerDomains) > 1000 {
 		return fmt.Errorf("content lexicon or domain lists exceed allowed bounds")
 	}
 	for _, pack := range cfg.Content.LexiconPacks {
