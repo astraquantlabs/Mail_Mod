@@ -87,4 +87,11 @@ func TestBuildCaseHistoryEmbedKeepsCaseDetailsInPrivatePayload(t *testing.T) {
 	if !strings.Contains(embed.Fields[0].Value, "Moderator:") {
 		t.Fatal("moderator attribution missing from case history")
 	}
+	if strings.Contains(embed.Fields[0].Value, `\n`) {
+		t.Fatal("case history must use actual line breaks, not literal backslash-n text")
+	}
+	if !strings.Contains(embed.Fields[0].Value, "
+Moderator:") {
+		t.Fatal("case history fields must be separated by line breaks")
+	}
 }
