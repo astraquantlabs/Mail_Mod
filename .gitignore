@@ -7,6 +7,12 @@
 secrets/
 .secret/
 
+# Node.js build/test artifacts
+/node_modules/
+/coverage/
+*.tsbuildinfo
+.npm/
+
 # Go build/test artifacts
 /bin/
 /dist/
