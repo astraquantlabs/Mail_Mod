@@ -39,3 +39,40 @@ func TestRegistryRequiresHandler(t *testing.T) {
 		t.Fatal("command without handler must fail")
 	}
 }
+
+func TestRegistryRejectsAliasesThatCollideWithinCommand(t *testing.T) {
+	handler := func(context.Context, *discordgo.Session, *discordgo.MessageCreate, []string) error { return nil }
+
+	tests := []struct {
+		name    string
+		aliases []string
+	}{
+		{name: "alias equals command name", aliases: []string{"PING"}},
+		{name: "duplicate aliases", aliases: []string{"latency", "LATENCY"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			r := NewRegistry("!")
+			if err := r.Register(Command{Name: "ping", Aliases: test.aliases, Handler: handler}); err == nil {
+				t.Fatal("colliding aliases must be rejected")
+			}
+			if len(r.commands) != 0 {
+				t.Fatalf("failed registration must not mutate registry: %#v", r.commands)
+			}
+		})
+	}
+}
+
+func TestRegistryRejectsAliasCollidingWithExistingCommandName(t *testing.T) {
+	r := NewRegistry("!")
+	handler := func(context.Context, *discordgo.Session, *discordgo.MessageCreate, []string) error { return nil }
+	if err := r.Register(Command{Name: "ping", Handler: handler}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Register(Command{Name: "pong", Aliases: []string{"PING"}, Handler: handler}); err == nil {
+		t.Fatal("alias must not shadow an existing command")
+	}
+	if _, ok := r.commands["pong"]; ok {
+		t.Fatal("failed registration must not add command name")
+	}
+}
