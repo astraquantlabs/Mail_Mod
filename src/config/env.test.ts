@@ -101,3 +101,14 @@ test('rejects SameSite=None without Secure cookies', () => {
 test('rejects invalid environment names instead of falling back silently', () => {
   assert.throws(() => loadConfig(validEnv({ APP_ENV: 'prod' })), /APP_ENV/);
 });
+
+test('derives development dashboard origin from the configured port', () => {
+  const config = loadConfig(validEnv({ PORT: '9090' }));
+  assert.equal(config.publicBaseUrl, 'http://localhost:9090');
+  assert.deepEqual(config.allowedOrigins, ['http://localhost:9090']);
+});
+
+test('accepts credential-bearing TLS Redis URLs used by managed providers', () => {
+  const config = loadConfig(validEnv({ REDIS_URL: 'rediss://default:fake-password@cache.example.com:6379' }));
+  assert.equal(config.redisUrl, 'rediss://default:fake-password@cache.example.com:6379');
+});
