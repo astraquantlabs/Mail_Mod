@@ -1,6 +1,7 @@
 package automod
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -68,7 +69,15 @@ func (p LexiconPack) Validate() error {
 // and contents before returning it. It never fetches remote data.
 func LoadLexiconPack(reader io.Reader) (LexiconPack, error) {
 	var pack LexiconPack
-	decoder := json.NewDecoder(io.LimitReader(reader, 2<<20))
+	const maxPackBytes = 2 << 20
+	raw, err := io.ReadAll(io.LimitReader(reader, maxPackBytes+1))
+	if err != nil {
+		return LexiconPack{}, fmt.Errorf("read lexicon pack: %w", err)
+	}
+	if len(raw) > maxPackBytes {
+		return LexiconPack{}, fmt.Errorf("lexicon pack exceeds 2 MiB")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&pack); err != nil {
 		return LexiconPack{}, fmt.Errorf("decode lexicon pack: %w", err)
