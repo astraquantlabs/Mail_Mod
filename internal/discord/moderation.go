@@ -41,6 +41,37 @@ func RegisterModerationCommands(r *Registry, ownerID string, caseService *modera
 			},
 		},
 		{
+			Name: "timeout", Description: "Temporarily timeout a member and record the case.",
+			Usage: "!timeout @member <duration> <reason>", Category: "Moderation",
+			StaffOnly: true, RequiredPermission: discordgo.PermissionModerateMembers,
+			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
+				if len(args) < 3 {
+					_, err := s.ChannelMessageSend(m.ChannelID, "Usage: !timeout @member <duration> <reason> (1m to 28d).")
+					return err
+				}
+				duration, reason, err := parseTimeoutArgs(args[1:])
+				if err != nil {
+					_, sendErr := s.ChannelMessageSend(m.ChannelID, "Invalid timeout. Use a duration from 1m to 28d and provide a reason.")
+					return sendErr
+				}
+				return executeMemberAction(ctx, s, m, append([]string{args[0]}, strings.Fields(reason)...), ownerID, caseService, moderation.KindTimeout,
+					func(targetID, reason string) error {
+						return s.GuildMemberTimeout(m.GuildID, targetID, time.Now().Add(duration))
+					})
+			},
+		},
+		{
+			Name: "unban", Description: "Remove a guild ban and record the moderation case.",
+			Usage: "!unban <user ID> [reason]", Category: "Moderation",
+			StaffOnly: true, RequiredPermission: discordgo.PermissionBanMembers,
+			Handler: func(ctx context.Context, s *discordgo.Session, m *discordgo.MessageCreate, args []string) error {
+				return executeMemberAction(ctx, s, m, args, ownerID, caseService, moderation.KindUnban,
+					func(targetID, _ string) error {
+						return s.GuildBanDelete(m.GuildID, targetID)
+					})
+			},
+		},
+		{
 			Name: "purge", Aliases: []string{"clear"},
 			Description: "Bulk-delete recent messages in this channel.",
 			Usage: "!purge [2-100]", Category: "Moderation",
@@ -177,4 +208,33 @@ func validSnowflake(value string) bool {
 		}
 	}
 	return true
+}
+
+func parseTimeoutArgs(args []string) (time.Duration, string, error) {
+	if len(args) < 2 {
+		return 0, "", fmt.Errorf("duration and reason are required")
+	}
+	durationText := strings.TrimSpace(args[0])
+	var duration time.Duration
+	if strings.HasSuffix(durationText, "d") {
+		days, err := strconv.Atoi(strings.TrimSuffix(durationText, "d"))
+		if err != nil || days < 1 || days > 28 {
+			return 0, "", fmt.Errorf("timeout days must be between 1 and 28")
+		}
+		duration = time.Duration(days) * 24 * time.Hour
+	} else {
+		parsed, err := time.ParseDuration(durationText)
+		if err != nil {
+			return 0, "", fmt.Errorf("invalid timeout duration: %w", err)
+		}
+		duration = parsed
+	}
+	if duration < time.Minute || duration > 28*24*time.Hour {
+		return 0, "", fmt.Errorf("timeout must be between 1 minute and 28 days")
+	}
+	reason := strings.TrimSpace(strings.Join(args[1:], " "))
+	if reason == "" {
+		return 0, "", fmt.Errorf("timeout reason is required")
+	}
+	return duration, reason, nil
 }
