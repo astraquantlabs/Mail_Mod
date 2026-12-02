@@ -18,6 +18,7 @@ func EvaluateMessage(cfg Config, tracker *WindowTracker, event Event, now time.T
 	if tracker != nil {
 		signals := tracker.Observe(event.GuildID, event.UserID, event.Content, now)
 		event.RepeatedCount = signals.RepeatedCount
+		event.MessageCount = signals.MessageCount
 	}
 	return Evaluate(cfg, event)
 }
