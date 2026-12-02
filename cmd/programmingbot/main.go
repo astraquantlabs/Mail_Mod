@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/astraquantlabs/Program_bot-/internal/applications"
+	"github.com/astraquantlabs/Program_bot-/internal/automod"
 	"github.com/astraquantlabs/Program_bot-/internal/config"
 	"github.com/astraquantlabs/Program_bot-/internal/dashboard"
 	"github.com/astraquantlabs/Program_bot-/internal/discord"
@@ -34,6 +36,7 @@ func main() {
 	}
 	defer db.Close()
 
+	autoMod := automod.NewProcessor(db, db, automod.NewWindowTracker(8192, 10*time.Second, 20))
 	auth := dashboard.NewSupabaseAuth(dashboard.AuthConfig{
 		SupabaseURL: cfg.SupabaseURL, PublishableKey: cfg.SupabasePublishableKey,
 		PublicBaseURL: cfg.PublicBaseURL, CookieName: cfg.SessionCookieName,
@@ -93,13 +96,35 @@ func main() {
 		discord.HandleApplicationInteraction(s, i, inviteDeps)
 	})
 	session.AddHandler(func(s *discordgo.Session, m *discordgo.MessageCreate) {
-		if m == nil || m.GuildID == "" {
+		if m == nil || m.Author == nil || m.Author.Bot || m.GuildID == "" {
 			return
 		}
 		approved, lookupErr := db.IsGuildApproved(ctx, m.GuildID)
 		if lookupErr != nil || !approved {
 			return
 		}
+
+		var roleIDs []string
+		if m.Member != nil {
+			roleIDs = m.Member.Roles
+		}
+		mentionCount := len(m.Mentions) + len(m.RoleMentions)
+		lowerContent := strings.ToLower(m.Content)
+		if strings.Contains(lowerContent, "@everyone") || strings.Contains(lowerContent, "@here") {
+			mentionCount++
+		}
+		hasInviteLink := strings.Contains(lowerContent, "discord.gg/") || strings.Contains(lowerContent, "discord.com/invite/")
+		result, autoModErr := autoMod.Process(ctx, automod.Event{
+			GuildID: m.GuildID, UserID: m.Author.ID, ChannelID: m.ChannelID,
+			RoleIDs: roleIDs, Content: m.Content, MentionCount: mentionCount,
+			HasInviteLink: hasInviteLink,
+		})
+		if autoModErr != nil {
+			logger.Warn("AutoMod processing or audit failed; no punitive action was taken", "guild_id", m.GuildID, "user_id", m.Author.ID, "error", autoModErr)
+		} else if len(result.Findings) > 0 {
+			logger.Warn("AutoMod review finding", "guild_id", result.GuildID, "user_id", result.UserID, "risk_score", result.RiskScore, "decision", result.Decision, "findings", result.Findings)
+		}
+
 		if err := registry.HandleMessage(discord.WithOwnerID(ctx, cfg.OwnerDiscordID), s, m); err != nil {
 			logger.Warn("command handler failed", "error", err)
 		}
