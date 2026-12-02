@@ -95,11 +95,6 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	if cfg.AppEnv != "development" && cfg.AppEnv != "test" && cfg.AppEnv != "production" {
 		return Config{}, fmt.Errorf("APP_ENV must be development, test, or production")
 	}
-	switch strings.ToLower(cfg.LogLevel) {
-	case "debug", "info", "warn", "error":
-	default:
-		return Config{}, fmt.Errorf("LOG_LEVEL must be debug, info, warn, or error")
-	}
 	if cfg.DeploymentProfile == "" {
 		cfg.DeploymentProfile = "programming"
 	}
@@ -123,6 +118,11 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	}
 	if cfg.LogLevel == "" {
 		cfg.LogLevel = "info"
+	}
+	switch strings.ToLower(cfg.LogLevel) {
+	case "debug", "info", "warn", "error":
+	default:
+		return Config{}, fmt.Errorf("LOG_LEVEL must be debug, info, warn, or error")
 	}
 	if cfg.ShutdownTimeout == "" {
 		cfg.ShutdownTimeout = "15s"
