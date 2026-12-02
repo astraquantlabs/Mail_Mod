@@ -58,8 +58,12 @@ func TestSetupCommandsAreOwnerScoped(t *testing.T) {
 			t.Errorf("missing setup command %q", name)
 			continue
 		}
-		if command.Group != "setup" || command.Access != AccessServerOwner {
-			t.Errorf("command %q has group=%q access=%q", name, command.Group, command.Access)
+		wantAccess := AccessServerOwner
+		if name == "health" || name == "load" || name == "unload" || name == "reload" || name == "sync" || name == "shutdown" {
+			wantAccess = AccessBotOwner
+		}
+		if command.Group != "setup" || command.Access != wantAccess {
+			t.Errorf("command %q has group=%q access=%q; want %q", name, command.Group, command.Access, wantAccess)
 		}
 	}
 }
