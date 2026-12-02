@@ -13,7 +13,7 @@ func TestNewConnectsAndPings(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 
-	client, err := New(ctx, server.URL())
+	client, err := New(ctx, "redis://" + server.Addr())
 	if err != nil {
 		t.Fatalf("New returned error: %v", err)
 	}
