@@ -63,11 +63,11 @@ type Finding struct {
 }
 
 type Result struct {
-	GuildID    string
-	UserID     string
-	Decision   Decision
-	RiskScore  int
-	Findings   []Finding
+	GuildID     string
+	UserID      string
+	Decision    Decision
+	RiskScore   int
+	Findings    []Finding
 	ConfigError string
 }
 
