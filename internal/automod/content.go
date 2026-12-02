@@ -1,6 +1,7 @@
 package automod
 
 import (
+	"fmt"
 	"net"
 	"net/url"
 	"strings"
@@ -10,6 +11,29 @@ import (
 // ContentConfig controls content and URL protections. Domain lists are
 // administrator-managed reputation data; they must be refreshed from
 // trusted feeds outside the message-processing hot path.
+type ReputationEntry struct {
+	Domain    string    `json:"domain"`
+	Category  string    `json:"category"`
+	Source    string    `json:"source"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (e ReputationEntry) Validate() error {
+	if !validPublicHostname(strings.ToLower(strings.TrimSuffix(strings.TrimSpace(e.Domain), "."))) {
+		return fmt.Errorf("invalid reputation domain")
+	}
+	if e.Category != "adult_link" && e.Category != "malicious_link" {
+		return fmt.Errorf("unsupported reputation category")
+	}
+	if strings.TrimSpace(e.Source) == "" {
+		return fmt.Errorf("reputation source is required")
+	}
+	if e.ExpiresAt.IsZero() {
+		return fmt.Errorf("reputation expiry is required")
+	}
+	return nil
+}
+
 type ContentConfig struct {
 	ProfanityEnabled               bool     `json:"profanity_enabled"`
 	ProfanityTerms                 []string `json:"profanity_terms"`
@@ -17,6 +41,7 @@ type ContentConfig struct {
 	AdultDomains                   []string `json:"adult_domains"`
 	MaliciousLinkProtectionEnabled bool     `json:"malicious_link_protection_enabled"`
 	MaliciousDomains               []string `json:"malicious_domains"`
+	ReputationEntries              []ReputationEntry `json:"reputation_entries"`
 }
 
 // NormalizeForModeration folds common obfuscation into a compact comparison
@@ -74,6 +99,12 @@ func containsNormalizedTerm(normalized, term string) bool {
 // Findings are evidence for the central risk engine; this function never
 // performs Discord actions or fetches remote content.
 func DetectContent(cfg ContentConfig, content string) []Finding {
+	return DetectContentAt(cfg, content, time.Now())
+}
+
+// DetectContentAt evaluates content against static lists and unexpired,
+// provenance-bearing reputation entries at a caller-supplied clock time.
+func DetectContentAt(cfg ContentConfig, content string, now time.Time) []Finding {
 	var findings []Finding
 	if cfg.ProfanityEnabled {
 		normalized := NormalizeForModeration(content)
@@ -89,13 +120,13 @@ func DetectContent(cfg ContentConfig, content string) []Finding {
 	}
 	if cfg.AdultProtectionEnabled || cfg.MaliciousLinkProtectionEnabled {
 		for _, host := range extractHosts(content) {
-			if cfg.AdultProtectionEnabled && domainMatchesAny(host, cfg.AdultDomains) {
+			if cfg.AdultProtectionEnabled && (domainMatchesAny(host, cfg.AdultDomains) || reputationMatches(cfg.ReputationEntries, host, "adult_link", now)) {
 				findings = append(findings, Finding{
 					Category: "adult_link", Severity: 60, Confidence: 90,
 					Reason: "URL host matched the configured adult-domain blocklist",
 				})
 			}
-			if cfg.MaliciousLinkProtectionEnabled && domainMatchesAny(host, cfg.MaliciousDomains) {
+			if cfg.MaliciousLinkProtectionEnabled && (domainMatchesAny(host, cfg.MaliciousDomains) || reputationMatches(cfg.ReputationEntries, host, "malicious_link", now)) {
 				findings = append(findings, Finding{
 					Category: "malicious_link", Severity: 80, Confidence: 95,
 					Reason: "URL host matched the configured malicious-domain blocklist",
@@ -174,6 +205,19 @@ func domainMatchesAny(host string, domains []string) bool {
 		if domain == "" || strings.Contains(domain, "/") || strings.Contains(domain, ":") {
 			continue
 		}
+		if host == domain || strings.HasSuffix(host, "."+domain) {
+			return true
+		}
+	}
+	return false
+}
+
+func reputationMatches(entries []ReputationEntry, host, category string, now time.Time) bool {
+	for _, entry := range entries {
+		if entry.Validate() != nil || entry.Category != category || !entry.ExpiresAt.After(now) {
+			continue
+		}
+		domain := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(entry.Domain), "."))
 		if host == domain || strings.HasSuffix(host, "."+domain) {
 			return true
 		}
