@@ -9,8 +9,8 @@ import (
 
 type testConfigStore struct {
 	config Config
-	err error
-	calls int
+	err    error
+	calls  int
 }
 
 func (s *testConfigStore) GetAutoModConfig(context.Context, string) (Config, error) {
@@ -20,7 +20,7 @@ func (s *testConfigStore) GetAutoModConfig(context.Context, string) (Config, err
 
 type testEventRecorder struct {
 	results []Result
-	err error
+	err     error
 }
 
 func (r *testEventRecorder) RecordAutoModEvent(_ context.Context, result Result) error {
