@@ -12,9 +12,9 @@ const ApplicationChannelID = "1574044677399912468"
 var discordIDPattern = regexp.MustCompile(`^[0-9]{17,20}$`)
 
 type Config struct {
-	AppEnv string
-	DeploymentProfile string
-	RedisURL string
+	AppEnv                 string
+	DeploymentProfile      string
+	RedisURL               string
 	DiscordToken string
 	DiscordApplicationID string
 	OwnerDiscordID string
@@ -93,21 +93,45 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		HTTPWriteTimeout: get("HTTP_WRITE_TIMEOUT"),
 		HTTPIdleTimeout: get("HTTP_IDLE_TIMEOUT"),
 	}
-	if cfg.AppEnv == "" { cfg.AppEnv = "development" }
-	if cfg.DeploymentProfile == "" { cfg.DeploymentProfile = "programming" }
+	if cfg.AppEnv == "" {
+		cfg.AppEnv = "development"
+	}
+	if cfg.DeploymentProfile == "" {
+		cfg.DeploymentProfile = "programming"
+	}
 	if cfg.DeploymentProfile != "programming" && cfg.DeploymentProfile != "automod" {
 		return Config{}, fmt.Errorf("DEPLOYMENT_PROFILE must be programming or automod")
 	}
-	if cfg.ApplicationChannelID == "" { cfg.ApplicationChannelID = ApplicationChannelID }
-	if cfg.CommandPrefix == "" { cfg.CommandPrefix = "!" }
-	if cfg.DashboardAddr == "" { cfg.DashboardAddr = "127.0.0.1:8080" }
-	if cfg.SessionCookieName == "" { cfg.SessionCookieName = "programming_bot_session" }
-	if cfg.SessionCookieSameSite == "" { cfg.SessionCookieSameSite = "lax" }
-	if cfg.LogLevel == "" { cfg.LogLevel = "info" }
-	if cfg.ShutdownTimeout == "" { cfg.ShutdownTimeout = "15s" }
-	if cfg.HTTPReadTimeout == "" { cfg.HTTPReadTimeout = "10s" }
-	if cfg.HTTPWriteTimeout == "" { cfg.HTTPWriteTimeout = "20s" }
-	if cfg.HTTPIdleTimeout == "" { cfg.HTTPIdleTimeout = "60s" }
+	if cfg.ApplicationChannelID == "" {
+		cfg.ApplicationChannelID = ApplicationChannelID
+	}
+	if cfg.CommandPrefix == "" {
+		cfg.CommandPrefix = "!"
+	}
+	if cfg.DashboardAddr == "" {
+		cfg.DashboardAddr = "127.0.0.1:8080"
+	}
+	if cfg.SessionCookieName == "" {
+		cfg.SessionCookieName = "programming_bot_session"
+	}
+	if cfg.SessionCookieSameSite == "" {
+		cfg.SessionCookieSameSite = "lax"
+	}
+	if cfg.LogLevel == "" {
+		cfg.LogLevel = "info"
+	}
+	if cfg.ShutdownTimeout == "" {
+		cfg.ShutdownTimeout = "15s"
+	}
+	if cfg.HTTPReadTimeout == "" {
+		cfg.HTTPReadTimeout = "10s"
+	}
+	if cfg.HTTPWriteTimeout == "" {
+		cfg.HTTPWriteTimeout = "20s"
+	}
+	if cfg.HTTPIdleTimeout == "" {
+		cfg.HTTPIdleTimeout = "60s"
+	}
 
 	required := []struct{ key, value string }{
 		{"DISCORD_TOKEN", cfg.DiscordToken},
