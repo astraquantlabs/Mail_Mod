@@ -10,7 +10,7 @@
 
 ## User setup and final verification scope
 - Create the Supabase project and configure Discord as its Auth provider.
-- Apply `supabase/migrations/001_initial_schema.sql`.
+- Apply every SQL migration in `supabase/migrations/` exactly once, in filename order, using the Supabase CLI. Do not apply only the initial schema; later migrations add required tables, RLS guards, audit triggers, and moderation storage.
 - Add the first global-owner row after signing in, using the UUID from Supabase Auth.
 - Supply runtime secrets through hosting environment settings, never through Git.
 - Test Discord sign-in, server selection, cross-server isolation, commands, and final live bot behavior.
