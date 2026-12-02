@@ -31,7 +31,7 @@ button{background:#7588ff;color:#080d1b;border:0;border-radius:9px;padding:11px 
 <div><label><input type="checkbox" name="mentions" {{if .MentionsEnabled}}checked{{end}}> Mention abuse</label><label>Mention threshold <input type="number" min="2" max="100" value="{{.MentionThreshold}}"></label></div>
 <div><label><input type="checkbox" name="links" {{if .LinksEnabled}}checked{{end}}> Link detection</label><label>Link threshold <input type="number" min="1" max="50" value="{{.LinkThreshold}}"></label></div>
 </div></section>
-<section class="panel"><h2>Emergency control</h2><label><input type="checkbox" name="automod_enabled" {{if .Enabled}}checked{{end}}> AutoMod enabled</label><p class="muted">Disabling pauses automated detections and enforcement for this server only.</p></section>
+<section class="panel"><h2>Emergency disable</h2><label><input type="checkbox" name="automod_enabled" {{if .Enabled}}checked{{end}}> AutoMod enabled</label><p class="muted">Disabling pauses automated detections and enforcement for this server only.</p></section>
 <section class="panel"><h2>Additional controls</h2><p>Exempt roles and channels, confidence thresholds, escalation, staff approval, and appeal/review controls will be configured here as their policy services are implemented.</p><button type="button" disabled>Save settings — API integration pending</button><p class="muted">This page is a rendering foundation, not yet connected to a live save endpoint.</p></section>
 </body></html>`))
 
