@@ -23,16 +23,16 @@ import (
 )
 
 type AuthConfig struct {
-	SupabaseURL    string
-	PublishableKey string
-	PublicBaseURL  string
-	CookieName     string
-	CookieSecure   bool
+	SupabaseURL           string
+	PublishableKey        string
+	PublicBaseURL         string
+	CookieName            string
+	CookieSecure          bool
 	SessionCookieSameSite string
-	SessionSecret  string
-	OwnerDiscordID string
-	CSRFSecret     string
-	AllowedOrigins string
+	SessionSecret         string
+	OwnerDiscordID        string
+	CSRFSecret            string
+	AllowedOrigins        string
 }
 type tokenSet struct {
 	AccessToken          string `json:"access_token"`
@@ -47,10 +47,10 @@ type SupabaseAuth struct {
 }
 
 type authUser struct {
-	ID          string         `json:"id"`
+	ID           string         `json:"id"`
 	AppMetadata  map[string]any `json:"app_metadata"`
 	UserMetadata map[string]any `json:"user_metadata"`
-	Identities  []struct {
+	Identities   []struct {
 		Provider     string         `json:"provider"`
 		ID           string         `json:"id"`
 		IdentityData map[string]any `json:"identity_data"`

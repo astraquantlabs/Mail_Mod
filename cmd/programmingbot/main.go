@@ -65,7 +65,7 @@ func main() {
 		SupabaseURL: cfg.SupabaseURL, PublishableKey: cfg.SupabasePublishableKey,
 		PublicBaseURL: cfg.PublicBaseURL, CookieName: cfg.SessionCookieName,
 		CookieSecure: cfg.SessionCookieSecure, SessionCookieSameSite: cfg.SessionCookieSameSite,
-		SessionSecret: cfg.SessionSecret,
+		SessionSecret:  cfg.SessionSecret,
 		OwnerDiscordID: cfg.OwnerDiscordID, CSRFSecret: cfg.CSRFSecret,
 		AllowedOrigins: cfg.AllowedOrigins,
 	})
