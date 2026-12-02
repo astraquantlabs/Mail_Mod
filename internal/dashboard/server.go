@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"strings"
+	"github.com/astraquantlabs/Program_bot-/internal/automod"
 	"github.com/astraquantlabs/Program_bot-/internal/domain"
 )
 
@@ -20,7 +21,7 @@ type GuildAuthorizer interface { CanManageGuild(context.Context,string,string)(b
 type GuildDirectory interface { SyncDiscordMemberships(context.Context,string,string,[]domain.DiscordGuild)error; ListDashboardGuilds(context.Context,string,bool)([]domain.GuildSummary,error) }
 type OwnerDashboardStore interface { ListApprovedGuilds(context.Context)([]domain.GuildSummary,error); ListApplicationSummaries(context.Context)([]domain.ApplicationSummary,error); ListAuditSummaries(context.Context)([]domain.AuditSummary,error) }
 type DiscordGuildLister interface { ListDiscordGuilds(context.Context,string)([]domain.DiscordGuild,error) }
-type Server struct { auth Authenticator; guilds GuildAuthorizer; directory GuildDirectory; settings SettingsStore; ownerData OwnerDashboardStore; template *template.Template }
+type Server struct { auth Authenticator; guilds GuildAuthorizer; directory GuildDirectory; settings SettingsStore; automod AutoModStore; ownerData OwnerDashboardStore; template *template.Template }
 type pageData struct { Title string; Description string; User Identity; Active string; Links []navLink; Servers []domain.GuildSummary; Applications []domain.ApplicationSummary; Audits []domain.AuditSummary; GuildID string; ShowSettingsEditor bool }
 type navLink struct { Label string; URL string }
 
@@ -28,7 +29,11 @@ var ownerLinks=[]navLink{{"Overview","/owner"},{"Applications","/owner/applicati
 var guildNav=[]navLink{{"Server overview","overview"},{"Member and staff commands","commands"},{"Programming tools","programming"},{"Community features","community"},{"Roles and welcome","roles"},{"Moderation","moderation"},{"AutoMod","automod"},{"Anti-nuke and raid protection","security"},{"Modmail and tickets","modmail"},{"Logs and history","logs"},{"Staff permissions","staff"},{"Server configuration","settings"}}
 var guildPages=map[string]string{"overview":"Server overview","commands":"Member and staff commands","programming":"Programming tools","community":"Community features","roles":"Roles and welcome","moderation":"Moderation","automod":"AutoMod","security":"Anti-nuke and raid protection","modmail":"Modmail and tickets","logs":"Logs and history","staff":"Staff permissions","settings":"Server configuration"}
 var shell=template.Must(template.New("shell").Parse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Title}} · Programming Bot</title><link rel="stylesheet" href="/static/style.css"></head><body><div class="wrap"><header class="top"><div class="brand">Programming Bot <span class="pill">Private edition</span></div><div>{{if .User.DiscordUserID}}Discord · {{.User.DiscordUserID}}{{else}}Dashboard{{end}}</div></header><div class="layout"><nav>{{range .Links}}<a href="{{.URL}}" class="{{if eq $.Active .URL}}active{{end}}">{{.Label}}</a>{{end}}</nav><main><h1>{{.Title}}</h1><p>{{.Description}}</p>{{if .Servers}}<div class="servers">{{range .Servers}}<a class="server-card" href="/guilds/{{.ID}}/overview"><strong>{{.Name}}</strong><small>{{.ID}}</small></a>{{end}}</div>{{end}}{{if .Applications}}<h2>Applications</h2><table><thead><tr><th>Server</th><th>Applicant</th><th>Members (claimed / verified)</th><th>Status</th><th>Created</th></tr></thead><tbody>{{range .Applications}}<tr><td>{{.GuildName}}<br><small>{{.GuildID}}</small></td><td>{{.ApplicantDiscordID}}</td><td>{{.ClaimedMembers}} / {{.VerifiedMembers}}</td><td>{{.Status}}</td><td>{{.CreatedAt}}</td></tr>{{end}}</tbody></table>{{end}}{{if .Audits}}<h2>Recent audit events</h2><table><thead><tr><th>Event</th><th>Guild</th><th>Actor</th><th>Time</th></tr></thead><tbody>{{range .Audits}}<tr><td>{{.EventType}}</td><td>{{.GuildID}}</td><td>{{.ActorDiscordID}}</td><td>{{.CreatedAt}}</td></tr>{{end}}</tbody></table>{{end}}{{if .ShowSettingsEditor}}<section data-guild-settings data-guild-id="{{.GuildID}}"><h2>Server settings</h2><p class="muted">This editor reads and updates only this server's settings. Database row-level security independently checks your account's access.</p><textarea id="settings-json" spellcheck="false" aria-label="Server settings JSON">{}</textarea><button id="save-settings">Save settings</button><p id="settings-status" role="status"></p></section>{{end}}<p class="pill">Protected dashboard · Supabase authentication and guild authorization required.</p></main></div></div><script src="/static/app.js" defer></script></body></html>`))
-func New(auth Authenticator,guilds GuildAuthorizer,directory GuildDirectory,settings SettingsStore,ownerData OwnerDashboardStore)*Server{return &Server{auth:auth,guilds:guilds,directory:directory,settings:settings,ownerData:ownerData,template:shell}}
+func New(auth Authenticator,guilds GuildAuthorizer,directory GuildDirectory,settings SettingsStore,ownerData OwnerDashboardStore,autoModStores ...AutoModStore)*Server{
+	var autoMod AutoModStore
+	if len(autoModStores)>0 { autoMod=autoModStores[0] }
+	return &Server{auth:auth,guilds:guilds,directory:directory,settings:settings,automod:autoMod,ownerData:ownerData,template:shell}
+}
 func(s *Server)Handler()http.Handler{
 	mux:=http.NewServeMux()
 	mux.Handle("GET /static/",http.FileServer(http.FS(staticFiles)))
@@ -40,6 +45,9 @@ func(s *Server)Handler()http.Handler{
 	mux.HandleFunc("GET /dashboard",s.dashboardHome)
 	mux.HandleFunc("GET /api/guilds/{guildID}/settings",s.getGuildSettings)
 	mux.HandleFunc("PATCH /api/guilds/{guildID}/settings",s.patchGuildSettings)
+	mux.HandleFunc("GET /api/guilds/{guildID}/automod",s.getAutoModConfig)
+	mux.HandleFunc("PUT /api/guilds/{guildID}/automod",s.updateAutoModConfig)
+	mux.HandleFunc("GET /guilds/{guildID}/automod",s.autoModPage)
 	mux.HandleFunc("GET /owner",s.ownerPage("Overview","Global bot ownership and operational summary.","/owner"))
 	mux.HandleFunc("GET /owner/{page}",s.ownerDynamic)
 	mux.HandleFunc("GET /guilds/{guildID}/{page}",s.guildPage)
@@ -101,4 +109,91 @@ func(s *Server)patchGuildSettings(w http.ResponseWriter,r *http.Request){
 	if err!=nil{http.Error(w,"Settings update rejected by database authorization or validation.",403);return}
 	w.Header().Set("Content-Type","application/json");w.Header().Set("Cache-Control","no-store")
 	_ = json.NewEncoder(w).Encode(result)
+}
+
+
+func (s *Server) autoModPage(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.identity(w, r)
+	if !ok {
+		return
+	}
+	guildID := r.PathValue("guildID")
+	if !s.authorizeGuild(w, r, user, guildID) {
+		return
+	}
+	if s.automod == nil {
+		http.Error(w, "AutoMod settings service is unavailable.", http.StatusServiceUnavailable)
+		return
+	}
+	cfg, err := s.automod.GetAutoModConfig(r.Context(), user.AccessToken, guildID)
+	if err != nil {
+		http.Error(w, "AutoMod settings could not be loaded.", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := RenderAutoModPage(w, guildID, cfg); err != nil {
+		http.Error(w, "AutoMod page rendering failed.", http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) getAutoModConfig(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.identity(w, r)
+	if !ok {
+		return
+	}
+	guildID := r.PathValue("guildID")
+	if !s.authorizeGuild(w, r, user, guildID) {
+		return
+	}
+	if s.automod == nil {
+		http.Error(w, "AutoMod settings service is unavailable.", http.StatusServiceUnavailable)
+		return
+	}
+	cfg, err := s.automod.GetAutoModConfig(r.Context(), user.AccessToken, guildID)
+	if err != nil {
+		http.Error(w, "AutoMod settings could not be loaded.", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(cfg)
+}
+
+func (s *Server) updateAutoModConfig(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.identity(w, r)
+	if !ok {
+		return
+	}
+	guildID := r.PathValue("guildID")
+	if !s.authorizeGuild(w, r, user, guildID) {
+		return
+	}
+	auth, ok := s.auth.(*SupabaseAuth)
+	if !ok || !auth.ValidateCSRF(r) {
+		http.Error(w, "CSRF validation failed.", http.StatusForbidden)
+		return
+	}
+	if s.automod == nil {
+		http.Error(w, "AutoMod settings service is unavailable.", http.StatusServiceUnavailable)
+		return
+	}
+	var cfg automod.Config
+	decoder := json.NewDecoder(io.LimitReader(r.Body, 64<<10))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cfg); err != nil {
+		http.Error(w, "Invalid AutoMod settings payload.", http.StatusBadRequest)
+		return
+	}
+	if err := automod.ValidateConfig(cfg); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	saved, err := s.automod.UpdateAutoModConfig(r.Context(), user.AccessToken, guildID, user.UserID, cfg)
+	if err != nil {
+		http.Error(w, "AutoMod update rejected by database authorization or validation.", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(saved)
 }
