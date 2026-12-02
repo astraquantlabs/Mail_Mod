@@ -75,3 +75,37 @@ func (p *Postgres) ListCases(ctx context.Context, guildID, targetUserID string, 
 	}
 	return items, nil
 }
+
+func (p *Postgres) UpdateCaseStatus(ctx context.Context, guildID, caseID string, status moderation.Status) error {
+	if p == nil || p.pool == nil {
+		return fmt.Errorf("PostgreSQL storage is unavailable")
+	}
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin moderation case status transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	tag, err := tx.Exec(ctx, `update public.moderation_cases
+		set status = $3
+		where guild_id = $1 and case_id = $2::bigint`,
+		guildID, caseID, string(status))
+	if err != nil {
+		return fmt.Errorf("update moderation case status: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("moderation case %s was not found in guild %s", caseID, guildID)
+	}
+	_, err = tx.Exec(ctx, `insert into public.audit_events
+		(guild_id, event_type, details)
+		values ($1, 'moderation_case_status_updated',
+			jsonb_build_object('case_id', $2, 'status', $3))`,
+		guildID, caseID, string(status))
+	if err != nil {
+		return fmt.Errorf("write moderation status audit event: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit moderation case status: %w", err)
+	}
+	return nil
+}
