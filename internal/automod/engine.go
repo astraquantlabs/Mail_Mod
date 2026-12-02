@@ -191,7 +191,6 @@ func containsURL(content string) bool {
 	return false
 }
 
-
 // ValidateConfig rejects unsafe or malformed settings before they are stored.
 // Server policy may increase the confidence requirement, but never lower it.
 func ValidateConfig(cfg Config) error {
