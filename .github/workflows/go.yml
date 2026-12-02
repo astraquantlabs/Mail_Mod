@@ -20,22 +20,26 @@ jobs:
         with:
           go-version: '1.23.x'
           cache: true
-      - name: Check formatting for verified Go packages
+      - name: Check formatting for all tracked Go files
         shell: bash
         run: |
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            files=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- '*.go')
-          else
-            files=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- '*.go')
-          fi
-          files=$(printf '%s\n' "$files" | grep -E '^(internal/automod/|internal/redisstore/|cmd/programmingbot/main\\.go|internal/applications/(application|service)(\\.go|_test\\.go)$)' || true)
-          if [[ -n "$files" ]]; then
-            unformatted=$(gofmt -l $files)
+          mapfile -d '' go_files < <(git ls-files -z '*.go')
+          if (("${#go_files[@]}" > 0)); then
+            unformatted=$(gofmt -l "${go_files[@]}")
             if [[ -n "$unformatted" ]]; then
               printf '%s\n' "$unformatted"
               gofmt -d $unformatted
               exit 1
             fi
+          fi
+      - name: Check Supabase migration versions are unique
+        shell: bash
+        run: |
+          duplicates=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' \
+            | sed -E 's/^([0-9]+)_.*/\1/' | sort | uniq -d)
+          if [[ -n "$duplicates" ]]; then
+            printf 'Duplicate Supabase migration version(s):\n%s\n' "$duplicates"
+            exit 1
           fi
       - name: Resolve module graph and checksums
         run: go mod tidy
