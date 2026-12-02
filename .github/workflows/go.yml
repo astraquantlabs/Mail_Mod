@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           mapfile -d '' go_files < <(git ls-files -z '*.go')
-          if (("${#go_files[@]}" > 0)); then
+          if [[ ${#go_files[@]} -gt 0 ]]; then
             unformatted=$(gofmt -l "${go_files[@]}")
             if [[ -n "$unformatted" ]]; then
               printf '%s\n' "$unformatted"
