@@ -21,7 +21,9 @@ test('redacts sensitive keys recursively without changing safe fields', () => {
 test('redacts bearer credentials and URL user information in string fields', () => {
   const lines: string[] = [];
   const logger = createLogger('info', (_level, line) => lines.push(line));
-  logger.warn('upstream error', { detail: 'Bearer abc.def.ghi https://alice:password@example.com/path' });
+  logger.warn('upstream error', {
+    detail: 'Bearer abc.def.ghi https://alice:password@example.com/path',
+  });
   assert.equal(lines[0]?.includes('abc.def.ghi'), false);
   assert.equal(lines[0]?.includes('alice:password'), false);
 });
