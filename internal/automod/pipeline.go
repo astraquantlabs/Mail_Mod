@@ -7,7 +7,7 @@ import "time"
 // the tracker, preventing avoidable memory use and tenant data accumulation.
 func EvaluateMessage(cfg Config, tracker *WindowTracker, event Event, now time.Time) Result {
 	if event.GuildID == "" || event.UserID == "" || !cfg.Enabled {
-		return Evaluate(cfg, event)
+		return EvaluateAt(cfg, event, now)
 	}
 	if err := ValidateConfig(cfg); err != nil {
 		return Evaluate(cfg, event)
