@@ -68,6 +68,7 @@ func TestLoadFromRequiresSecureCookiesInProduction(t *testing.T) {
 	values := validEnvironment()
 	values["APP_ENV"] = "production"
 	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
+	values["REDIS_URL"] = "rediss://redis.example.com:6380/0"
 	values["SESSION_COOKIE_SECURE"] = "false"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
 		t.Fatal("expected insecure production cookie configuration to be rejected")
@@ -158,6 +159,7 @@ func TestLoadFromNormalizesProductionEnvironmentCase(t *testing.T) {
 	values := validEnvironment()
 	values["APP_ENV"] = "Production"
 	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
+	values["REDIS_URL"] = "rediss://redis.example.com:6380/0"
 	values["SESSION_COOKIE_SECURE"] = "false"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
 		t.Fatal("mixed-case production environment must enforce secure cookies")
@@ -169,5 +171,16 @@ func TestLoadFromRejectsUnknownLogLevel(t *testing.T) {
 	values["LOG_LEVEL"] = "verbose"
 	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
 		t.Fatal("expected unsupported log level to be rejected")
+	}
+}
+
+func TestLoadFromRequiresTLSRedisInProduction(t *testing.T) {
+	values := validEnvironment()
+	values["APP_ENV"] = "production"
+	values["ALLOWED_ORIGINS"] = "https://dashboard.example.com"
+	values["SESSION_COOKIE_SECURE"] = "true"
+	values["REDIS_URL"] = "redis://redis.example.com:6379/0"
+	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
+		t.Fatal("expected plaintext Redis URL to be rejected in production")
 	}
 }
