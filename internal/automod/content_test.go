@@ -178,3 +178,32 @@ func TestActiveReputationEntryDetectsMaliciousDomain(t *testing.T) {
 		t.Fatalf("active reputation entry should match subdomain: %#v", got)
 	}
 }
+
+func TestLexiconPackRequiresProvenanceAndAtLeast500Entries(t *testing.T) {
+	pack := LexiconPack{Version: "1.0.0", Source: "community dataset", License: "CC0-1.0", Language: "en"}
+	for i := 0; i < 500; i++ {
+		pack.Entries = append(pack.Entries, LexiconTerm{Term: fmt.Sprintf("termword%d", i), Severity: 30})
+	}
+	if err := pack.Validate(); err != nil {
+		t.Fatalf("valid 500-entry pack rejected: %v", err)
+	}
+	pack.License = ""
+	if err := pack.Validate(); err == nil {
+		t.Fatal("lexicon without license must be rejected")
+	}
+}
+
+func TestLexiconPackRejectsDuplicatesAndUnsafeShortTerms(t *testing.T) {
+	pack := LexiconPack{Version: "1.0.0", Source: "source", License: "CC0-1.0", Language: "en"}
+	for i := 0; i < 500; i++ {
+		pack.Entries = append(pack.Entries, LexiconTerm{Term: fmt.Sprintf("termword%d", i), Severity: 30})
+	}
+	pack.Entries[1].Term = pack.Entries[0].Term
+	if err := pack.Validate(); err == nil {
+		t.Fatal("duplicate normalized terms must be rejected")
+	}
+	pack.Entries[1].Term = "bad"
+	if err := pack.Validate(); err == nil {
+		t.Fatal("short terms must be rejected")
+	}
+}
