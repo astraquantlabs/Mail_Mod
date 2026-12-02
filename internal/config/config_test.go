@@ -121,3 +121,42 @@ func TestLoadFromRequiresRedisInProduction(t *testing.T) {
 		t.Fatal("expected production configuration without Redis to be rejected")
 	}
 }
+
+func TestLoadFromDoesNotRequireUnusedSupabasePrivilegedOrJWKSSettings(t *testing.T) {
+	values := validEnvironment()
+	delete(values, "SUPABASE_SECRET_KEY")
+	delete(values, "SUPABASE_JWKS_URL")
+	delete(values, "SUPABASE_JWT_ISSUER")
+	if _, err := LoadFrom(func(key string) string { return values[key] }); err != nil {
+		t.Fatalf("LoadFrom should not require unused privileged/JWKS settings: %v", err)
+	}
+}
+
+func TestLoadFromRejectsDatabaseConnectionsWithoutTLS(t *testing.T) {
+	values := validEnvironment()
+	values["SUPABASE_DB_URL"] = "postgresql://postgres:password@db.project-ref.supabase.co:5432/postgres?sslmode=disable"
+	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
+		t.Fatal("expected plaintext PostgreSQL connection to be rejected")
+	}
+}
+
+func TestLoadFromRejectsInvalidHTTPTimeouts(t *testing.T) {
+	for _, value := range []string{"0s", "-1s", "not-a-duration"} {
+		t.Run(value, func(t *testing.T) {
+			values := validEnvironment()
+			values["HTTP_READ_TIMEOUT"] = value
+			if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
+				t.Fatalf("expected invalid HTTP read timeout %q to be rejected", value)
+			}
+		})
+	}
+}
+
+func TestLoadFromNormalizesProductionEnvironmentCase(t *testing.T) {
+	values := validEnvironment()
+	values["APP_ENV"] = "Production"
+	values["SESSION_COOKIE_SECURE"] = "false"
+	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
+		t.Fatal("mixed-case production environment must enforce secure cookies")
+	}
+}
