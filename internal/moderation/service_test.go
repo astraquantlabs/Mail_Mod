@@ -8,8 +8,9 @@ import (
 )
 
 type memoryRepository struct {
-	created []Case
-	listed  []Case
+	created         []Case
+	listed          []Case
+	updatedStatuses []Status
 }
 
 func (r *memoryRepository) CreateCase(_ context.Context, item Case) (Case, error) {
@@ -24,6 +25,11 @@ func (r *memoryRepository) ListCases(_ context.Context, guildID, targetID string
 		return nil, errors.New("invalid limit")
 	}
 	return r.listed, nil
+}
+
+func (r *memoryRepository) UpdateCaseStatus(_ context.Context, guildID, caseID string, status Status) error {
+	r.updatedStatuses = append(r.updatedStatuses, status)
+	return nil
 }
 
 func TestCreatePersistsNormalizedCase(t *testing.T) {
@@ -86,5 +92,39 @@ func TestListValidatesGuildAndLimit(t *testing.T) {
 	}
 	if _, err := service.List(context.Background(), "12345678901234567", "", 0); err == nil {
 		t.Fatal("zero limit must be rejected")
+	}
+}
+
+func TestUpdateStatusPersistsValidTransition(t *testing.T) {
+	repo := &memoryRepository{}
+	service := NewService(repo)
+	if err := service.UpdateStatus(context.Background(), "12345678901234567", "42", StatusApplied); err != nil {
+		t.Fatalf("UpdateStatus returned error: %v", err)
+	}
+	if len(repo.updatedStatuses) != 1 || repo.updatedStatuses[0] != StatusApplied {
+		t.Fatalf("status transition was not persisted: %#v", repo.updatedStatuses)
+	}
+}
+
+func TestUpdateStatusRejectsInvalidTransitions(t *testing.T) {
+	tests := []struct {
+		name, caseID string
+		status       Status
+	}{
+		{name: "non-numeric case ID", caseID: "case-1", status: StatusApplied},
+		{name: "recorded is not a transition", caseID: "42", status: StatusRecorded},
+		{name: "unknown status", caseID: "42", status: "deleted"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			repo := &memoryRepository{}
+			err := NewService(repo).UpdateStatus(context.Background(), "12345678901234567", test.caseID, test.status)
+			if err == nil {
+				t.Fatal("expected invalid transition to be rejected")
+			}
+			if len(repo.updatedStatuses) != 0 {
+				t.Fatal("invalid transition must not reach repository")
+			}
+		})
 	}
 }
