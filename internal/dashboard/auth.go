@@ -231,8 +231,10 @@ func discordIdentity(user authUser) string {
 	// user_metadata is editable by the authenticated user and must never be
 	// used for authorization. Only Supabase-managed app_metadata and the
 	// provider-linked Discord identity are trusted identity sources.
-	if value, ok := user.AppMetadata["provider_id"].(string); ok && validSnowflake(value) {
-		return value
+	if provider, ok := user.AppMetadata["provider"].(string); ok && strings.EqualFold(provider, "discord") {
+		if value, ok := user.AppMetadata["provider_id"].(string); ok && validSnowflake(value) {
+			return value
+		}
 	}
 	for _, identity := range user.Identities {
 		if identity.Provider != "discord" {
