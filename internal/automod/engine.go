@@ -63,11 +63,12 @@ type Finding struct {
 }
 
 type Result struct {
-	GuildID   string
-	UserID    string
-	Decision  Decision
-	RiskScore int
-	Findings  []Finding
+	GuildID    string
+	UserID     string
+	Decision   Decision
+	RiskScore  int
+	Findings   []Finding
+	ConfigError string
 }
 
 func DefaultConfig() Config {
@@ -86,6 +87,11 @@ func DefaultConfig() Config {
 func Evaluate(cfg Config, event Event) Result {
 	out := Result{GuildID: event.GuildID, UserID: event.UserID, Decision: DecisionAllow}
 	if event.GuildID == "" || event.UserID == "" || !cfg.Enabled {
+		return out
+	}
+	if err := ValidateConfig(cfg); err != nil {
+		out.Decision = DecisionReview
+		out.ConfigError = err.Error()
 		return out
 	}
 	if contains(cfg.ExemptChannelIDs, event.ChannelID) || intersects(cfg.ExemptRoleIDs, event.RoleIDs) {
