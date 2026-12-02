@@ -1,0 +1,36 @@
+name: Export gofmt output
+
+on:
+  push:
+    branches: [go-port]
+
+permissions:
+  contents: read
+
+jobs:
+  format-export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - name: Format and collect tracked Go files
+        shell: bash
+        run: |
+          mkdir -p /tmp/gofmt-export
+          mapfile -d '' go_files < <(git ls-files -z '*.go')
+          if [[ ${#go_files[@]} -gt 0 ]]; then
+            gofmt -w "${go_files[@]}"
+            for file in "${go_files[@]}"; do
+              mkdir -p "/tmp/gofmt-export/$(dirname "$file")"
+              cp "$file" "/tmp/gofmt-export/$file"
+            done
+          fi
+          (cd /tmp/gofmt-export && zip -qr "$GITHUB_WORKSPACE/gofmt-output.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gofmt-output
+          path: gofmt-output.zip
+          if-no-files-found: error
+          retention-days: 1
