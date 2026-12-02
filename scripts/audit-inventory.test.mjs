@@ -12,7 +12,10 @@ test('reports every source path missing from the parity inventory', () => {
 
 test('returns no missing entries when every source path is inventoried', () => {
   assert.deepEqual(
-    auditInventory({ sourcePaths: ['bot/cogs/automod.py'], inventoryPaths: ['bot/cogs/automod.py'] }),
+    auditInventory({
+      sourcePaths: ['bot/cogs/automod.py'],
+      inventoryPaths: ['bot/cogs/automod.py'],
+    }),
     { ok: true, missing: [] },
   );
 });
