@@ -1,6 +1,9 @@
 package dashboard
 
-import "testing"
+import (
+	"net/http"
+	"testing"
+)
 
 func TestSessionCookieEncryptionRoundTrip(t *testing.T) {
 	auth := NewSupabaseAuth(AuthConfig{SessionSecret: "0123456789abcdef0123456789abcdef"})
@@ -52,5 +55,23 @@ func TestDiscordIdentityUsesTrustedDiscordIdentity(t *testing.T) {
 	}
 	if got := discordIdentity(user); got != "123456789012345678" {
 		t.Fatalf("discordIdentity() = %q, want trusted provider ID", got)
+	}
+}
+
+func TestCookieSameSiteHonorsConfiguredPolicy(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		want http.SameSite
+	}{
+		{name: "lax", want: http.SameSiteLaxMode},
+		{name: "strict", want: http.SameSiteStrictMode},
+		{name: "none", want: http.SameSiteNoneMode},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			auth := NewSupabaseAuth(AuthConfig{SessionCookieSameSite: test.name})
+			if got := auth.cookieSameSite(); got != test.want {
+				t.Fatalf("cookieSameSite() = %v, want %v", got, test.want)
+			}
+		})
 	}
 }
