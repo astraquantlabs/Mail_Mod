@@ -119,7 +119,9 @@ func Evaluate(cfg Config, event Event) Result {
 		}
 	}
 	minimumConfidence := cfg.MinEnforcementConfidence
-	if minimumConfidence < 1 || minimumConfidence > 100 {
+	// 80 is a hard safety floor; server policy may raise it but cannot
+	// lower it to make weak heuristics eligible for destructive actions.
+	if minimumConfidence < 80 || minimumConfidence > 100 {
 		minimumConfidence = 80
 	}
 	if strongestConfidence < minimumConfidence {
