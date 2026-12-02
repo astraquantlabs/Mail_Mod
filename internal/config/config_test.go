@@ -34,7 +34,9 @@ func TestLoadFromAcceptsValidConfigurationAndDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadFrom returned error: %v", err)
 	}
-	if cfg.DeploymentProfile != "programming" { t.Fatalf("default profile = %q, want programming", cfg.DeploymentProfile) }
+	if cfg.DeploymentProfile != "programming" {
+		t.Fatalf("default profile = %q, want programming", cfg.DeploymentProfile)
+	}
 	if cfg.CommandPrefix != "!" {
 		t.Fatalf("default prefix = %q, want !", cfg.CommandPrefix)
 	}
@@ -84,8 +86,12 @@ func TestLoadFromAcceptsAutoModProfileAndRedisURL(t *testing.T) {
 	values["DEPLOYMENT_PROFILE"] = "automod"
 	values["REDIS_URL"] = "rediss://:secret@example.redis.com:6380/0"
 	cfg, err := LoadFrom(func(key string) string { return values[key] })
-	if err != nil { t.Fatalf("LoadFrom returned error: %v", err) }
-	if cfg.DeploymentProfile != "automod" { t.Fatalf("profile = %q, want automod", cfg.DeploymentProfile) }
+	if err != nil {
+		t.Fatalf("LoadFrom returned error: %v", err)
+	}
+	if cfg.DeploymentProfile != "automod" {
+		t.Fatalf("profile = %q, want automod", cfg.DeploymentProfile)
+	}
 	if cfg.RedisURL != values["REDIS_URL"] { t.Fatal("Redis URL was not loaded") }
 }
 
