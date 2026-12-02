@@ -1,6 +1,9 @@
 package automod
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestEvaluateUsesDashboardPolicy(t *testing.T) {
 	cfg := DefaultConfig()
@@ -86,5 +89,21 @@ func TestConfiguredConfidenceCannotLowerSafetyFloor(t *testing.T) {
 	got := Evaluate(cfg, Event{GuildID: "g1", UserID: "u1", RepeatedCount: 20})
 	if got.Decision != DecisionReview {
 		t.Fatalf("lowering the configured threshold must not bypass the safety floor, got %s", got.Decision)
+	}
+}
+
+func TestConfigJSONUsesStableDashboardFieldNames(t *testing.T) {
+	encoded, err := json.Marshal(DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"enabled", "min_enforcement_confidence", "policy", "spam", "mentions", "links", "exempt_role_ids", "exempt_channel_ids"} {
+		if _, ok := decoded[key]; !ok {
+			t.Fatalf("serialized config missing stable field %q: %s", key, encoded)
+		}
 	}
 }
