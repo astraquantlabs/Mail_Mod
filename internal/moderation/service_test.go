@@ -3,6 +3,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -126,5 +127,17 @@ func TestUpdateStatusRejectsInvalidTransitions(t *testing.T) {
 				t.Fatal("invalid transition must not reach repository")
 			}
 		})
+	}
+}
+
+func TestCreateAcceptsReasonWithinDatabaseCharacterLimit(t *testing.T) {
+	repo := &memoryRepository{}
+	reason := strings.Repeat("界", 512)
+	_, err := NewService(repo).Create(context.Background(), CreateInput{
+		GuildID: "12345678901234567", ActorUserID: "22345678901234567",
+		TargetUserID: "32345678901234567", Kind: KindWarn, Reason: reason,
+	})
+	if err != nil {
+		t.Fatalf("Create rejected a 512-character reason: %v", err)
 	}
 }
