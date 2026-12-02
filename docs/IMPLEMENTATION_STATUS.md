@@ -17,14 +17,14 @@ This is a work-in-progress implementation record. Files committed to GitHub have
 - Initial programming and community commands.
 - Persistent moderation case service with strict guild/user ID, kind, reason, and status validation.
 - PostgreSQL moderation-case storage with tenant-scoped queries and transactionally paired audit events.
-- Staff-only warning, private-note, case-history, kick, ban, and purge commands. Kick/ban outcomes update the durable case status.
+- Staff-only warning, private-note, case-history, kick, ban, timeout, unban, and purge commands. Kick/ban/timeout/unban outcomes update the durable case status.
 - Unit tests for moderation validation, command registration, and status transitions.
 - GitHub Actions verification: gofmt check, go mod tidy, go test ./..., go vet ./..., and go build ./cmd/programmingbot have passed on the latest verified implementation commit.
 
 ## Not yet implemented or not yet verified
 
 - Full command/feature parity with the uploaded Python source (all 29 cogs and their behavior).
-- Timeout and unban workflows, case editing/reversal and appeals, comprehensive moderation logging, and staff role configuration.
+- Case editing/reversal and appeals, comprehensive moderation logging, and staff role configuration.
 - Full AutoMod enforcement, anti-nuke, anti-raid, Modmail, giveaways, reminders, AFK persistence, tags, subscriptions, starboard, and advanced programming tools.
 - Isolated code-runner service port and integration.
 - Full owner dashboard data pages and revoke-server action.
