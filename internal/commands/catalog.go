@@ -1,5 +1,7 @@
 package commands
 
+import "strings"
+
 // Package commands defines the canonical command catalog. Discord adapters
 // must derive both prefix and slash registrations from this catalog.
 type Access string
