@@ -38,6 +38,7 @@ func (e ReputationEntry) Validate() error {
 type ContentConfig struct {
 	ProfanityEnabled               bool     `json:"profanity_enabled"`
 	ProfanityTerms                 []string `json:"profanity_terms"`
+	LexiconPacks                   []LexiconPack `json:"lexicon_packs"`
 	AdultProtectionEnabled         bool     `json:"adult_protection_enabled"`
 	AdultDomains                   []string `json:"adult_domains"`
 	MaliciousLinkProtectionEnabled bool     `json:"malicious_link_protection_enabled"`
@@ -114,6 +115,28 @@ func DetectContentAt(cfg ContentConfig, content string, now time.Time) []Finding
 				findings = append(findings, Finding{
 					Category: "profanity", Severity: 35, Confidence: 85,
 					Reason: "message matched a configured normalized profanity lexicon entry",
+				})
+				break
+			}
+		}
+	}
+	if cfg.ProfanityEnabled {
+		normalized := NormalizeForModeration(content)
+		for _, pack := range cfg.LexiconPacks {
+			if pack.Validate() != nil {
+				continue
+			}
+			for _, entry := range pack.Entries {
+				if !containsNormalizedTerm(normalized, entry.Term) {
+					continue
+				}
+				category := entry.Category
+				if category == "" {
+					category = "profanity"
+				}
+				findings = append(findings, Finding{
+					Category: category, Severity: entry.Severity, Confidence: 82,
+					Reason: "message matched a reviewed versioned language lexicon entry",
 				})
 				break
 			}
