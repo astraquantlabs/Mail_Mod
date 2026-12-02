@@ -75,3 +75,16 @@ func TestMissingIdentityFailsOpenWithoutSideEffects(t *testing.T) {
 		t.Fatalf("incomplete event must not trigger action: %#v", got)
 	}
 }
+
+func TestConfiguredConfidenceCannotLowerSafetyFloor(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Policy = PolicyStrict
+	cfg.MinEnforcementConfidence = 1
+	cfg.Spam.Enabled = true
+	cfg.Spam.Threshold = 1
+
+	got := Evaluate(cfg, Event{GuildID: "g1", UserID: "u1", RepeatedCount: 20})
+	if got.Decision != DecisionReview {
+		t.Fatalf("lowering the configured threshold must not bypass the safety floor, got %s", got.Decision)
+	}
+}
