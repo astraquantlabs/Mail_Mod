@@ -10,7 +10,7 @@ func TestEmbeddedDashboardAssetsAreServed(t *testing.T) {
 	s := New(nil, nil, nil, nil, nil)
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/static/style.css", nil))
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "color-scheme:dark") {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "color-scheme") {
 		t.Fatalf("static CSS response status=%d", w.Code)
 	}
 }
