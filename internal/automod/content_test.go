@@ -257,3 +257,25 @@ func TestLexiconPackRejectsUnsupportedCategoryAndSeverity(t *testing.T) {
 		t.Fatal("out-of-range severity must be rejected")
 	}
 }
+
+
+func TestDetectContentUsesVersionedLanguagePacksAndSeverity(t *testing.T) {
+	pack := LexiconPack{Version: "1.0.0", Language: "en", Source: "reviewed test fixture", License: "CC0-1.0"}
+	for i := 0; i < 500; i++ {
+		pack.Entries = append(pack.Entries, LexiconTerm{Term: fmt.Sprintf("termword%d", i), Severity: 30})
+	}
+	pack.Entries[0] = LexiconTerm{Term: "badword", Severity: 72, Category: "harassment"}
+	cfg := ContentConfig{ProfanityEnabled: true, LexiconPacks: []LexiconPack{pack}}
+	findings := DetectContent(cfg, "hmm badword")
+	if len(findings) != 1 || findings[0].Severity != 72 || findings[0].Category != "harassment" {
+		t.Fatalf("expected versioned lexicon severity/category to be preserved: %#v", findings)
+	}
+}
+
+func TestDetectContentIgnoresInvalidLexiconPack(t *testing.T) {
+	pack := LexiconPack{Version: "1.0.0", Language: "en", Source: "missing license", Entries: []LexiconTerm{{Term: "badword", Severity: 70}}}
+	cfg := ContentConfig{ProfanityEnabled: true, LexiconPacks: []LexiconPack{pack}}
+	if got := DetectContent(cfg, "badword"); hasCategory(got, "profanity") {
+		t.Fatalf("invalid pack must not be used: %#v", got)
+	}
+}
