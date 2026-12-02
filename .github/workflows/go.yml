@@ -44,19 +44,18 @@ jobs:
       - name: Check SQL function delimiters
         shell: bash
         run: |
-          if grep -nE '^[[:space:]]*AS[[:space:]]+\$[[:space:]]*      - name: Resolve module graph and checksums
-        run: go mod tidy -diff
-      - name: Test
-        run: go test ./...
-      - name: Vet
-        run: go vet ./...
-      - name: Build
-        run: go build ./cmd/programmingbot
- supabase/migrations/*.sql; then
+          if grep -niE '^[[:space:]]*as[[:space:]]+\$[[:space:]]*$' supabase/migrations/*.sql; then
             echo "Invalid single-dollar PostgreSQL function delimiter found."
             exit 1
           fi
-      - name: Resolve module graph and checksums
+          for migration in supabase/migrations/*.sql; do
+            delimiter_count=$(awk '{ count += gsub(/\$\$/, "&") } END { print count + 0 }' "$migration")
+            if (( delimiter_count % 2 != 0 )); then
+              echo "Unbalanced PostgreSQL dollar-quote delimiter in $migration"
+              exit 1
+            fi
+          done
+      - name: Verify Go module metadata
         run: go mod tidy -diff
       - name: Test
         run: go test ./...
