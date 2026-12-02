@@ -40,21 +40,32 @@ func (r *Registry) Register(command Command) error {
 	if _, ok := r.commands[name]; ok {
 		return fmt.Errorf("command %q already registered", name)
 	}
-	command.Name = name
-	for _, alias := range command.Aliases {
-		alias = strings.ToLower(strings.TrimSpace(alias))
-		if alias != "" {
-			if _, ok := r.commands[alias]; ok {
-				return fmt.Errorf("command alias %q already registered", alias)
-			}
+
+	// Validate the complete command namespace before mutating the registry.
+	// This prevents aliases from shadowing this command, one another, or an
+	// existing command, and guarantees failed registration is atomic.
+	seen := map[string]struct{}{name: {}}
+	aliases := make([]string, 0, len(command.Aliases))
+	for _, rawAlias := range command.Aliases {
+		alias := strings.ToLower(strings.TrimSpace(rawAlias))
+		if alias == "" {
+			continue
 		}
+		if _, duplicate := seen[alias]; duplicate {
+			return fmt.Errorf("command alias %q conflicts with another command name or alias", alias)
+		}
+		if _, exists := r.commands[alias]; exists {
+			return fmt.Errorf("command alias %q already registered", alias)
+		}
+		seen[alias] = struct{}{}
+		aliases = append(aliases, alias)
 	}
+
+	command.Name = name
+	command.Aliases = aliases
 	r.commands[name] = command
-	for _, alias := range command.Aliases {
-		alias = strings.ToLower(strings.TrimSpace(alias))
-		if alias != "" {
-			r.commands[alias] = command
-		}
+	for _, alias := range aliases {
+		r.commands[alias] = command
 	}
 	return nil
 }
