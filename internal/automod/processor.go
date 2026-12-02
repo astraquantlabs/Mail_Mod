@@ -3,6 +3,7 @@ package automod
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -66,6 +67,10 @@ func (p *Processor) Process(ctx context.Context, event Event) (Result, error) {
 	}
 	if !cfg.Enabled {
 		return Evaluate(cfg, event), nil
+	}
+	if configErr := ValidateConfig(cfg); configErr != nil {
+		result := Evaluate(cfg, event)
+		return result, fmt.Errorf("invalid AutoMod configuration for guild %s: %w", event.GuildID, configErr)
 	}
 
 	tracker := p.Tracker
