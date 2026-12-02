@@ -76,7 +76,7 @@ func (a *SupabaseAuth) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	challengeBytes := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(challengeBytes[:])
-	http.SetCookie(w, &http.Cookie{Name: "pb_pkce_verifier", Value: verifier, Path: "/auth", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: 600})
+	http.SetCookie(w, &http.Cookie{Name: "pb_pkce_verifier", Value: verifier, Path: "/auth", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: a.cookieSameSite(), MaxAge: 600})
 	callback := strings.TrimRight(a.cfg.PublicBaseURL, "/") + "/auth/callback"
 	target := strings.TrimRight(a.cfg.SupabaseURL, "/") + "/auth/v1/authorize"
 	q := url.Values{}
@@ -93,7 +93,7 @@ func (a *SupabaseAuth) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	verifierCookie, err := r.Cookie("pb_pkce_verifier")
-	http.SetCookie(w, &http.Cookie{Name: "pb_pkce_verifier", Value: "", Path: "/auth", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: "pb_pkce_verifier", Value: "", Path: "/auth", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: a.cookieSameSite(), MaxAge: -1})
 	if err != nil || verifierCookie.Value == "" {
 		http.Error(w, "The sign-in verification cookie is missing. Restart sign-in.", http.StatusBadRequest)
 		return
@@ -131,7 +131,7 @@ func (a *SupabaseAuth) Callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unable to create secure session.", 500)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: a.cookieName(), Value: sealed, Path: "/", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: 60 * 60 * 24 * 30})
+	http.SetCookie(w, &http.Cookie{Name: a.cookieName(), Value: sealed, Path: "/", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: a.cookieSameSite(), MaxAge: 60 * 60 * 24 * 30})
 	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 }
 func (a *SupabaseAuth) Logout(w http.ResponseWriter, r *http.Request) {
@@ -147,7 +147,7 @@ func (a *SupabaseAuth) Logout(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: a.cookieName(), Value: "", Path: "/", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: a.cookieName(), Value: "", Path: "/", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: a.cookieSameSite(), MaxAge: -1})
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 func (a *SupabaseAuth) Authenticate(w http.ResponseWriter, r *http.Request) (Identity, error) {
@@ -166,7 +166,7 @@ func (a *SupabaseAuth) Authenticate(w http.ResponseWriter, r *http.Request) (Ide
 		}
 		sealed, sealErr := a.seal(tokens)
 		if sealErr == nil {
-			http.SetCookie(w, &http.Cookie{Name: a.cookieName(), Value: sealed, Path: "/", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: 60 * 60 * 24 * 30})
+			http.SetCookie(w, &http.Cookie{Name: a.cookieName(), Value: sealed, Path: "/", HttpOnly: true, Secure: a.cfg.CookieSecure, SameSite: a.cookieSameSite(), MaxAge: 60 * 60 * 24 * 30})
 		}
 	}
 	user, err := a.fetchUser(r.Context(), tokens.AccessToken)
@@ -245,6 +245,17 @@ func discordIdentity(user authUser) string {
 		}
 	}
 	return ""
+}
+
+func (a *SupabaseAuth) cookieSameSite() http.SameSite {
+	switch strings.ToLower(a.cfg.SessionCookieSameSite) {
+	case "strict":
+		return http.SameSiteStrictMode
+	case "none":
+		return http.SameSiteNoneMode
+	default:
+		return http.SameSiteLaxMode
+	}
 }
 
 func (a *SupabaseAuth) cookieName() string {
@@ -358,7 +369,7 @@ func (a *SupabaseAuth) EnsureCSRF(w http.ResponseWriter, r *http.Request) {
 	mac := hmac.New(sha256.New, []byte(a.cfg.CSRFSecret))
 	_, _ = mac.Write([]byte(random))
 	value := random + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	http.SetCookie(w, &http.Cookie{Name: "pb_csrf", Value: value, Path: "/", HttpOnly: false, Secure: a.cfg.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: 60 * 60 * 24 * 30})
+	http.SetCookie(w, &http.Cookie{Name: "pb_csrf", Value: value, Path: "/", HttpOnly: false, Secure: a.cfg.CookieSecure, SameSite: a.cookieSameSite(), MaxAge: 60 * 60 * 24 * 30})
 }
 func (a *SupabaseAuth) ValidateCSRF(r *http.Request) bool {
 	cookie, err := r.Cookie("pb_csrf")
