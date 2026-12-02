@@ -130,7 +130,7 @@ func buildCaseHistoryEmbed(items []moderation.Case, targetID string) *discordgo.
 		}
 		embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
 			Name: "#" + item.ID + " · " + string(item.Kind) + " · " + string(item.Status),
-			Value: fmt.Sprintf("Target: <@%s>\\nModerator: <@%s>\\nReason: %s\\nTime: %s",
+			Value: fmt.Sprintf("Target: <@%s>\nModerator: <@%s>\nReason: %s\nTime: %s",
 				item.TargetUserID, item.ActorUserID, reason, item.CreatedAt.UTC().Format("2006-01-02 15:04 UTC")),
 			Inline: false,
 		})
