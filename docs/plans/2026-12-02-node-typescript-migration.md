@@ -34,7 +34,7 @@ Observed on `go-port`:
 - Existing SQL migrations: `supabase/migrations/001_initial_schema.sql` and `202612010001_initial_schema.sql` through `202612020006_active_guild_membership_rls.sql`.
 - Existing CI: `.github/workflows/go.yml`; it only targets `go-port` pushes and PRs to `main`/`go-port`.
 - Existing implementation status explicitly says latest Go code has not all been built/run and lists significant missing integrations/features.
-- Existing `docs/source-inventory.md` records 29 Python cog modules, 35 Python test modules, and a separate Docker-based code runner.
+- Existing `docs/source-inventory.md` records the Python source archive and separate Docker-based code runner. The current Git tree has 28 functional cog files (plus `__init__.py`) and 35 test files.
 - Python source paths include `bot/cogs/automod.py`, `antinuke.py`, `raidguard.py`, `modmail.py`, `moderation.py`, `programming_advanced.py`, `programming_tools.py`, `python_tools.py`, `code_runner.py`, community feature cogs, and `runner/`.
 - The Python source archive's tests could not be collected in the earlier inspection environment because `discord.py` was unavailable. Treat source tests as behavioral references, not passing verification.
 
@@ -52,6 +52,9 @@ Proposed Node paths below are new unless stated otherwise.
 - Read: `bot/cogs/*.py`, `bot/services/**/*.py`, `tests/*.py` in `astraquantlabs/Modmail-Python.bot`
 - Create: `docs/migration/feature-parity-matrix.md`
 - Create: `docs/migration/database-schema-inventory.md`
+- Create: `docs/migration/source-manifest.json`
+- Create: `scripts/audit-inventory.mjs`
+- Create: `scripts/audit-inventory.test.mjs`
 
 **Interfaces:**
 - Produces a feature matrix with source path, observable behavior, permission policy, persistence needs, Node destination module, and parity test reference.
@@ -72,8 +75,8 @@ Proposed Node paths below are new unless stated otherwise.
 
 - [ ] **Step 4: Verify inventory completeness**
   
-  Run: `node --test scripts/audit-inventory.test.mjs`  
-  Expected: all actual source paths are accounted for; duplicate and missing entries are reported as failures.
+  Run: `node --test scripts/audit-inventory.test.mjs` and `node scripts/audit-inventory.mjs`  
+  Expected: unit tests pass and the CLI reports every manifest source path found in the parity matrix.
 
 - [ ] **Step 5: Review migration safety**
   
