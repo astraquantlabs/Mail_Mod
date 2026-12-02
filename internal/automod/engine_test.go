@@ -3,6 +3,7 @@ package automod
 import (
 	"encoding/json"
 	"testing"
+	"time"
 )
 
 func TestEvaluateUsesDashboardPolicy(t *testing.T) {
@@ -204,5 +205,24 @@ func TestRiskScoreIgnoresInvalidEvidenceAndClampsValues(t *testing.T) {
 	}
 	if got := ScoreFindings(findings); got != 100 {
 		t.Fatalf("score should clamp valid evidence to 100 and ignore unclassified evidence, got %d", got)
+	}
+}
+
+func TestEvaluateAtUsesCallerClockForReputationExpiry(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Content.AdultProtectionEnabled = true
+	cfg.Content.ReputationEntries = []ReputationEntry{{
+		Domain: "adult.example", Category: "adult_link", Source: "test-feed",
+		ExpiresAt: time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC),
+	}}
+	event := Event{GuildID: "12345678901234567", UserID: "22345678901234567", Content: "https://adult.example/page"}
+
+	beforeExpiry := EvaluateAt(cfg, event, time.Date(2026, 12, 2, 11, 59, 0, 0, time.UTC))
+	if len(beforeExpiry.Findings) != 1 || beforeExpiry.Findings[0].Category != "adult_link" {
+		t.Fatalf("expected active reputation entry to match before expiry, got %#v", beforeExpiry.Findings)
+	}
+	afterExpiry := EvaluateAt(cfg, event, time.Date(2026, 12, 2, 12, 1, 0, 0, time.UTC))
+	if len(afterExpiry.Findings) != 0 {
+		t.Fatalf("expired reputation entry must not match after expiry, got %#v", afterExpiry.Findings)
 	}
 }
