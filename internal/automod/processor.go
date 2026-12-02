@@ -66,10 +66,10 @@ func (p *Processor) Process(ctx context.Context, event Event) (Result, error) {
 		return allowed, err
 	}
 	if !cfg.Enabled {
-		return Evaluate(cfg, event), nil
+		return EvaluateAt(cfg, event, now), nil
 	}
 	if configErr := ValidateConfig(cfg); configErr != nil {
-		result := Evaluate(cfg, event)
+		result := EvaluateAt(cfg, event, now)
 		return result, fmt.Errorf("invalid AutoMod configuration for guild %s: %w", event.GuildID, configErr)
 	}
 
@@ -80,7 +80,7 @@ func (p *Processor) Process(ctx context.Context, event Event) (Result, error) {
 	signals := tracker.Observe(event.GuildID, event.UserID, event.Content, now)
 	event.RepeatedCount = signals.RepeatedCount
 	event.MessageCount = signals.MessageCount
-	result := Evaluate(cfg, event)
+	result := EvaluateAt(cfg, event, now)
 	if len(result.Findings) == 0 {
 		return result, nil
 	}
