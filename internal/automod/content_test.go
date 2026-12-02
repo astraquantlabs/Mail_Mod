@@ -1,6 +1,9 @@
 package automod
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestNormalizeForModerationCatchesObfuscation(t *testing.T) {
 	for _, input := range []string{"BADWORD", "hi badword", "badwordhi", "b.a.d.w.o.r.d", "b@dword", "b a d w o r d"} {
@@ -134,5 +137,44 @@ func TestExtractHostsSupportsBareWWWAndStripsTrailingPunctuation(t *testing.T) {
 	got := extractHosts("visit www.adult.example/path, then https://safe.example/page.")
 	if len(got) != 2 || got[0] != "adult.example" || got[1] != "safe.example" {
 		t.Fatalf("unexpected host extraction: %#v", got)
+	}
+}
+
+func TestReputationEntriesRequireValidSourceAndExpiry(t *testing.T) {
+	entry := ReputationEntry{Domain: "phish.example", Category: "malicious_link", Source: "trusted-feed", ExpiresAt: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)}
+	if err := entry.Validate(); err != nil {
+		t.Fatalf("valid reputation entry rejected: %v", err)
+	}
+	entry.Source = ""
+	if err := entry.Validate(); err == nil {
+		t.Fatal("entry without provenance must be rejected")
+	}
+}
+
+func TestExpiredReputationEntriesAreNotUsed(t *testing.T) {
+	cfg := ContentConfig{
+		MaliciousLinkProtectionEnabled: true,
+		ReputationEntries: []ReputationEntry{{
+			Domain: "phish.example", Category: "malicious_link", Source: "test-feed",
+			ExpiresAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		}},
+	}
+	now := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	if got := DetectContentAt(cfg, "https://phish.example/login", now); hasCategory(got, "malicious_link") {
+		t.Fatalf("expired reputation entry must not match: %#v", got)
+	}
+}
+
+func TestActiveReputationEntryDetectsMaliciousDomain(t *testing.T) {
+	cfg := ContentConfig{
+		MaliciousLinkProtectionEnabled: true,
+		ReputationEntries: []ReputationEntry{{
+			Domain: "phish.example", Category: "malicious_link", Source: "test-feed",
+			ExpiresAt: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
+		}},
+	}
+	now := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	if got := DetectContentAt(cfg, "https://sub.phish.example/login", now); !hasCategory(got, "malicious_link") {
+		t.Fatalf("active reputation entry should match subdomain: %#v", got)
 	}
 }
