@@ -13,6 +13,8 @@ var discordIDPattern = regexp.MustCompile(`^[0-9]{17,20}$`)
 
 type Config struct {
 	AppEnv string
+	DeploymentProfile string
+	RedisURL string
 	DiscordToken string
 	DiscordApplicationID string
 	OwnerDiscordID string
@@ -60,6 +62,8 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	get := func(key string) string { return strings.TrimSpace(getenv(key)) }
 	cfg := Config{
 		AppEnv: get("APP_ENV"),
+		DeploymentProfile: get("DEPLOYMENT_PROFILE"),
+		RedisURL: get("REDIS_URL"),
 		DiscordToken: get("DISCORD_TOKEN"),
 		DiscordApplicationID: get("DISCORD_APPLICATION_ID"),
 		OwnerDiscordID: get("OWNER_DISCORD_ID"),
@@ -90,6 +94,10 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		HTTPIdleTimeout: get("HTTP_IDLE_TIMEOUT"),
 	}
 	if cfg.AppEnv == "" { cfg.AppEnv = "development" }
+	if cfg.DeploymentProfile == "" { cfg.DeploymentProfile = "programming" }
+	if cfg.DeploymentProfile != "programming" && cfg.DeploymentProfile != "automod" {
+		return Config{}, fmt.Errorf("DEPLOYMENT_PROFILE must be programming or automod")
+	}
 	if cfg.ApplicationChannelID == "" { cfg.ApplicationChannelID = ApplicationChannelID }
 	if cfg.CommandPrefix == "" { cfg.CommandPrefix = "!" }
 	if cfg.DashboardAddr == "" { cfg.DashboardAddr = "127.0.0.1:8080" }
@@ -151,6 +159,15 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		if err != nil || u.Host == "" || u.Scheme != "https" {
 			return Config{}, fmt.Errorf("%s must be a valid HTTPS URL", item.key)
 		}
+	}
+	if cfg.RedisURL != "" {
+		u, err := url.ParseRequestURI(cfg.RedisURL)
+		if err != nil || u.Host == "" || (u.Scheme != "redis" && u.Scheme != "rediss") {
+			return Config{}, fmt.Errorf("REDIS_URL must be a valid redis:// or rediss:// URL")
+		}
+	}
+	if cfg.AppEnv == "production" && cfg.RedisURL == "" {
+		return Config{}, fmt.Errorf("REDIS_URL is required in production")
 	}
 	if cfg.AppEnv == "production" && !cfg.SessionCookieSecure {
 		return Config{}, fmt.Errorf("SESSION_COOKIE_SECURE must be true in production")
