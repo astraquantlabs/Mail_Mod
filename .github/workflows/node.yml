@@ -17,8 +17,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Install dependencies
+      - name: Install dependencies and generate lockfile
         run: npm install --ignore-scripts
+      - name: Verify reproducible lockfile install
+        run: npm ci --ignore-scripts
       - name: Audit migration inventory
         run: |
           node --test scripts/audit-inventory.test.mjs
