@@ -28,7 +28,7 @@ jobs:
           else
             files=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- '*.go')
           fi
-          files=$(printf '%s\n' "$files" | grep -E '^(internal/automod/|cmd/programmingbot/main\\.go|internal/applications/(application|service)(\\.go|_test\\.go)$)' || true)
+          files=$(printf '%s\n' "$files" | grep -E '^(internal/automod/|internal/redisstore/|cmd/programmingbot/main\\.go|internal/applications/(application|service)(\\.go|_test\\.go)$)' || true)
           if [[ -n "$files" ]]; then
             unformatted=$(gofmt -l $files)
             if [[ -n "$unformatted" ]]; then
