@@ -27,20 +27,20 @@ const (
 )
 
 type CategoryConfig struct {
-	Enabled       bool
-	Threshold     int
-	WindowSeconds int
+	Enabled       bool `json:"enabled"`
+	Threshold     int  `json:"threshold"`
+	WindowSeconds int  `json:"window_seconds"`
 }
 
 type Config struct {
-	Enabled                  bool
-	MinEnforcementConfidence int
-	Policy                   Policy
-	Spam                     CategoryConfig
-	Mentions                 CategoryConfig
-	Links                    CategoryConfig
-	ExemptRoleIDs            []string
-	ExemptChannelIDs         []string
+	Enabled                  bool           `json:"enabled"`
+	MinEnforcementConfidence int            `json:"min_enforcement_confidence"`
+	Policy                   Policy         `json:"policy"`
+	Spam                     CategoryConfig `json:"spam"`
+	Mentions                 CategoryConfig `json:"mentions"`
+	Links                    CategoryConfig `json:"links"`
+	ExemptRoleIDs            []string       `json:"exempt_role_ids"`
+	ExemptChannelIDs         []string       `json:"exempt_channel_ids"`
 }
 
 type Event struct {
