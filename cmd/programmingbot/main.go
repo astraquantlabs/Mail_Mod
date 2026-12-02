@@ -80,7 +80,7 @@ func main() {
 		logger.Error("moderation command registration failed", "error", err)
 		os.Exit(1)
 	}
-	inviteService := applications.New(db, applications.NewHTTPInviteVerifier(cfg.DiscordToken), cfg.OwnerDiscordID, cfg.OwnerGuildID)
+	inviteService := applications.NewService(db, applications.NewHTTPInviteVerifier(cfg.DiscordToken), cfg.OwnerDiscordID, cfg.OwnerGuildID)
 	inviteDeps := discord.InviteDependencies{
 		Service: inviteService, OwnerDiscordID: cfg.OwnerDiscordID,
 		ApplicationChannelID: cfg.ApplicationChannelID, DiscordApplicationID: cfg.DiscordApplicationID,
