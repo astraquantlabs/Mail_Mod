@@ -200,3 +200,15 @@ func TestLoadFromRequiresPublicHTTPSBaseURLInProduction(t *testing.T) {
 		t.Fatal("expected non-HTTPS production base URL to be rejected")
 	}
 }
+
+func TestLoadFromRejectsInsecureProductionAllowedOrigin(t *testing.T) {
+	values := validEnvironment()
+	values["APP_ENV"] = "production"
+	values["ALLOWED_ORIGINS"] = "http://dashboard.example.com"
+	values["PUBLIC_BASE_URL"] = "https://dashboard.example.com"
+	values["SESSION_COOKIE_SECURE"] = "true"
+	values["REDIS_URL"] = "rediss://redis.example.com:6380/0"
+	if _, err := LoadFrom(func(key string) string { return values[key] }); err == nil {
+		t.Fatal("expected insecure production allowed origin to be rejected")
+	}
+}
