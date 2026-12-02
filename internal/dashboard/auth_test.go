@@ -52,7 +52,7 @@ func TestDiscordIdentityIgnoresUserEditableMetadata(t *testing.T) {
 
 func TestDiscordIdentityUsesTrustedDiscordIdentity(t *testing.T) {
 	user := authUser{
-		AppMetadata: map[string]any{"provider_id": "123456789012345678"},
+		AppMetadata: map[string]any{"provider": "discord", "provider_id": "123456789012345678"},
 	}
 	if got := discordIdentity(user); got != "123456789012345678" {
 		t.Fatalf("discordIdentity() = %q, want trusted provider ID", got)
@@ -94,5 +94,17 @@ func TestDiscordIdentityIgnoresOtherLinkedProviders(t *testing.T) {
 	}
 	if got := discordIdentity(user); got != "" {
 		t.Fatalf("discordIdentity accepted a non-Discord provider: %q", got)
+	}
+}
+
+func TestDiscordIdentityIgnoresNonDiscordAppMetadataProviderID(t *testing.T) {
+	user := authUser{
+		AppMetadata: map[string]any{
+			"provider": "google",
+			"provider_id": "123456789012345678",
+		},
+	}
+	if got := discordIdentity(user); got != "" {
+		t.Fatalf("discordIdentity accepted a non-Discord app metadata provider ID: %q", got)
 	}
 }
