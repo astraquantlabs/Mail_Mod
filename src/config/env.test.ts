@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ConfigValidationError, loadConfig } from './env.ts';
 
-const validEnv = (overrides: Record<string, string> = {}): Readonly<Record<string, string | undefined>> => ({
+const validEnv = (
+  overrides: Record<string, string> = {},
+): Readonly<Record<string, string | undefined>> => ({
   APP_ENV: 'development',
   DISCORD_TOKEN: 'not-a-real-discord-token',
   DISCORD_APPLICATION_ID: '12345678901234567',
@@ -39,7 +41,10 @@ test('rejects malformed Discord snowflakes', () => {
 });
 
 test('rejects non-HTTPS Supabase project URLs', () => {
-  assert.throws(() => loadConfig(validEnv({ SUPABASE_URL: 'http://project.supabase.co' })), /SUPABASE_URL/);
+  assert.throws(
+    () => loadConfig(validEnv({ SUPABASE_URL: 'http://project.supabase.co' })),
+    /SUPABASE_URL/,
+  );
 });
 
 test('requires SSL mode for PostgreSQL connections', () => {
@@ -78,7 +83,10 @@ test('rejects an invalid port', () => {
 });
 
 test('requires a runner API key whenever a runner URL is configured', () => {
-  assert.throws(() => loadConfig(validEnv({ CODE_RUNNER_URL: 'https://runner.example.com' })), /CODE_RUNNER_API_KEY/);
+  assert.throws(
+    () => loadConfig(validEnv({ CODE_RUNNER_URL: 'https://runner.example.com' })),
+    /CODE_RUNNER_API_KEY/,
+  );
 });
 
 test('never includes secret values in validation errors', () => {
@@ -95,7 +103,10 @@ test('rejects whitespace-only session secrets', () => {
 });
 
 test('rejects SameSite=None without Secure cookies', () => {
-  assert.throws(() => loadConfig(validEnv({ SESSION_COOKIE_SAME_SITE: 'none' })), /SESSION_COOKIE_SECURE/);
+  assert.throws(
+    () => loadConfig(validEnv({ SESSION_COOKIE_SAME_SITE: 'none' })),
+    /SESSION_COOKIE_SECURE/,
+  );
 });
 
 test('rejects invalid environment names instead of falling back silently', () => {
@@ -109,6 +120,8 @@ test('derives development dashboard origin from the configured port', () => {
 });
 
 test('accepts credential-bearing TLS Redis URLs used by managed providers', () => {
-  const config = loadConfig(validEnv({ REDIS_URL: 'rediss://default:fake-password@cache.example.com:6379' }));
+  const config = loadConfig(
+    validEnv({ REDIS_URL: 'rediss://default:fake-password@cache.example.com:6379' }),
+  );
   assert.equal(config.redisUrl, 'rediss://default:fake-password@cache.example.com:6379');
 });
