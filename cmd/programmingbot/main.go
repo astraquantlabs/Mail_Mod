@@ -17,8 +17,8 @@ import (
 	"github.com/astraquantlabs/Program_bot-/internal/dashboard"
 	"github.com/astraquantlabs/Program_bot-/internal/discord"
 	"github.com/astraquantlabs/Program_bot-/internal/storage"
-	"github.com/astraquantlabs/Program_bot-/internal/redisstore"
 	"github.com/astraquantlabs/Program_bot-/internal/moderation"
+	"github.com/astraquantlabs/Program_bot-/internal/redisstore"
 	"github.com/bwmarrin/discordgo"
 )
 
