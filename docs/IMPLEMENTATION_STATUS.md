@@ -14,19 +14,24 @@ This is a work-in-progress implementation record. Files committed to GitHub have
 - Discord guild discovery using the provider token and identify/guilds scopes.
 - Multi-server selector and a JSON settings editor using the signed-in user's JWT against Supabase REST so RLS applies.
 - Invite request command, verified invite metadata, owner-only Accept/Deny buttons, and guild-locked installation link.
-- Initial programming, community, and moderation commands.
-- Unit tests and a GitHub Actions Go CI workflow.
+- Initial programming and community commands.
+- Persistent moderation case service with strict guild/user ID, kind, reason, and status validation.
+- PostgreSQL moderation-case storage with tenant-scoped queries and transactionally paired audit events.
+- Staff-only warning, private-note, case-history, kick, ban, and purge commands. Kick/ban outcomes update the durable case status.
+- Unit tests for moderation validation, command registration, and status transitions.
+- GitHub Actions verification: gofmt check, go mod tidy, go test ./..., go vet ./..., and go build ./cmd/programmingbot have passed on the latest verified implementation commit.
 
 ## Not yet implemented or not yet verified
 
 - Full command/feature parity with the uploaded Python source (all 29 cogs and their behavior).
-- Full moderation case history, AutoMod, anti-nuke, raid protection, staff role configuration, Modmail, logs, giveaways, reminders, AFK persistence, tags, subscriptions, starboard, and advanced programming tools.
+- Timeout and unban workflows, case editing/reversal and appeals, comprehensive moderation logging, and staff role configuration.
+- Full AutoMod enforcement, anti-nuke, anti-raid, Modmail, giveaways, reminders, AFK persistence, tags, subscriptions, starboard, and advanced programming tools.
 - Isolated code-runner service port and integration.
 - Full owner dashboard data pages and revoke-server action.
 - Complete dashboard settings forms for each feature (the current editor is a generic JSON editor).
 - End-to-end OAuth testing against the actual Supabase project.
 - SQL migration execution and RLS tests with two separate Discord accounts and two guilds.
-- Go formatting, go test ./..., go vet ./..., and go build ./cmd/programmingbot have not been run here.
+- End-to-end Discord integration tests and PostgreSQL migration/RLS integration tests.
 
 ## Release gate
 
