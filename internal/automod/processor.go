@@ -3,6 +3,7 @@ package automod
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 )
 
@@ -14,18 +15,33 @@ type EventRecorder interface {
 	RecordAutoModEvent(context.Context, Result) error
 }
 
+type cachedConfig struct {
+	config    Config
+	expiresAt time.Time
+	lastUsed  time.Time
+}
+
 type Processor struct {
-	Configs  ConfigStore
-	Recorder EventRecorder
-	Tracker  *WindowTracker
-	Now      func() time.Time
+	Configs         ConfigStore
+	Recorder        EventRecorder
+	Tracker         *WindowTracker
+	Now             func() time.Time
+	ConfigCacheTTL  time.Duration
+	MaxCachedGuilds int
+
+	configMu    sync.Mutex
+	configCache map[string]cachedConfig
 }
 
 func NewProcessor(configs ConfigStore, recorder EventRecorder, tracker *WindowTracker) *Processor {
 	if tracker == nil {
 		tracker = NewWindowTracker(8192, 10*time.Second, 20)
 	}
-	return &Processor{Configs: configs, Recorder: recorder, Tracker: tracker, Now: time.Now}
+	return &Processor{
+		Configs: configs, Recorder: recorder, Tracker: tracker, Now: time.Now,
+		ConfigCacheTTL: 15 * time.Second, MaxCachedGuilds: 512,
+		configCache: make(map[string]cachedConfig),
+	}
 }
 
 // Process evaluates one Discord message. Configuration or audit failures are
@@ -40,7 +56,11 @@ func (p *Processor) Process(ctx context.Context, event Event) (Result, error) {
 		return allowed, errors.New("AutoMod configuration store is unavailable")
 	}
 
-	cfg, err := p.Configs.GetAutoModConfig(ctx, event.GuildID)
+	now := time.Now()
+	if p.Now != nil {
+		now = p.Now()
+	}
+	cfg, err := p.configForGuild(ctx, event.GuildID, now)
 	if err != nil {
 		return allowed, err
 	}
@@ -50,11 +70,7 @@ func (p *Processor) Process(ctx context.Context, event Event) (Result, error) {
 
 	tracker := p.Tracker
 	if tracker == nil {
-		tracker = NewWindowTracker(8192, 10*time.Second, 20)
-	}
-	now := time.Now()
-	if p.Now != nil {
-		now = p.Now()
+		return allowed, errors.New("AutoMod message tracker is unavailable")
 	}
 	signals := tracker.Observe(event.GuildID, event.UserID, event.Content, now)
 	event.RepeatedCount = signals.RepeatedCount
@@ -69,4 +85,59 @@ func (p *Processor) Process(ctx context.Context, event Event) (Result, error) {
 		return result, err
 	}
 	return result, nil
+}
+
+func (p *Processor) configForGuild(ctx context.Context, guildID string, now time.Time) (Config, error) {
+	ttl := p.ConfigCacheTTL
+	if ttl <= 0 {
+		ttl = 15 * time.Second
+	}
+	maxEntries := p.MaxCachedGuilds
+	if maxEntries < 1 {
+		maxEntries = 512
+	}
+
+	p.configMu.Lock()
+	if p.configCache == nil {
+		p.configCache = make(map[string]cachedConfig)
+	}
+	if cached, ok := p.configCache[guildID]; ok && now.Before(cached.expiresAt) {
+		cached.lastUsed = now
+		p.configCache[guildID] = cached
+		p.configMu.Unlock()
+		return cached.config, nil
+	}
+	delete(p.configCache, guildID)
+	p.configMu.Unlock()
+
+	cfg, err := p.Configs.GetAutoModConfig(ctx, guildID)
+	if err != nil {
+		return Config{}, err
+	}
+
+	p.configMu.Lock()
+	defer p.configMu.Unlock()
+	if len(p.configCache) >= maxEntries {
+		p.evictOldestConfigLocked(now)
+	}
+	p.configCache[guildID] = cachedConfig{config: cfg, expiresAt: now.Add(ttl), lastUsed: now}
+	return cfg, nil
+}
+
+func (p *Processor) evictOldestConfigLocked(now time.Time) {
+	var oldestGuild string
+	var oldest time.Time
+	for guildID, cached := range p.configCache {
+		if !now.Before(cached.expiresAt) {
+			delete(p.configCache, guildID)
+			continue
+		}
+		if oldestGuild == "" || cached.lastUsed.Before(oldest) {
+			oldestGuild = guildID
+			oldest = cached.lastUsed
+		}
+	}
+	if len(p.configCache) >= p.MaxCachedGuilds && oldestGuild != "" {
+		delete(p.configCache, oldestGuild)
+	}
 }
