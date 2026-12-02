@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const ApplicationChannelID = "1574044677399912468"
@@ -35,8 +36,6 @@ type Config struct {
 	SupabaseURL            string
 	SupabasePublishableKey string
 	SupabaseSecretKey      string
-	SupabaseJWKSURL        string
-	SupabaseJWTIssuer      string
 	SupabaseDBURL          string
 
 	CodeRunnerURL    string
@@ -82,8 +81,6 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		SupabaseURL:            get("SUPABASE_URL"),
 		SupabasePublishableKey: get("SUPABASE_PUBLISHABLE_KEY"),
 		SupabaseSecretKey:      getenv("SUPABASE_SECRET_KEY"),
-		SupabaseJWKSURL:        get("SUPABASE_JWKS_URL"),
-		SupabaseJWTIssuer:      get("SUPABASE_JWT_ISSUER"),
 		SupabaseDBURL:          getenv("SUPABASE_DB_URL"),
 		CodeRunnerURL:          get("CODE_RUNNER_URL"),
 		CodeRunnerAPIKey:       getenv("CODE_RUNNER_API_KEY"),
@@ -142,9 +139,6 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		{"CSRF_SECRET", cfg.CSRFSecret},
 		{"SUPABASE_URL", cfg.SupabaseURL},
 		{"SUPABASE_PUBLISHABLE_KEY", cfg.SupabasePublishableKey},
-		{"SUPABASE_SECRET_KEY", cfg.SupabaseSecretKey},
-		{"SUPABASE_JWKS_URL", cfg.SupabaseJWKSURL},
-		{"SUPABASE_JWT_ISSUER", cfg.SupabaseJWTIssuer},
 		{"SUPABASE_DB_URL", cfg.SupabaseDBURL},
 	}
 	for _, item := range required {
@@ -176,8 +170,6 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	}
 	for _, item := range []struct{ key, value string }{
 		{"SUPABASE_URL", cfg.SupabaseURL},
-		{"SUPABASE_JWKS_URL", cfg.SupabaseJWKSURL},
-		{"SUPABASE_JWT_ISSUER", cfg.SupabaseJWTIssuer},
 	} {
 		u, err := url.ParseRequestURI(item.value)
 		if err != nil || u.Host == "" || u.Scheme != "https" {
@@ -190,8 +182,40 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("REDIS_URL must be a valid redis:// or rediss:// URL")
 		}
 	}
+
+	databaseURL, err := url.ParseRequestURI(cfg.SupabaseDBURL)
+	if err != nil || databaseURL.Host == "" || (databaseURL.Scheme != "postgres" && databaseURL.Scheme != "postgresql") {
+		return Config{}, fmt.Errorf("SUPABASE_DB_URL must be a valid postgres:// or postgresql:// URL")
+	}
+	sslMode := strings.ToLower(databaseURL.Query().Get("sslmode"))
+	if sslMode != "require" && sslMode != "verify-ca" && sslMode != "verify-full" {
+		return Config{}, fmt.Errorf("SUPABASE_DB_URL must set sslmode=require, verify-ca, or verify-full")
+	}
+	for _, item := range []struct{ key, value string }{
+		{"SHUTDOWN_TIMEOUT", cfg.ShutdownTimeout},
+		{"HTTP_READ_TIMEOUT", cfg.HTTPReadTimeout},
+		{"HTTP_WRITE_TIMEOUT", cfg.HTTPWriteTimeout},
+		{"HTTP_IDLE_TIMEOUT", cfg.HTTPIdleTimeout},
+	} {
+		duration, parseErr := time.ParseDuration(item.value)
+		if parseErr != nil || duration <= 0 {
+			return Config{}, fmt.Errorf("%s must be a positive Go duration", item.key)
+		}
+	}
+	switch strings.ToLower(cfg.SessionCookieSameSite) {
+	case "lax", "strict":
+	case "none":
+		if !cfg.SessionCookieSecure {
+			return Config{}, fmt.Errorf("SESSION_COOKIE_SECURE must be true when SESSION_COOKIE_SAME_SITE=none")
+		}
+	default:
+		return Config{}, fmt.Errorf("SESSION_COOKIE_SAME_SITE must be lax, strict, or none")
+	}
 	if cfg.AppEnv == "production" && cfg.RedisURL == "" {
 		return Config{}, fmt.Errorf("REDIS_URL is required in production")
+	}
+	if cfg.AppEnv == "production" && strings.TrimSpace(cfg.AllowedOrigins) == "" {
+		return Config{}, fmt.Errorf("ALLOWED_ORIGINS is required in production")
 	}
 	if cfg.AppEnv == "production" && !cfg.SessionCookieSecure {
 		return Config{}, fmt.Errorf("SESSION_COOKIE_SECURE must be true in production")
