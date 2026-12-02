@@ -28,6 +28,7 @@ type AuthConfig struct {
 	PublicBaseURL  string
 	CookieName     string
 	CookieSecure   bool
+	SessionCookieSameSite string
 	SessionSecret  string
 	OwnerDiscordID string
 	CSRFSecret     string
