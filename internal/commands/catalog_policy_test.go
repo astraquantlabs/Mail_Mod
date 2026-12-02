@@ -9,7 +9,7 @@ func TestGroupRootsAndNestedNamesMatchRequestedNamespaces(t *testing.T) {
 		{"security", "!security", "/security"},
 		{"setup", "!setup", "/setup"},
 		{"auto-moderation.word.add", "!auto-moderation word add", "/auto-moderation word add"},
-		{"security.trusted.user.add", "!security trusted user add", "/security trusted user add"},
+		{"security.trusted.user.add", "!security trusted user add", "/security trusted-user add"},
 		{"setup.starboard.set", "!setup starboard set", "/setup starboard set"},
 		{"game.trivia", "!game trivia", "/game trivia"},
 	}
