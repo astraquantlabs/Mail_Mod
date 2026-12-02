@@ -279,3 +279,26 @@ func TestDetectContentIgnoresInvalidLexiconPack(t *testing.T) {
 		t.Fatalf("invalid pack must not be used: %#v", got)
 	}
 }
+
+
+func TestURLProtectionFlagsConfiguredShortenersForReview(t *testing.T) {
+	cfg := ContentConfig{
+		ShortenerProtectionEnabled: true,
+		URLShortenerDomains: []string{"short.example"},
+	}
+	got := DetectContent(cfg, "https://short.example/abc")
+	if !hasCategory(got, "shortened_link") {
+		t.Fatalf("configured shortener should be flagged for destination inspection: %#v", got)
+	}
+}
+
+func TestURLProtectionDoesNotFlagShortenerLookalikes(t *testing.T) {
+	cfg := ContentConfig{
+		ShortenerProtectionEnabled: true,
+		URLShortenerDomains: []string{"short.example"},
+	}
+	got := DetectContent(cfg, "https://notshort.example/abc")
+	if hasCategory(got, "shortened_link") {
+		t.Fatalf("lookalike domain must not be flagged as a known shortener: %#v", got)
+	}
+}
