@@ -42,7 +42,7 @@ func(p *Postgres)SyncDiscordMemberships(ctx context.Context,userID,discordUserID
 	if _,err=tx.Exec(ctx,`delete from public.guild_memberships where user_id=$1 and source='discord'`,userID);err!=nil{return fmt.Errorf("clear stale Discord memberships: %w",err)}
 	for _,g:=range guilds{
 		if !g.CanManage{continue}
-		role:="administrator";if g.Owner{role="owner"}
+		role:="admin";if g.Owner{role="owner"}
 		_,err=tx.Exec(ctx,`insert into public.guild_memberships(user_id,guild_id,discord_user_id,role,can_manage,source,verified_at)
 			select $1,bg.guild_id,$2,$3,true,'discord',now() from public.bot_guilds bg
 			where bg.guild_id=$4 and bg.approved=true and bg.installed=true
@@ -94,13 +94,17 @@ func(p *Postgres)DecideApplication(ctx context.Context,id,ownerDiscordID string,
 	).Scan(&a.ID,&a.ApplicantDiscordID,&a.InviteURL,&a.TargetGuildID,&a.TargetGuildName,&a.ClaimedMemberCount,&a.VerifiedMemberCount,&a.Status,&a.ExpiresAt)
 	if err!=nil{return Application{},fmt.Errorf("application is not pending, expired, or does not exist: %w",err)}
 	if approve{
+		_,err=tx.Exec(ctx,`insert into public.guilds(guild_id,guild_name,bot_installed)
+			values($1,$2,false) on conflict(guild_id) do update set guild_name=excluded.guild_name`,a.TargetGuildID,a.TargetGuildName)
+		if err!=nil{return Application{},fmt.Errorf("register approved guild: %w",err)}
 		_,err=tx.Exec(ctx,`insert into public.bot_guilds(guild_id,guild_name,approved,installed,approved_at)
 			values($1,$2,true,false,now()) on conflict(guild_id) do update
 			set guild_name=excluded.guild_name,approved=true,approved_at=now(),updated_at=now()`,a.TargetGuildID,a.TargetGuildName)
 		if err!=nil{return Application{},fmt.Errorf("approve guild: %w",err)}
 	}
 	_,err=tx.Exec(ctx,`insert into public.audit_events(actor_discord_id,guild_id,event_type,details)
-		values($1,$2,$3,jsonb_build_object('application_id',$4,'status',$5))`,ownerDiscordID,a.TargetGuildID,"application_"+status,a.ID,status)
+		values($1,case when $3='approved' then $2 else null end,$3,
+		jsonb_build_object('application_id',$4,'status',$5,'target_guild_id',$2))`,ownerDiscordID,a.TargetGuildID,"application_"+status,a.ID,status)
 	if err!=nil{return Application{},fmt.Errorf("write application audit event: %w",err)}
 	if err:=tx.Commit(ctx);err!=nil{return Application{},err}
 	return a,nil
