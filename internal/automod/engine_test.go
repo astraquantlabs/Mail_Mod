@@ -9,7 +9,7 @@ func TestEvaluateUsesDashboardPolicy(t *testing.T) {
 	cfg.Spam.Threshold = 3
 	cfg.Spam.WindowSeconds = 10
 
-	event := Event{GuildID:"g1", UserID:"u1", Content:"same message", RepeatedCount:3}
+	event := Event{GuildID: "g1", UserID: "u1", Content: "same message", RepeatedCount: 3}
 	got := Evaluate(cfg, event)
 	if got.Decision != DecisionReview {
 		t.Fatalf("conservative policy: want review, got %s", got.Decision)
@@ -26,7 +26,7 @@ func TestExemptionsBypassDetectors(t *testing.T) {
 	cfg.Spam.Enabled = true
 	cfg.Spam.Threshold = 2
 	cfg.ExemptRoleIDs = []string{"trusted"}
-	got := Evaluate(cfg, Event{GuildID:"g1", UserID:"u1", RoleIDs:[]string{"trusted"}, RepeatedCount:10})
+	got := Evaluate(cfg, Event{GuildID: "g1", UserID: "u1", RoleIDs: []string{"trusted"}, RepeatedCount: 10})
 	if got.Decision != DecisionAllow {
 		t.Fatalf("exempt member should be allowed, got %s", got.Decision)
 	}
@@ -36,7 +36,7 @@ func TestExemptionsBypassDetectors(t *testing.T) {
 }
 
 func TestGuildIsolationIsPartOfEventAndResult(t *testing.T) {
-	got := Evaluate(DefaultConfig(), Event{GuildID:"guild-alpha", UserID:"u1"})
+	got := Evaluate(DefaultConfig(), Event{GuildID: "guild-alpha", UserID: "u1"})
 	if got.GuildID != "guild-alpha" {
 		t.Fatalf("result lost guild scope: %q", got.GuildID)
 	}
@@ -47,7 +47,7 @@ func TestWeakCombinedSignalsNeverCauseAutomaticPunishment(t *testing.T) {
 	cfg.Policy = PolicyStrict
 	cfg.Spam.Enabled = true
 	cfg.Mentions.Enabled = true
-	got := Evaluate(cfg, Event{GuildID:"g1", UserID:"u1", RepeatedCount:8, MentionCount:12})
+	got := Evaluate(cfg, Event{GuildID: "g1", UserID: "u1", RepeatedCount: 8, MentionCount: 12})
 	if got.RiskScore < 1 {
 		t.Fatal("expected risk signals")
 	}
@@ -61,7 +61,7 @@ func TestEmergencyDisableStopsEnforcement(t *testing.T) {
 	cfg.Enabled = false
 	cfg.Spam.Enabled = true
 	cfg.Spam.Threshold = 1
-	got := Evaluate(cfg, Event{GuildID:"g1", UserID:"u1", RepeatedCount:50})
+	got := Evaluate(cfg, Event{GuildID: "g1", UserID: "u1", RepeatedCount: 50})
 	if got.Decision != DecisionAllow || len(got.Findings) != 0 {
 		t.Fatalf("disabled AutoMod must not enforce or create findings: %#v", got)
 	}
@@ -70,7 +70,7 @@ func TestEmergencyDisableStopsEnforcement(t *testing.T) {
 func TestMissingIdentityFailsOpenWithoutSideEffects(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Spam.Threshold = 1
-	got := Evaluate(cfg, Event{UserID:"u1", RepeatedCount:50})
+	got := Evaluate(cfg, Event{UserID: "u1", RepeatedCount: 50})
 	if got.Decision != DecisionAllow || len(got.Findings) != 0 {
 		t.Fatalf("incomplete event must not trigger action: %#v", got)
 	}
