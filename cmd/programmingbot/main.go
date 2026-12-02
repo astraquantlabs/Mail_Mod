@@ -109,7 +109,7 @@ func main() {
 		if m.Member != nil {
 			roleIDs = m.Member.Roles
 		}
-		mentionCount := len(m.Mentions) + len(m.RoleMentions)
+		mentionCount := len(m.Mentions) + len(m.MentionRoles)
 		lowerContent := strings.ToLower(m.Content)
 		if strings.Contains(lowerContent, "@everyone") || strings.Contains(lowerContent, "@here") {
 			mentionCount++
