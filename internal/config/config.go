@@ -25,7 +25,6 @@ type Config struct {
 
 	PublicBaseURL         string
 	DashboardAddr         string
-	TrustedProxyCIDRs     string
 	AllowedOrigins        string
 	SessionSecret         string
 	CSRFSecret            string
@@ -71,7 +70,6 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		CommandPrefix:          get("COMMAND_PREFIX"),
 		PublicBaseURL:          get("PUBLIC_BASE_URL"),
 		DashboardAddr:          get("DASHBOARD_ADDR"),
-		TrustedProxyCIDRs:      get("TRUSTED_PROXY_CIDRS"),
 		AllowedOrigins:         get("ALLOWED_ORIGINS"),
 		SessionSecret:          getenv("SESSION_SECRET"),
 		CSRFSecret:             getenv("CSRF_SECRET"),
@@ -96,6 +94,11 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	}
 	if cfg.AppEnv != "development" && cfg.AppEnv != "test" && cfg.AppEnv != "production" {
 		return Config{}, fmt.Errorf("APP_ENV must be development, test, or production")
+	}
+	switch strings.ToLower(cfg.LogLevel) {
+	case "debug", "info", "warn", "error":
+	default:
+		return Config{}, fmt.Errorf("LOG_LEVEL must be debug, info, warn, or error")
 	}
 	if cfg.DeploymentProfile == "" {
 		cfg.DeploymentProfile = "programming"
