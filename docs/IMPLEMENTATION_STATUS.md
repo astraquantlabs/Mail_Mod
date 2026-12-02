@@ -19,6 +19,8 @@ This is a work-in-progress implementation record. Files committed to GitHub have
 - PostgreSQL moderation-case storage with tenant-scoped queries and transactionally paired audit events.
 - Staff-only warning, private-note, case-history, kick, ban, timeout, unban, and purge commands. Kick/ban/timeout/unban outcomes update the durable case status.
 - Unit tests for moderation validation, command registration, and status transitions.
+- Command registry now validates command names and all aliases before mutating state; regression tests cover alias/name collisions, duplicate aliases, and atomic failure behavior.
+- Prefix commands are implemented in the current message-command registry. Full slash-command registration and shared prefix/slash authorization are not yet implemented or verified.
 - GitHub Actions verification: gofmt check, go mod tidy, go test ./..., go vet ./..., and go build ./cmd/programmingbot have passed on the latest verified implementation commit.
 
 ## Not yet implemented or not yet verified
