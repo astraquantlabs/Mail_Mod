@@ -73,6 +73,63 @@ type Result struct {
 	ConfigError string
 }
 
+
+// ScoreFindings computes a bounded 0-100 risk score. Evidence is weighted by
+// both severity and confidence; within one detector category only the
+// strongest contribution is counted, preventing correlated duplicate hits
+// from inflating the score. The function is allocation-free.
+func ScoreFindings(findings []Finding) int {
+	score := 0
+	for i, finding := range findings {
+		if finding.Category == "" {
+			continue
+		}
+		severity := finding.Severity
+		if severity < 0 {
+			severity = 0
+		} else if severity > 100 {
+			severity = 100
+		}
+		confidence := finding.Confidence
+		if confidence < 0 {
+			confidence = 0
+		} else if confidence > 100 {
+			confidence = 100
+		}
+		contribution := (severity*confidence + 50) / 100
+
+		strongest := true
+		for j := 0; j < i; j++ {
+			if findings[j].Category != finding.Category {
+				continue
+			}
+			priorSeverity := findings[j].Severity
+			if priorSeverity < 0 {
+				priorSeverity = 0
+			} else if priorSeverity > 100 {
+				priorSeverity = 100
+			}
+			priorConfidence := findings[j].Confidence
+			if priorConfidence < 0 {
+				priorConfidence = 0
+			} else if priorConfidence > 100 {
+				priorConfidence = 100
+			}
+			if (priorSeverity*priorConfidence+50)/100 >= contribution {
+				strongest = false
+				break
+			}
+		}
+		if strongest {
+			score += contribution
+			if score >= 100 {
+				return 100
+			}
+		}
+	}
+	return score
+}
+
 func DefaultConfig() Config {
 	return Config{
 		Enabled:                  true,
@@ -117,9 +174,7 @@ func Evaluate(cfg Config, event Event) Result {
 		out.Findings = append(out.Findings, Finding{Category: "link_signal", Severity: 10, Confidence: 25, Reason: "link signal requires policy review"})
 	}
 	out.Findings = append(out.Findings, DetectContent(cfg.Content, event.Content)...)
-	for _, finding := range out.Findings {
-		out.RiskScore += finding.Severity
-	}
+	out.RiskScore = ScoreFindings(out.Findings)
 	if len(out.Findings) == 0 {
 		return out
 	}
