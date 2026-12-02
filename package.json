@@ -9,8 +9,8 @@
     "npm": ">=11.0.0"
   },
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "node --experimental-strip-types --test $(find src -name '*.test.ts' -print)",
+    "test:watch": "node --watch --experimental-strip-types --test $(find src -name '*.test.ts' -print)",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src scripts",
     "format": "prettier --write \"src/**/*.{ts,js,json}\" \"scripts/**/*.{mjs,json}\"",
@@ -33,7 +33,6 @@
     "prettier": "3.9.10",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.72.1",
-    "vitest": "5.1.2"
+    "typescript-eslint": "8.72.1"
   }
 }
