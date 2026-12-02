@@ -44,7 +44,8 @@ func main() {
 		OwnerDiscordID: cfg.OwnerDiscordID, CSRFSecret: cfg.CSRFSecret,
 		AllowedOrigins: cfg.AllowedOrigins,
 	})
-	dashboardHandler := dashboard.New(auth, db, db, dashboard.NewSupabaseREST(cfg.SupabaseURL, cfg.SupabasePublishableKey), db).Handler()
+	supabaseREST := dashboard.NewSupabaseREST(cfg.SupabaseURL, cfg.SupabasePublishableKey)
+	dashboardHandler := dashboard.New(auth, db, db, supabaseREST, db, supabaseREST).Handler()
 	readTimeout, _ := time.ParseDuration(cfg.HTTPReadTimeout)
 	writeTimeout, _ := time.ParseDuration(cfg.HTTPWriteTimeout)
 	idleTimeout, _ := time.ParseDuration(cfg.HTTPIdleTimeout)
