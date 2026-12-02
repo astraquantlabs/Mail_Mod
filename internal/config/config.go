@@ -227,6 +227,19 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	if cfg.AppEnv == "production" && strings.TrimSpace(cfg.AllowedOrigins) == "" {
 		return Config{}, fmt.Errorf("ALLOWED_ORIGINS is required in production")
 	}
+	for _, rawOrigin := range strings.Split(cfg.AllowedOrigins, ",") {
+		origin := strings.TrimSpace(strings.TrimRight(rawOrigin, "/"))
+		if origin == "" {
+			continue
+		}
+		parsed, parseErr := url.ParseRequestURI(origin)
+		if parseErr != nil || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return Config{}, fmt.Errorf("ALLOWED_ORIGINS must contain comma-separated origin URLs without paths or credentials")
+		}
+		if cfg.AppEnv == "production" && parsed.Scheme != "https" {
+			return Config{}, fmt.Errorf("ALLOWED_ORIGINS must use HTTPS in production")
+		}
+	}
 	if cfg.AppEnv == "production" && !cfg.SessionCookieSecure {
 		return Config{}, fmt.Errorf("SESSION_COOKIE_SECURE must be true in production")
 	}
