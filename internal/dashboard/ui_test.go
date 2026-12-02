@@ -29,7 +29,7 @@ func TestDashboardStylesSupportResponsiveLayout(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/static/style.css", nil))
 	body := w.Body.String()
-	for _, want := range []string{":root", ".hero", ".feature-grid", "@media", "prefers-reduced-motion"} {
+	for _, want := range []string{":root", ".hero", ".feature-grid", ".feature-card", ".site-header", "@media", "prefers-reduced-motion"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("dashboard stylesheet missing %q", want)
 		}
