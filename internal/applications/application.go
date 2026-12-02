@@ -44,7 +44,7 @@ type Application struct {
 	ExpiresAt time.Time
 }
 
-func New(input Input, now time.Time) (Application, error) {
+func NewApplication(input Input, now time.Time) (Application, error) {
 	input.ApplicantID = strings.TrimSpace(input.ApplicantID)
 	input.TargetGuildID = strings.TrimSpace(input.TargetGuildID)
 	input.InviteURL = strings.TrimSpace(input.InviteURL)
