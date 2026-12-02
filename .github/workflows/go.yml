@@ -42,7 +42,7 @@ jobs:
             exit 1
           fi
       - name: Resolve module graph and checksums
-        run: go mod tidy
+        run: go mod tidy -diff
       - name: Test
         run: go test ./...
       - name: Vet
