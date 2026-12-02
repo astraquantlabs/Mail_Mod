@@ -1,0 +1,43 @@
+package discord
+
+import (
+	"context"
+	"testing"
+
+	"github.com/astraquantlabs/Program_bot-/internal/moderation"
+	"github.com/bwmarrin/discordgo"
+)
+
+type caseCommandRepository struct{}
+
+func (caseCommandRepository) CreateCase(_ context.Context, item moderation.Case) (moderation.Case, error) {
+	return item, nil
+}
+
+func (caseCommandRepository) ListCases(context.Context, string, string, int) ([]moderation.Case, error) {
+	return nil, nil
+}
+
+func TestRegisterCaseCommandsRegistersStaffOnlyCommands(t *testing.T) {
+	registry := NewRegistry("!")
+	service := moderation.NewService(caseCommandRepository{})
+	if err := RegisterCaseCommands(registry, service); err != nil {
+		t.Fatalf("RegisterCaseCommands returned error: %v", err)
+	}
+
+	for _, name := range []string{"warn", "note", "cases", "infractions"} {
+		command, ok := registry.commands[name]
+		if !ok {
+			t.Fatalf("expected %q to be registered", name)
+		}
+		if !command.StaffOnly || command.RequiredPermission != discordgo.PermissionManageMessages {
+			t.Fatalf("%q must require staff access and Manage Messages", name)
+		}
+	}
+}
+
+func TestRegisterCaseCommandsRequiresService(t *testing.T) {
+	if err := RegisterCaseCommands(NewRegistry("!"), nil); err == nil {
+		t.Fatal("expected nil service to be rejected")
+	}
+}
