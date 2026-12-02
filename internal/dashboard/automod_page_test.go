@@ -34,3 +34,16 @@ func TestAutoModPageEscapesGuildName(t *testing.T) {
 		t.Fatal("guild name was not HTML-escaped")
 	}
 }
+func TestAutoModPageUsesExternalStylesheetAllowedByCSP(t *testing.T) {
+	var out bytes.Buffer
+	if err := RenderAutoModPage(&out, "Example Community", automod.DefaultConfig()); err != nil {
+		t.Fatal(err)
+	}
+	html := out.String()
+	if !strings.Contains(html, "<link rel=\"stylesheet\" href=\"/static/automod.css\">") {
+		t.Fatal("AutoMod page must load its styles from the CSP-allowed static origin")
+	}
+	if strings.Contains(html, "<style>") {
+		t.Fatal("inline styles are blocked by the dashboard Content Security Policy")
+	}
+}
