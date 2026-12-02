@@ -2,6 +2,7 @@ package discord
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/astraquantlabs/Program_bot-/internal/moderation"
