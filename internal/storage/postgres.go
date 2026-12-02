@@ -2,11 +2,15 @@ package storage
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/astraquantlabs/Program_bot-/internal/automod"
 	"github.com/astraquantlabs/Program_bot-/internal/domain"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Postgres struct { pool *pgxpool.Pool }
@@ -19,6 +23,68 @@ func OpenPostgres(ctx context.Context,databaseURL string)(*Postgres,error){
 }
 func(p *Postgres)Close(){if p!=nil&&p.pool!=nil{p.pool.Close()}}
 func(p *Postgres)Ping(ctx context.Context)error{return p.pool.Ping(ctx)}
+func (p *Postgres) GetAutoModConfig(ctx context.Context, guildID string) (automod.Config, error) {
+	cfg := automod.DefaultConfig()
+	if guildID == "" {
+		return cfg, fmt.Errorf("guild ID is required for AutoMod configuration")
+	}
+
+	var policy string
+	var raw []byte
+	err := p.pool.QueryRow(ctx, `select policy, config from public.automod_configs where guild_id=$1`, guildID).Scan(&policy, &raw)
+	if err == pgx.ErrNoRows {
+		encoded, marshalErr := json.Marshal(cfg)
+		if marshalErr != nil {
+			return cfg, fmt.Errorf("encode default AutoMod configuration: %w", marshalErr)
+		}
+		_, insertErr := p.pool.Exec(ctx, `insert into public.automod_configs(guild_id, policy, config)
+			values($1, 'conservative', $2) on conflict(guild_id) do nothing`, guildID, encoded)
+		if insertErr != nil {
+			return cfg, fmt.Errorf("initialize AutoMod configuration: %w", insertErr)
+		}
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, fmt.Errorf("load AutoMod configuration: %w", err)
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			return cfg, fmt.Errorf("decode AutoMod configuration: %w", err)
+		}
+	}
+	switch automod.Policy(policy) {
+	case automod.PolicyConservative, automod.PolicyBalanced, automod.PolicyStrict:
+		cfg.Policy = automod.Policy(policy)
+	default:
+		cfg.Policy = automod.PolicyConservative
+	}
+	if cfg.MinEnforcementConfidence < 80 || cfg.MinEnforcementConfidence > 100 {
+		cfg.MinEnforcementConfidence = 80
+	}
+	return cfg, nil
+}
+
+func (p *Postgres) RecordAutoModEvent(ctx context.Context, result automod.Result) error {
+	if result.GuildID == "" || result.UserID == "" || len(result.Findings) == 0 {
+		return fmt.Errorf("AutoMod audit event requires a guild, user, and finding")
+	}
+	evidence, err := json.Marshal(result.Findings)
+	if err != nil {
+		return fmt.Errorf("encode AutoMod evidence: %w", err)
+	}
+	categories := make([]string, 0, len(result.Findings))
+	for _, finding := range result.Findings {
+		categories = append(categories, finding.Category)
+	}
+	_, err = p.pool.Exec(ctx, `insert into public.automod_events(guild_id, user_id, category, risk_score, decision, evidence)
+		values($1, $2, $3, $4, $5, $6)`,
+		result.GuildID, result.UserID, strings.Join(categories, ","), result.RiskScore, string(result.Decision), evidence)
+	if err != nil {
+		return fmt.Errorf("persist AutoMod event: %w", err)
+	}
+	return nil
+}
+
 func(p *Postgres)IsGuildApproved(ctx context.Context,guildID string)(bool,error){
 	var approved bool
 	err:=p.pool.QueryRow(ctx,`select approved from public.bot_guilds where guild_id=$1`,guildID).Scan(&approved)
