@@ -146,23 +146,23 @@ func DetectContentAt(cfg ContentConfig, content string, now time.Time) []Finding
 	}
 	for _, host := range extractHosts(content) {
 		if cfg.ShortenerProtectionEnabled && domainMatchesAny(host, cfg.URLShortenerDomains) {
-				findings = append(findings, Finding{
-					Category: "shortened_link", Severity: 20, Confidence: 55,
-					Reason: "URL host matched a configured shortener; destination inspection is required",
-				})
-			}
+			findings = append(findings, Finding{
+				Category: "shortened_link", Severity: 20, Confidence: 55,
+				Reason: "URL host matched a configured shortener; destination inspection is required",
+			})
+		}
 		if cfg.AdultProtectionEnabled && (domainMatchesAny(host, cfg.AdultDomains) || reputationMatches(cfg.ReputationEntries, host, "adult_link", now)) {
-				findings = append(findings, Finding{
-					Category: "adult_link", Severity: 60, Confidence: 90,
-					Reason: "URL host matched the configured adult-domain blocklist",
-				})
-			}
+			findings = append(findings, Finding{
+				Category: "adult_link", Severity: 60, Confidence: 90,
+				Reason: "URL host matched the configured adult-domain blocklist",
+			})
+		}
 		if cfg.MaliciousLinkProtectionEnabled && (domainMatchesAny(host, cfg.MaliciousDomains) || reputationMatches(cfg.ReputationEntries, host, "malicious_link", now)) {
-				findings = append(findings, Finding{
-					Category: "malicious_link", Severity: 80, Confidence: 95,
-					Reason: "URL host matched the configured malicious-domain blocklist",
-				})
-			}
+			findings = append(findings, Finding{
+				Category: "malicious_link", Severity: 80, Confidence: 95,
+				Reason: "URL host matched the configured malicious-domain blocklist",
+			})
+		}
 	}
 	return findings
 }
