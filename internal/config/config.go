@@ -90,8 +90,12 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		HTTPWriteTimeout:       get("HTTP_WRITE_TIMEOUT"),
 		HTTPIdleTimeout:        get("HTTP_IDLE_TIMEOUT"),
 	}
+	cfg.AppEnv = strings.ToLower(cfg.AppEnv)
 	if cfg.AppEnv == "" {
 		cfg.AppEnv = "development"
+	}
+	if cfg.AppEnv != "development" && cfg.AppEnv != "test" && cfg.AppEnv != "production" {
+		return Config{}, fmt.Errorf("APP_ENV must be development, test, or production")
 	}
 	if cfg.DeploymentProfile == "" {
 		cfg.DeploymentProfile = "programming"
