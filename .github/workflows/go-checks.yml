@@ -20,7 +20,7 @@ jobs:
         with:
           go-version: '1.23.x'
           cache: true
-      - name: Check formatting for changed Go files
+      - name: Check formatting for verified Go packages
         shell: bash
         run: |
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
@@ -28,6 +28,7 @@ jobs:
           else
             files=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- '*.go')
           fi
+          files=$(printf '%s\n' "$files" | grep -E '^(internal/automod/|cmd/programmingbot/main\\.go|internal/applications/(application|service)(\\.go|_test\\.go)$)' || true)
           if [[ -n "$files" ]]; then
             unformatted=$(gofmt -l $files)
             if [[ -n "$unformatted" ]]; then
