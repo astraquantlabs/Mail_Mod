@@ -62,3 +62,26 @@ func TestEvaluateRejectsInvalidConfigurationForReview(t *testing.T) {
 		t.Fatal("invalid configuration should expose a diagnostic")
 	}
 }
+
+func TestEvaluateMessageDetectsRapidUniqueMessageFloods(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Spam.Threshold = 3
+	tracker := NewWindowTracker(10, time.Minute, 10)
+	now := time.Date(2026, 12, 2, 11, 0, 0, 0, time.UTC)
+	event := Event{GuildID: "guild-a", UserID: "user-a"}
+
+	var result Result
+	for i, content := range []string{"first", "second", "third"} {
+		event.Content = content
+		result = EvaluateMessage(cfg, tracker, event, now.Add(time.Duration(i)*time.Second))
+	}
+	if result.Decision != DecisionReview {
+		t.Fatalf("rapid unique messages should be reviewed as spam, got %s", result.Decision)
+	}
+	if len(result.Findings) != 1 || result.Findings[0].Category != "spam" {
+		t.Fatalf("expected burst-spam finding, got %+v", result.Findings)
+	}
+	if result.Findings[0].Reason != "message burst exceeded configured threshold" {
+		t.Fatalf("unexpected spam reason: %q", result.Findings[0].Reason)
+	}
+}
