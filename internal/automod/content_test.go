@@ -1,6 +1,10 @@
 package automod
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -205,5 +209,51 @@ func TestLexiconPackRejectsDuplicatesAndUnsafeShortTerms(t *testing.T) {
 	pack.Entries[1].Term = "bad"
 	if err := pack.Validate(); err == nil {
 		t.Fatal("short terms must be rejected")
+	}
+}
+
+
+func TestLoadLexiconPackValidatesJSONAndReturnsNormalizedTerms(t *testing.T) {
+	pack := LexiconPack{Version: "1.0.0", Language: "en", Source: "reviewed test fixture", License: "CC0-1.0"}
+	for i := 0; i < 500; i++ {
+		pack.Entries = append(pack.Entries, LexiconTerm{Term: fmt.Sprintf("termword%d", i), Severity: 30, Category: "profanity"})
+	}
+	data, err := json.Marshal(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadLexiconPack(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("valid JSON pack rejected: %v", err)
+	}
+	if len(loaded.Terms()) != 500 || loaded.Terms()[0] != "termword0" {
+		t.Fatalf("unexpected normalized terms: %#v", loaded.Terms()[:1])
+	}
+}
+
+func TestLoadLexiconPackRejectsUnknownFieldsAndTrailingJSON(t *testing.T) {
+	for _, input := range []string{
+		`{"version":"1","language":"en","source":"x","license":"CC0","entries":[],"unexpected":true}`,
+		`{} {}`,
+	} {
+		if _, err := LoadLexiconPack(strings.NewReader(input)); err == nil {
+			t.Errorf("invalid lexicon JSON accepted: %s", input)
+		}
+	}
+}
+
+func TestLexiconPackRejectsUnsupportedCategoryAndSeverity(t *testing.T) {
+	pack := LexiconPack{Version: "1", Language: "en", Source: "source", License: "CC0-1.0"}
+	for i := 0; i < 500; i++ {
+		pack.Entries = append(pack.Entries, LexiconTerm{Term: fmt.Sprintf("termword%d", i), Severity: 30})
+	}
+	pack.Entries[0].Category = "unreviewed-category"
+	if err := pack.Validate(); err == nil {
+		t.Fatal("unsupported category must be rejected")
+	}
+	pack.Entries[0].Category = "profanity"
+	pack.Entries[0].Severity = 101
+	if err := pack.Validate(); err == nil {
+		t.Fatal("out-of-range severity must be rejected")
 	}
 }
