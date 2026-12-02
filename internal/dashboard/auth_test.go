@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 )
@@ -73,5 +74,25 @@ func TestCookieSameSiteHonorsConfiguredPolicy(t *testing.T) {
 				t.Fatalf("cookieSameSite() = %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestDiscordIdentityUsesLinkedDiscordProviderIdentity(t *testing.T) {
+	var user authUser
+	if err := json.Unmarshal([]byte(`{"identities":[{"provider":"discord","id":"123456789012345678"}]}`), &user); err != nil {
+		t.Fatal(err)
+	}
+	if got := discordIdentity(user); got != "123456789012345678" {
+		t.Fatalf("discordIdentity() = %q, want linked Discord provider ID", got)
+	}
+}
+
+func TestDiscordIdentityIgnoresOtherLinkedProviders(t *testing.T) {
+	var user authUser
+	if err := json.Unmarshal([]byte(`{"identities":[{"provider":"google","id":"123456789012345678"}]}`), &user); err != nil {
+		t.Fatal(err)
+	}
+	if got := discordIdentity(user); got != "" {
+		t.Fatalf("discordIdentity accepted a non-Discord provider: %q", got)
 	}
 }
