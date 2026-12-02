@@ -100,3 +100,30 @@ Prefer a small Go binary, bounded worker pools, bounded caches, pagination, data
 ## Migration and compatibility
 
 Preserve existing useful command behavior and aliases where compatible, but do not preserve configuration commands that conflict with dashboard-only administration. Update help output, permissions, docs, tests, and slash-command registration together. Authorization must be enforced in the command handler and service layer, not just command visibility.
+
+
+## Expanded AutoMod detector requirements
+
+### Profanity and abusive language
+- Ship a versioned, reviewable lexicon with at least 500 commonly used terms, grouped by language, severity, and context category. The lexicon must have documented provenance and compatible licensing; do not scrape or copy a list with unknown redistribution rights.
+- Include configurable server-specific additions and exclusions. A server's custom entries must not mutate the global lexicon or another guild's configuration.
+- Normalize Unicode, case, zero-width characters, punctuation, whitespace, repeated characters, and common leetspeak substitutions before matching.
+- Detect terms embedded in longer strings and common single-character obfuscations (for example, attached prefixes/suffixes and punctuation inserted inside a term).
+- Use bounded matching and explicit short-term safeguards. Do not use unrestricted fuzzy matching: ordinary words can be one edit away from profanity.
+- Support per-language lexicons and language-aware tokenization. Unknown-language or ambiguous matches should be logged/reviewed, not automatically punished.
+- Distinguish profanity, targeted harassment, threats, slurs, and sexual content; do not treat every match as the same severity. Context and quoted/educational use must be considered.
+
+### Adult-site and malicious-link protection
+- Maintain separate categories for adult-content sites, phishing, malware, credential theft, scam domains, suspicious downloads, and impersonation.
+- Use trusted, updateable threat-intelligence feeds with source, timestamp, license/terms, and expiry metadata. Keep feed refresh out of the message hot path.
+- Match exact domains and subdomains safely; do not use substring matching that catches lookalike or unrelated domains.
+- Detect URL shorteners and redirect chains as suspicious signals. Resolve only through a hardened, isolated URL reputation service with strict timeouts, redirect limits, DNS/IP checks, and private-network blocking; never fetch arbitrary links directly from the Discord bot process.
+- Check redirect destinations against the same domain intelligence. If the destination cannot be safely established, send it to review rather than claiming it is malicious.
+- Add per-guild allowlists/blocklists, trusted domains, and configurable link policy. Preserve legitimate programming, cybersecurity education, package registries, and documentation links unless the server manager explicitly blocks them.
+- Treat a link's category match as evidence for the decision engine, not an automatic ban. High-confidence confirmed phishing/malware may be deleted and logged; uncertain or newly observed domains should be reviewed.
+
+### Test and release gates
+- Include multilingual and obfuscation test corpora, ordinary-word false-positive tests, homoglyph/Unicode cases, URL parser edge cases, lookalike domains, redirects, shortened URLs, malformed URLs, and feed-expiry behavior.
+- Benchmark worst-case messages and large lexicons. Enforce strict input, token, and processing-time bounds.
+- Publish lexicon/feed provenance and update timestamps in the dashboard.
+- Never describe the filter as detecting every language or every malicious site. Detection coverage depends on the maintained language packs and reputation feeds.
