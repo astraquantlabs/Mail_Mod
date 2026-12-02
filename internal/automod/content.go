@@ -47,7 +47,30 @@ func NormalizeForModeration(input string) string {
 
 func containsNormalizedTerm(normalized, term string) bool {
 	term = NormalizeForModeration(term)
-	return len([]rune(term)) >= 4 && strings.Contains(normalized, term)
+	runes := []rune(term)
+	if len(runes) < 4 {
+		return false
+	}
+	// Substring matching catches attached prefixes/suffixes (for example,
+	// "hifuck" and "fuckhi"). Also tolerate one deleted character in the
+	// normalized message, which covers punctuation used inside a word
+	// (for example, "f#ck"). We intentionally do not use broad edit-distance
+	// matching: it creates false positives for ordinary words such as "truck".
+	if strings.Contains(normalized, term) {
+		return true
+	}
+	if len(runes) < 5 {
+		return false
+	}
+	for omitted := range runes {
+		variant := make([]rune, 0, len(runes)-1)
+		variant = append(variant, runes[:omitted]...)
+		variant = append(variant, runes[omitted+1:]...)
+		if strings.Contains(normalized, string(variant)) {
+			return true
+		}
+	}
+	return false
 }
 
 // DetectContent evaluates configured lexicon and domain reputation rules.
