@@ -18,6 +18,7 @@ import (
 	"github.com/astraquantlabs/Program_bot-/internal/discord"
 	"github.com/astraquantlabs/Program_bot-/internal/storage"
 	"github.com/astraquantlabs/Program_bot-/internal/redisstore"
+	"github.com/astraquantlabs/Program_bot-/internal/moderation"
 	"github.com/bwmarrin/discordgo"
 )
 
@@ -127,6 +128,11 @@ func main() {
 	}
 	if err := discord.RegisterModerationCommands(registry, cfg.OwnerDiscordID); err != nil {
 		logger.Error("moderation command registration failed", "error", err)
+		os.Exit(1)
+	}
+	caseService := moderation.NewService(db)
+	if err := discord.RegisterCaseCommands(registry, caseService); err != nil {
+		logger.Error("moderation case command registration failed", "error", err)
 		os.Exit(1)
 	}
 	inviteService := applications.NewService(db, applications.NewHTTPInviteVerifier(cfg.DiscordToken), cfg.OwnerDiscordID, cfg.OwnerGuildID)
