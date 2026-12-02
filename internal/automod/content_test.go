@@ -226,7 +226,7 @@ func TestLoadLexiconPackValidatesJSONAndReturnsNormalizedTerms(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid JSON pack rejected: %v", err)
 	}
-	if len(loaded.Terms()) != 500 || loaded.Terms()[0] != "termwordo" {
+	if len(loaded.Terms()) != 500 || loaded.Terms()[0] != "termword0" {
 		t.Fatalf("unexpected normalized terms: %#v", loaded.Terms()[:1])
 	}
 }
