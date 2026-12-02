@@ -89,3 +89,15 @@ test('never includes secret values in validation errors', () => {
     return true;
   });
 });
+
+test('rejects whitespace-only session secrets', () => {
+  assert.throws(() => loadConfig(validEnv({ SESSION_SECRET: ' '.repeat(48) })), /SESSION_SECRET/);
+});
+
+test('rejects SameSite=None without Secure cookies', () => {
+  assert.throws(() => loadConfig(validEnv({ SESSION_COOKIE_SAME_SITE: 'none' })), /SESSION_COOKIE_SECURE/);
+});
+
+test('rejects invalid environment names instead of falling back silently', () => {
+  assert.throws(() => loadConfig(validEnv({ APP_ENV: 'prod' })), /APP_ENV/);
+});
