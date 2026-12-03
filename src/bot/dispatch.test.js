@@ -128,3 +128,59 @@ test('passes the authoritative Discord guild and member context to authorization
   assert.equal(authorizationContext.member, member);
   assert.equal(authorizationContext.guildId, guild.id);
 });
+
+test('fails closed when the authorization service throws', async () => {
+  const registry = createCommandRegistry();
+  let invoked = false;
+  let logged = false;
+  registry.register({
+    name: 'sensitive',
+    description: 'Sensitive operation',
+    access: 'staff',
+    execute: async () => {
+      invoked = true;
+    },
+  });
+  const dispatcher = createCommandDispatcher({
+    registry,
+    prefix: '!',
+    authorize: async () => {
+      throw new Error('authorization database unavailable');
+    },
+    logger: { error: () => { logged = true; } },
+  });
+  const handled = await dispatcher.handleMessage({
+    content: '!sensitive',
+    author: { bot: false, id: '123' },
+    guild: { id: '456' },
+    channel: { id: '789' },
+  });
+  assert.equal(handled, false);
+  assert.equal(invoked, false);
+  assert.equal(logged, true);
+});
+
+test('does not accept truthy non-boolean authorization decisions', async () => {
+  const registry = createCommandRegistry();
+  let invoked = false;
+  registry.register({
+    name: 'sensitive',
+    description: 'Sensitive operation',
+    access: 'staff',
+    execute: async () => { invoked = true; },
+  });
+  const dispatcher = createCommandDispatcher({
+    registry,
+    prefix: '!',
+    authorize: async () => ({ allowed: 'yes' }),
+    logger: { error() {} },
+  });
+  const handled = await dispatcher.handleMessage({
+    content: '!sensitive',
+    author: { bot: false, id: '123' },
+    guild: { id: '456' },
+    channel: { id: '789' },
+  });
+  assert.equal(handled, false);
+  assert.equal(invoked, false);
+});
