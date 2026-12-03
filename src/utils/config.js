@@ -28,24 +28,28 @@ function urlWithSchemes(value, schemes) {
   }
 }
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(8080),
-  DISCORD_TOKEN: z.string().trim().min(1),
-  DISCORD_CLIENT_ID: z.string().regex(SNOWFLAKE),
-  DISCORD_CLIENT_SECRET: z.string().trim().min(1),
-  DISCORD_CALLBACK_URL: z.string().url(),
-  DASHBOARD_URL: z.string().url().optional(),
-  SESSION_SECRET: z.string().min(32),
-  SESSION_SECURE: z.enum(['true', 'false']).optional(),
-  DATABASE_URL: z.string().min(1),
-  REDIS_URL: z.string().min(1),
-  OWNER_IDS: z.string().default(''),
-  COMMAND_PREFIX: z.string().min(1).max(3).default('!'),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  SHARD_COUNT: z.coerce.number().int().min(1).max(1000).default(1),
-  TRUST_PROXY: z.enum(['true', 'false']).default('false'),
-}).passthrough();
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+    DISCORD_TOKEN: z.string().trim().min(1),
+    DISCORD_CLIENT_ID: z.string().regex(SNOWFLAKE),
+    DISCORD_CLIENT_SECRET: z.string().trim().min(1),
+    DISCORD_CALLBACK_URL: z.string().url(),
+    DASHBOARD_URL: z.string().url().optional(),
+    SESSION_SECRET: z.string().min(32),
+    SESSION_SECURE: z.enum(['true', 'false']).optional(),
+    DATABASE_URL: z.string().min(1),
+    REDIS_URL: z.string().min(1),
+    OWNER_IDS: z.string().default(''),
+    COMMAND_PREFIX: z.string().min(1).max(3).default('!'),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    SHARD_COUNT: z.coerce.number().int().min(1).max(1000).default(1),
+    TRUST_PROXY: z.enum(['true', 'false']).default('false'),
+  })
+  .passthrough();
 
 export function loadConfig(source = process.env) {
   const parsed = envSchema.safeParse(source);
@@ -71,7 +75,11 @@ export function loadConfig(source = process.env) {
     issues.push('DATABASE_URL must be a PostgreSQL URL');
   } else {
     const databaseUrl = new URL(value.DATABASE_URL);
-    if (!['require', 'verify-ca', 'verify-full'].includes(databaseUrl.searchParams.get('sslmode') ?? '')) {
+    if (
+      !['require', 'verify-ca', 'verify-full'].includes(
+        databaseUrl.searchParams.get('sslmode') ?? '',
+      )
+    ) {
       issues.push('DATABASE_URL must specify sslmode=require or stronger');
     }
   }
@@ -87,7 +95,9 @@ export function loadConfig(source = process.env) {
     issues.push('COMMAND_PREFIX must not contain whitespace');
   }
 
-  const ownerIds = value.OWNER_IDS.split(',').map((id) => id.trim()).filter(Boolean);
+  const ownerIds = value.OWNER_IDS.split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
   if (ownerIds.some((id) => !SNOWFLAKE.test(id)) || new Set(ownerIds).size !== ownerIds.length) {
     issues.push('OWNER_IDS must contain unique Discord snowflakes');
   }

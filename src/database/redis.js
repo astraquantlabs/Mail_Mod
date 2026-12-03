@@ -42,7 +42,11 @@ export async function connectRedis(client) {
 
 export async function closeRedis(client) {
   if (!client || client.status === 'end') return;
-  if (client.status === 'ready' || client.status === 'connect' || client.status === 'reconnecting') {
+  if (
+    client.status === 'ready' ||
+    client.status === 'connect' ||
+    client.status === 'reconnecting'
+  ) {
     await client.quit();
   } else {
     client.disconnect();

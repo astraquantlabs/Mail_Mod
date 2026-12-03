@@ -40,10 +40,12 @@ test('does not serialize raw Error messages', () => {
   assert.equal(lines.join('').includes('secret-sentinel'), false);
 });
 
-
 test('child loggers preserve safe structured bindings and still redact secrets', () => {
   const lines = [];
-  const logger = createLogger({ level: 'info', destination: { write: (line) => lines.push(line) } });
+  const logger = createLogger({
+    level: 'info',
+    destination: { write: (line) => lines.push(line) },
+  });
   logger.child({ component: 'api', token: 'child-secret' }).info({ route: '/health' }, 'ready');
   const output = lines.join('');
   assert.equal(output.includes('api'), true);

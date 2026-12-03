@@ -10,8 +10,12 @@ function validateDatabaseUrl(databaseUrl) {
   } catch {
     throw new Error('Invalid DATABASE_URL');
   }
-  if (!['postgres:', 'postgresql:'].includes(parsed.protocol) ||
-      !parsed.hostname || !parsed.username || !parsed.password) {
+  if (
+    !['postgres:', 'postgresql:'].includes(parsed.protocol) ||
+    !parsed.hostname ||
+    !parsed.username ||
+    !parsed.password
+  ) {
     throw new Error('Invalid DATABASE_URL');
   }
   if (!['require', 'verify-ca', 'verify-full'].includes(parsed.searchParams.get('sslmode') ?? '')) {
@@ -79,8 +83,10 @@ async function runTransaction(pool, operation) {
  * session. Never pass a request-body user ID to this function.
  */
 export async function withGuildTransaction(pool, context, operation) {
-  if (!UUID_PATTERN.test(context?.userId ?? '') ||
-      !SNOWFLAKE_PATTERN.test(context?.guildId ?? '')) {
+  if (
+    !UUID_PATTERN.test(context?.userId ?? '') ||
+    !SNOWFLAKE_PATTERN.test(context?.guildId ?? '')
+  ) {
     throw new Error('Invalid tenant identity');
   }
   return runTransaction(pool, async (client) => {
@@ -88,8 +94,8 @@ export async function withGuildTransaction(pool, context, operation) {
     const claims = JSON.stringify({ sub: context.userId, role: 'authenticated' });
     await client.query(
       "SELECT set_config('request.jwt.claim.sub', $1, true), " +
-      "set_config('request.jwt.claims', $2, true), " +
-      "set_config('app.current_guild_id', $3, true)",
+        "set_config('request.jwt.claims', $2, true), " +
+        "set_config('app.current_guild_id', $3, true)",
       [context.userId, claims, context.guildId],
     );
     return operation(client);

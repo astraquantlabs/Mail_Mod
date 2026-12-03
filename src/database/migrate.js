@@ -91,19 +91,17 @@ export async function runMigrations(pool, directory) {
     lockAcquired = true;
     await client.query(
       'CREATE TABLE IF NOT EXISTS public.schema_migrations (' +
-      'version char(6) PRIMARY KEY, ' +
-      'name text NOT NULL UNIQUE, ' +
-      'checksum char(64) NOT NULL, ' +
-      'applied_at timestamptz NOT NULL DEFAULT now()' +
-      ')',
+        'version char(6) PRIMARY KEY, ' +
+        'name text NOT NULL UNIQUE, ' +
+        'checksum char(64) NOT NULL, ' +
+        'applied_at timestamptz NOT NULL DEFAULT now()' +
+        ')',
     );
 
     const result = await client.query(
       'SELECT version, name, checksum FROM public.schema_migrations ORDER BY version',
     );
-    const appliedByVersion = new Map(
-      result.rows.map((row) => [String(row.version).trim(), row]),
-    );
+    const appliedByVersion = new Map(result.rows.map((row) => [String(row.version).trim(), row]));
     const availableVersions = new Set(migrations.map((migration) => migration.version));
 
     for (const version of appliedByVersion.keys()) {

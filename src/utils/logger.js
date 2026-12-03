@@ -16,8 +16,11 @@ function scrub(value, key = '', depth = 0) {
   if (value instanceof Error) return { type: value.name };
   if (Array.isArray(value)) return value.slice(0, 100).map((item) => scrub(item, '', depth + 1));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).slice(0, 100)
-      .map(([childKey, childValue]) => [childKey, scrub(childValue, childKey, depth + 1)]));
+    return Object.fromEntries(
+      Object.entries(value)
+        .slice(0, 100)
+        .map(([childKey, childValue]) => [childKey, scrub(childValue, childKey, depth + 1)]),
+    );
   }
   if (typeof value === 'bigint') return value.toString();
   if (typeof value === 'function' || typeof value === 'symbol') return '[' + typeof value + ']';
@@ -25,29 +28,35 @@ function scrub(value, key = '', depth = 0) {
 }
 
 export function createLogger({ level = 'info', destination = process.stdout, bindings = {} } = {}) {
-  const base = pino({
-    level,
-    timestamp: pino.stdTimeFunctions.isoTime,
-    base: { service: 'program-bot', ...scrub(bindings) },
-    redact: {
-      paths: [
-        'req.headers.authorization',
-        'req.headers.cookie',
-        'headers.authorization',
-        'headers.cookie',
-        '*.token',
-        '*.secret',
-        '*.password',
-        '*.apiKey',
-      ],
-      censor: '[REDACTED]',
+  const base = pino(
+    {
+      level,
+      timestamp: pino.stdTimeFunctions.isoTime,
+      base: { service: 'program-bot', ...scrub(bindings) },
+      redact: {
+        paths: [
+          'req.headers.authorization',
+          'req.headers.cookie',
+          'headers.authorization',
+          'headers.cookie',
+          '*.token',
+          '*.secret',
+          '*.password',
+          '*.apiKey',
+        ],
+        censor: '[REDACTED]',
+      },
+      serializers: {
+        err: (error) => ({ type: error?.name ?? 'Error' }),
+      },
     },
-    serializers: {
-      err: (error) => ({ type: error?.name ?? 'Error' }),
-    },
-  }, destination);
+    destination,
+  );
 
-  const wrap = (method) => (...args) => base[method](...args.map((value) => scrub(value)));
+  const wrap =
+    (method) =>
+    (...args) =>
+      base[method](...args.map((value) => scrub(value)));
   return Object.freeze({
     fatal: wrap('fatal'),
     error: wrap('error'),
@@ -55,10 +64,11 @@ export function createLogger({ level = 'info', destination = process.stdout, bin
     info: wrap('info'),
     debug: wrap('debug'),
     trace: wrap('trace'),
-    child: (childBindings) => createLogger({
-      level,
-      destination,
-      bindings: { ...bindings, ...scrub(childBindings) },
-    }),
+    child: (childBindings) =>
+      createLogger({
+        level,
+        destination,
+        bindings: { ...bindings, ...scrub(childBindings) },
+      }),
   });
 }

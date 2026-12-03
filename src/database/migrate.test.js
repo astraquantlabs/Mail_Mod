@@ -18,7 +18,13 @@ async function withMigrations(files, callback) {
 }
 
 function fakePool({ applied = [], failOnSql, failOnUnlock = false } = {}) {
-  const state = { applied: [...applied], executed: [], lock: false, released: false, releaseError: undefined };
+  const state = {
+    applied: [...applied],
+    executed: [],
+    lock: false,
+    released: false,
+    releaseError: undefined,
+  };
   const client = {
     async query(sql, values = []) {
       const normalized = sql.trim();
@@ -45,7 +51,12 @@ function fakePool({ applied = [], failOnSql, failOnUnlock = false } = {}) {
         return { rows: [] };
       }
       if (normalized.startsWith('INSERT INTO public.schema_migrations')) {
-        state.applied.push({ version: values[0], name: values[1], checksum: values[2], committed: true });
+        state.applied.push({
+          version: values[0],
+          name: values[1],
+          checksum: values[2],
+          committed: true,
+        });
         return { rows: [] };
       }
       if (failOnSql && normalized === failOnSql) throw new Error('migration SQL failed');
@@ -61,22 +72,25 @@ function fakePool({ applied = [], failOnSql, failOnUnlock = false } = {}) {
 }
 
 test('applies migrations in version order and records checksums', async () => {
-  await withMigrations({
-    '000002_add_index.sql': 'CREATE INDEX sample_idx ON sample(id);',
-    '000001_create_table.sql': 'CREATE TABLE sample (id integer);',
-    'README.txt': 'ignored',
-  }, async (directory) => {
-    const { state, pool } = fakePool();
-    const result = await runMigrations(pool, directory);
-    assert.deepEqual(result.applied, ['000001', '000002']);
-    assert.deepEqual(state.executed, [
-      'CREATE TABLE sample (id integer);',
-      'CREATE INDEX sample_idx ON sample(id);',
-    ]);
-    assert.equal(state.applied.length, 2);
-    assert.equal(state.lock, false);
-    assert.equal(state.released, true);
-  });
+  await withMigrations(
+    {
+      '000002_add_index.sql': 'CREATE INDEX sample_idx ON sample(id);',
+      '000001_create_table.sql': 'CREATE TABLE sample (id integer);',
+      'README.txt': 'ignored',
+    },
+    async (directory) => {
+      const { state, pool } = fakePool();
+      const result = await runMigrations(pool, directory);
+      assert.deepEqual(result.applied, ['000001', '000002']);
+      assert.deepEqual(state.executed, [
+        'CREATE TABLE sample (id integer);',
+        'CREATE INDEX sample_idx ON sample(id);',
+      ]);
+      assert.equal(state.applied.length, 2);
+      assert.equal(state.lock, false);
+      assert.equal(state.released, true);
+    },
+  );
 });
 
 test('skips migrations already recorded with the same checksum', async () => {
@@ -93,7 +107,9 @@ test('skips migrations already recorded with the same checksum', async () => {
 test('refuses to run when an applied migration file has changed', async () => {
   await withMigrations({ '000001_initial.sql': 'SELECT 1;' }, async (directory) => {
     const { pool } = fakePool({
-      applied: [{ version: '000001', name: '000001_initial.sql', checksum: 'wrong', committed: true }],
+      applied: [
+        { version: '000001', name: '000001_initial.sql', checksum: 'wrong', committed: true },
+      ],
     });
     await assert.rejects(() => runMigrations(pool, directory), /checksum mismatch/);
   });
@@ -110,13 +126,16 @@ test('rolls back failed migration SQL and releases the advisory lock', async () 
 });
 
 test('rejects unsafe or ambiguous migration filenames', async () => {
-  await withMigrations({
-    '000001_first.sql': 'SELECT 1;',
-    '000001_second.sql': 'SELECT 2;',
-  }, async (directory) => {
-    const { pool } = fakePool();
-    await assert.rejects(() => runMigrations(pool, directory), /Duplicate migration version/i);
-  });
+  await withMigrations(
+    {
+      '000001_first.sql': 'SELECT 1;',
+      '000001_second.sql': 'SELECT 2;',
+    },
+    async (directory) => {
+      const { pool } = fakePool();
+      await assert.rejects(() => runMigrations(pool, directory), /Duplicate migration version/i);
+    },
+  );
 });
 
 test('rejects non-numbered SQL migration files', async () => {
@@ -134,7 +153,14 @@ test('rejects non-numbered SQL migration files', async () => {
 test('rejects database migration versions that have no local source file', async () => {
   await withMigrations({ '000001_initial.sql': 'SELECT 1;' }, async (directory) => {
     const { pool } = fakePool({
-      applied: [{ version: '000099', name: '000099_removed.sql', checksum: 'a'.repeat(64), committed: true }],
+      applied: [
+        {
+          version: '000099',
+          name: '000099_removed.sql',
+          checksum: 'a'.repeat(64),
+          committed: true,
+        },
+      ],
     });
     await assert.rejects(() => runMigrations(pool, directory), /unknown migration version/);
   });
