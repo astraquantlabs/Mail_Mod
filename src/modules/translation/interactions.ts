@@ -1,6 +1,6 @@
-import { Events,type Client,type ButtonInteraction,type StringSelectMenuInteraction } from "discord.js";
+import { ActionRowBuilder,Events,StringSelectMenuBuilder,type Client,type ButtonInteraction,type StringSelectMenuInteraction } from "discord.js";
 import { getLanguage,setLanguage } from "../../database/repositories/user-preferences";
-import { isLanguageCode } from "./languages";
+import { isLanguageCode,LANGUAGES } from "./languages";
 import { getTranslationSource } from "./components";
 import { translateText,TranslationError } from "./service";
 import { logger } from "../../core/logger";
@@ -10,10 +10,15 @@ async function handleTranslation(interaction:ButtonInteraction|StringSelectMenuI
  if(!isLanguageSelect&&!isPreferredButton)return;
  const id=interaction.customId.split(":")[2]??"",source=getTranslationSource(id);
  if(!source){await interaction.reply({content:"This translation control has expired. Ask the bot to post it again.",ephemeral:true});return;}
+ let language=getLanguage(interaction.user.id);
+ if(isPreferredButton&&language==="en"){
+  const menu=new StringSelectMenuBuilder().setCustomId("tr:language:"+id).setPlaceholder("Choose your preferred language").addOptions(LANGUAGES.map(item=>({label:item.label,value:item.code})));
+  await interaction.reply({content:"Choose a language. Your selection will be remembered for future translations.",components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],ephemeral:true});
+  return;
+ }
  await interaction.deferReply({ephemeral:true});
  try{
-  let language=getLanguage(interaction.user.id);
-  if(interaction.isStringSelectMenu()&&isLanguageSelect){
+  if(isLanguageSelect){
    const selected=interaction.values[0]??"";
    if(!isLanguageCode(selected)){await interaction.editReply("That language is not supported.");return;}
    language=selected;setLanguage(interaction.user.id,language);

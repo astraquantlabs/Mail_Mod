@@ -10,7 +10,8 @@ const DANGEROUS_EXTENSIONS=new Set([".exe",".dll",".scr",".bat",".cmd",".com",".
 export async function evaluateAutomod(message:Message):Promise<void>{
  if(!message.guild||message.author.bot||message.webhookId)return;
  const settings=getGuildSettings(message.guild.id);if(!settings.automodEnabled||settings.honeypotChannelId===message.channelId||isAllowlisted(message.guild.id,"automod_user",message.author.id))return;
- const member=message.member;if(member&&hasAccess("staff",member))return;
+ const member=message.member??await message.guild.members.fetch(message.author.id).catch(()=>null);
+ if(member&&hasAccess("staff",member))return;
  const blockedTerms=Array.isArray(settings.config.blockedTerms)?settings.config.blockedTerms.filter((x):x is string=>typeof x==="string"):[];
  const findings=detectMessage({content:message.content,userId:message.author.id,guildId:message.guild.id,mentionCount:message.mentions.users.size+message.mentions.roles.size+(message.mentions.everyone?10:0),config:{blockedTerms}});
  const dangerous=message.attachments.some(file=>DANGEROUS_EXTENSIONS.has(file.name.slice(file.name.lastIndexOf(".")).toLowerCase()));
@@ -35,5 +36,5 @@ export async function evaluateAutomod(message:Message):Promise<void>{
  try{recordSecurityEvent({guildId:message.guild.id,actorId:message.author.id,targetId:message.author.id,eventType:"automod",outcome:deleted?"deleted":"flagged",details:reason+"; punishment="+punishment});}
  catch(error){logger.error({err:error},"Failed to persist automod event");}
  const log=settings.modLogChannelId?await message.guild.channels.fetch(settings.modLogChannelId).catch(()=>null):null;
- if(log?.isTextBased()&&"send" in log)await log.send({content:"Automod "+(deleted?"deleted":"flagged")+" a message by "+message.author.tag+". Rules: "+reason+". Action: "+punishment,allowedMentions:{parse:[]}}).catch(()=>undefined);
+ if(log?.isTextBased()&&"send" in log)await log.send({content:"Automod "+(deleted?"deleted":"flagged")+" a message by "+message.author.tag+". Rules: "+reason+". Action: "+punishment,allowedMentions:{parse:[]}});
 }
