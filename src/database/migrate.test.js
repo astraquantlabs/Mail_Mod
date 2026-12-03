@@ -18,7 +18,7 @@ async function withMigrations(files, callback) {
 }
 
 function fakePool({ applied = [], failOnSql, failOnUnlock = false } = {}) {
-  const state = { applied: [...applied], executed: [], lock: false, released: false };
+  const state = { applied: [...applied], executed: [], lock: false, released: false, releaseError: undefined };
   const client = {
     async query(sql, values = []) {
       const normalized = sql.trim();
@@ -52,8 +52,9 @@ function fakePool({ applied = [], failOnSql, failOnUnlock = false } = {}) {
       state.executed.push(normalized);
       return { rows: [] };
     },
-    release() {
+    release(error) {
       state.released = true;
+      state.releaseError = error;
     },
   };
   return { state, pool: { connect: async () => client } };
@@ -75,6 +76,7 @@ test('applies migrations in version order and records checksums', async () => {
     assert.equal(state.applied.length, 2);
     assert.equal(state.lock, false);
     assert.equal(state.released, true);
+    assert.match(state.releaseError.message, /unlock failed/);
   });
 });
 
