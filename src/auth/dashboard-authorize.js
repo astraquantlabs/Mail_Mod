@@ -1,6 +1,6 @@
 import { PermissionFlagsBits } from 'discord.js';
 
-const SNOWFLAKE = /^\\d{17,20}$/u;
+const SNOWFLAKE = /^\d{17,20}$/u;
 
 function denied(reason) {
   return Object.freeze({ allowed: false, reason });
