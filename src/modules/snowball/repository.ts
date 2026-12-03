@@ -1,7 +1,7 @@
 import { db } from "../../database/connection";
 import { ensureGuild } from "../../database/repositories/guild-settings";
 export type SnowballStats={coins:number;collected:number;hits:number;misses:number;snowballs:number;lastCollectAt:number;optedOut:boolean;upgrades:Record<string,number>};
-export type CollectResult={ok:boolean;reason:"cooldown" as const|"capacity"|"opted_out"|null;amount:number;snowballs:number;nextAvailableAt:number};
+export type CollectResult={ok:boolean;reason:"cooldown"|"capacity"|"opted_out"|null;amount:number;snowballs:number;nextAvailableAt:number};
 function ensurePlayer(guildId:string,userId:string):void{ensureGuild(guildId);db.query("INSERT INTO snowball_stats(guild_id,user_id) VALUES (?,?) ON CONFLICT(guild_id,user_id) DO NOTHING").run(guildId,userId);}
 export function getSnowballStats(guildId:string,userId:string):SnowballStats{
  ensurePlayer(guildId,userId);
