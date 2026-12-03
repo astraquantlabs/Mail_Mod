@@ -1,0 +1,32 @@
+export type AntiNukeRiskEvent =
+  | "channel_delete"
+  | "role_delete"
+  | "member_kick"
+  | "member_ban"
+  | "bot_add"
+  | "webhook_create"
+  | "webhook_update"
+  | "webhook_delete"
+  | "dangerous_role_update"
+  | "dangerous_member_role_grant";
+
+const ESCALATION_EVENTS: ReadonlySet<string> = new Set<AntiNukeRiskEvent>([
+  "channel_delete",
+  "role_delete",
+  "member_kick",
+  "member_ban",
+  "bot_add",
+  "webhook_create",
+  "webhook_update",
+  "webhook_delete",
+  "dangerous_role_update",
+  "dangerous_member_role_grant",
+]);
+
+export function isEscalationEvent(event: string): event is AntiNukeRiskEvent {
+  return ESCALATION_EVENTS.has(event);
+}
+
+export function shouldEscalate(event: string, count: number, threshold: number): boolean {
+  return isEscalationEvent(event) && Number.isInteger(count) && count >= threshold;
+}

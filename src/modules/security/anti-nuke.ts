@@ -1,46 +1,159 @@
-import { AuditLogEvent,Events,PermissionFlagsBits,type Client,type Guild,type GuildAuditLogsEntry,type GuildMember,type Role } from "discord.js";
-import { isAllowlisted,recordSecurityEvent } from "../../database/repositories/security";
+import {
+  AuditLogEvent,
+  Events,
+  PermissionFlagsBits,
+  type Client,
+  type Guild,
+  type GuildAuditLogsEntry,
+  type Role,
+} from "discord.js";
+import { isAllowlisted, recordSecurityEvent } from "../../database/repositories/security";
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 import { logger } from "../../core/logger";
-const windows=new Map<string,number[]>(),seenEntries=new Map<string,number>();
-const HIGH_RISK=[PermissionFlagsBits.Administrator,PermissionFlagsBits.ManageGuild,PermissionFlagsBits.ManageRoles,PermissionFlagsBits.ManageChannels,PermissionFlagsBits.BanMembers,PermissionFlagsBits.KickMembers];
-function hasNewDangerousPermissions(oldRole:Role,newRole:Role):boolean{return HIGH_RISK.some(permission=>!oldRole.permissions.has(permission)&&newRole.permissions.has(permission));}
-async function inspect(guild:Guild,type:AuditLogEvent,targetId?:string):Promise<void>{
- const settings=getGuildSettings(guild.id);if(settings.securityMode==="off")return;
- const limit=settings.securityMode==="strict"?3:4,windowMs=settings.securityMode==="strict"?8_000:12_000;
- const logs=await guild.fetchAuditLogs({type,limit:5}).catch(error=>{logger.warn({err:error,guildId:guild.id},"Anti-nuke cannot read audit logs; check View Audit Log permission");return null;});if(!logs)return;
- const entry=logs.entries.find((item:GuildAuditLogsEntry)=>item.createdTimestamp>Date.now()-15_000&&(!targetId||item.targetId===targetId));
- if(!entry?.id||!entry.executorId||entry.executorId===guild.client.user?.id)return;
- const now=Date.now();
- for(const[id,at]of seenEntries)if(now-at>5*60_000)seenEntries.delete(id);
- if(seenEntries.has(entry.id))return;seenEntries.set(entry.id,now);
- if(seenEntries.size>5_000)seenEntries.delete(seenEntries.keys().next().value as string);
- const actorId=entry.executorId;if(actorId===guild.ownerId||isAllowlisted(guild.id,"trusted_admin",actorId))return;
- const key=guild.id+":"+actorId,events=(windows.get(key)??[]).filter(time=>now-time<windowMs);events.push(now);windows.set(key,events);
- try{recordSecurityEvent({guildId:guild.id,actorId,targetId:targetId??"",eventType:"anti_nuke_"+type,outcome:events.length>=limit?"threshold":"observed",details:"Audit entry "+entry.id+"; recent destructive events="+events.length});}
- catch(error){logger.error({err:error},"Failed to write anti-nuke event");}
- if(events.length<limit)return;
- const bot=await guild.members.fetchMe().catch(()=>null);if(!bot?.permissions.has(PermissionFlagsBits.BanMembers))return;
- const actor=await guild.members.fetch(actorId).catch(()=>null);if(!actor||actor.id===guild.ownerId||actor.roles.highest.position>=bot.roles.highest.position)return;
- try{await guild.members.ban(actorId,{reason:"Anti-nuke: repeated destructive actions detected in a short window."});windows.delete(key);}
- catch(error){logger.warn({err:error,guildId:guild.id,actorId},"Anti-nuke could not ban suspected actor");}
- const log=settings.modLogChannelId?await guild.channels.fetch(settings.modLogChannelId).catch(()=>null):null;
- if(log?.isTextBased()&&"send" in log)await log.send({content:"Anti-nuke detected repeated destructive actions by <@"+actorId+">. Ban request succeeded; inspect audit logs.",allowedMentions:{parse:[]}}).catch(()=>undefined);
- if(windows.size>2_000)for(const[id,times]of windows)if(!times.length||now-times[times.length-1]!>windowMs*2)windows.delete(id);
+import { isEscalationEvent, shouldEscalate, type AntiNukeRiskEvent } from "./risk-policy";
+
+const windows = new Map<string, number[]>();
+const seenEntries = new Map<string, number>();
+const HIGH_RISK = [
+  PermissionFlagsBits.Administrator,
+  PermissionFlagsBits.ManageGuild,
+  PermissionFlagsBits.ManageRoles,
+  PermissionFlagsBits.ManageChannels,
+  PermissionFlagsBits.BanMembers,
+  PermissionFlagsBits.KickMembers,
+] as const;
+
+function hasNewDangerousPermissions(oldRole: Role, newRole: Role): boolean {
+  return HIGH_RISK.some((permission) => !oldRole.permissions.has(permission) && newRole.permissions.has(permission));
 }
-function safeInspect(guild:Guild,type:AuditLogEvent,targetId?:string):void{void inspect(guild,type,targetId).catch(error=>logger.error({err:error,guildId:guild.id},"Anti-nuke event processing failed"));}
-export function registerAntiNuke(client:Client):void{
- client.on(Events.ChannelDelete,channel=>{if("guild" in channel)safeInspect(channel.guild,AuditLogEvent.ChannelDelete,channel.id);});
- client.on(Events.ChannelCreate,channel=>{if("guild" in channel)safeInspect(channel.guild,AuditLogEvent.ChannelCreate,channel.id);});
- client.on(Events.GuildRoleDelete,role=>safeInspect(role.guild,AuditLogEvent.RoleDelete,role.id));
- client.on(Events.GuildRoleCreate,role=>safeInspect(role.guild,AuditLogEvent.RoleCreate,role.id));
- client.on(Events.GuildRoleUpdate,(oldRole,newRole)=>{if(hasNewDangerousPermissions(oldRole,newRole))safeInspect(newRole.guild,AuditLogEvent.RoleUpdate,newRole.id);});
- client.on(Events.GuildMemberUpdate,(oldMember,newMember)=>{
-  const gained=newMember.roles.cache.filter(role=>!oldMember.roles.cache.has(role.id)&&HIGH_RISK.some(permission=>role.permissions.has(permission)));
-  if(gained.size)safeInspect(newMember.guild,AuditLogEvent.MemberRoleUpdate,newMember.id);
- });
- client.on(Events.GuildMemberRemove,member=>safeInspect(member.guild,AuditLogEvent.MemberKick,member.id));
- client.on(Events.GuildMemberAdd,member=>{if(member.user.bot)safeInspect(member.guild,AuditLogEvent.BotAdd,member.id);});
- client.on(Events.GuildBanAdd,ban=>safeInspect(ban.guild,AuditLogEvent.MemberBanAdd,ban.user.id));
- client.on(Events.WebhooksUpdate,channel=>{if("guild" in channel){safeInspect(channel.guild,AuditLogEvent.WebhookCreate);safeInspect(channel.guild,AuditLogEvent.WebhookDelete);}});
+
+const AUDIT_TYPES: Record<AntiNukeRiskEvent, AuditLogEvent> = {
+  channel_delete: AuditLogEvent.ChannelDelete,
+  role_delete: AuditLogEvent.RoleDelete,
+  member_kick: AuditLogEvent.MemberKick,
+  member_ban: AuditLogEvent.MemberBanAdd,
+  bot_add: AuditLogEvent.BotAdd,
+  webhook_create: AuditLogEvent.WebhookCreate,
+  webhook_update: AuditLogEvent.WebhookUpdate,
+  webhook_delete: AuditLogEvent.WebhookDelete,
+  dangerous_role_update: AuditLogEvent.RoleUpdate,
+  dangerous_member_role_grant: AuditLogEvent.MemberRoleUpdate,
+};
+
+function record(guildId: string, actorId: string, targetId: string, eventType: string, outcome: string, details: string): void {
+  try {
+    recordSecurityEvent({ guildId, actorId, targetId, eventType: "anti_nuke_" + eventType, outcome, details });
+  } catch (error) {
+    logger.error({ err: error, guildId }, "Failed to persist anti-nuke event");
+  }
+}
+
+async function notify(guild: Guild, content: string): Promise<void> {
+  const settings = getGuildSettings(guild.id);
+  const channel = settings.modLogChannelId ? await guild.channels.fetch(settings.modLogChannelId).catch(() => null) : null;
+  if (channel?.isTextBased() && "send" in channel) {
+    await channel.send({ content, allowedMentions: { parse: [] } }).catch((error: unknown) => {
+      logger.warn({ err: error, guildId: guild.id }, "Could not send anti-nuke alert");
+    });
+  }
+}
+
+async function inspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: string): Promise<void> {
+  const settings = getGuildSettings(guild.id);
+  if (settings.securityMode === "off" || !isEscalationEvent(eventType)) return;
+
+  const now = Date.now();
+  for (const [id, at] of seenEntries) if (now - at > 5 * 60_000) seenEntries.delete(id);
+
+  const logs = await guild.fetchAuditLogs({ type: AUDIT_TYPES[eventType], limit: 5 }).catch((error: unknown) => {
+    logger.warn({ err: error, guildId: guild.id, eventType }, "Anti-nuke cannot read audit logs; View Audit Log is required");
+    return null;
+  });
+  if (!logs) return;
+
+  const entry = logs.entries.find((item: GuildAuditLogsEntry) =>
+    item.createdTimestamp > now - 15_000 && (!targetId || item.targetId === targetId),
+  );
+  if (!entry?.id || !entry.executorId || entry.executorId === guild.client.user?.id) return;
+  if (seenEntries.has(entry.id)) return;
+  seenEntries.set(entry.id, now);
+  if (seenEntries.size > 5_000) {
+    const oldest = seenEntries.keys().next().value as string | undefined;
+    if (oldest) seenEntries.delete(oldest);
+  }
+
+  const actorId = entry.executorId;
+  if (actorId === guild.ownerId || isAllowlisted(guild.id, "trusted_admin", actorId)) return;
+
+  const threshold = settings.securityMode === "strict" ? 3 : 4;
+  const windowMs = settings.securityMode === "strict" ? 8_000 : 12_000;
+  const key = guild.id + ":" + actorId;
+  const recent = (windows.get(key) ?? []).filter((time) => now - time < windowMs);
+  recent.push(now);
+  windows.set(key, recent);
+  record(guild.id, actorId, targetId ?? "", eventType, recent.length >= threshold ? "threshold" : "observed",
+    "Audit entry " + entry.id + "; destructive events in window=" + recent.length);
+
+  if (!shouldEscalate(eventType, recent.length, threshold)) {
+    if (windows.size > 2_000) {
+      for (const [id, times] of windows) if (!times.length || now - times[times.length - 1]! > windowMs * 2) windows.delete(id);
+    }
+    return;
+  }
+
+  const bot = await guild.members.fetchMe().catch(() => null);
+  let outcome = "ban_failed";
+  let detail = "Bot lacks Ban Members permission or could not resolve its member record.";
+  const actor = await guild.members.fetch(actorId).catch(() => null);
+  if (bot?.permissions.has(PermissionFlagsBits.BanMembers) && actor && actor.id !== guild.ownerId &&
+      actor.roles.highest.position < bot.roles.highest.position) {
+    try {
+      await guild.members.ban(actorId, { reason: "Anti-nuke: repeated destructive actions detected in a short window." });
+      outcome = "banned";
+      detail = "Discord confirmed the ban.";
+      windows.delete(key);
+    } catch (error) {
+      detail = error instanceof Error ? error.message.slice(0, 300) : "Discord rejected the ban request.";
+    }
+  } else if (actor?.id === guild.ownerId) {
+    detail = "The server owner cannot be banned by the bot.";
+  } else if (actor && bot && actor.roles.highest.position >= bot.roles.highest.position) {
+    detail = "Bot role hierarchy is not high enough to ban the actor.";
+  }
+
+  record(guild.id, actorId, targetId ?? "", eventType, outcome, detail);
+  await notify(guild, "Anti-nuke threshold reached for <@" + actorId + "> (" + recent.length + " destructive actions). Ban outcome: " + outcome + ". " + detail);
+}
+
+function safeInspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: string): void {
+  void inspect(guild, eventType, targetId).catch((error: unknown) =>
+    logger.error({ err: error, guildId: guild.id, eventType }, "Anti-nuke event processing failed"),
+  );
+}
+
+export function registerAntiNuke(client: Client): void {
+  client.on(Events.ChannelDelete, (channel) => {
+    if ("guild" in channel) safeInspect(channel.guild, "channel_delete", channel.id);
+  });
+  client.on(Events.GuildRoleDelete, (role) => safeInspect(role.guild, "role_delete", role.id));
+  client.on(Events.GuildRoleUpdate, (oldRole, newRole) => {
+    if (hasNewDangerousPermissions(oldRole, newRole)) safeInspect(newRole.guild, "dangerous_role_update", newRole.id);
+  });
+  client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
+    const gained = newMember.roles.cache.filter((role) =>
+      !oldMember.roles.cache.has(role.id) && HIGH_RISK.some((permission) => role.permissions.has(permission)),
+    );
+    if (gained.size) safeInspect(newMember.guild, "dangerous_member_role_grant", newMember.id);
+  });
+  client.on(Events.GuildMemberRemove, (member) => safeInspect(member.guild, "member_kick", member.id));
+  client.on(Events.GuildMemberAdd, (member) => {
+    if (member.user.bot) safeInspect(member.guild, "bot_add", member.id);
+  });
+  client.on(Events.GuildBanAdd, (ban) => safeInspect(ban.guild, "member_ban", ban.user.id));
+  client.on(Events.WebhooksUpdate, (channel) => {
+    if (!("guild" in channel)) return;
+    safeInspect(channel.guild, "webhook_create");
+    safeInspect(channel.guild, "webhook_update");
+    safeInspect(channel.guild, "webhook_delete");
+  });
 }
