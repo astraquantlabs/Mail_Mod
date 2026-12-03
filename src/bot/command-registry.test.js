@@ -9,6 +9,7 @@ test('registers a command with normalized aliases', () => {
     name: 'Ping',
     aliases: ['P'],
     description: 'Ping command',
+    access: 'member',
     execute: handler,
   });
   assert.equal(registry.get('ping').execute, handler);
@@ -39,5 +40,22 @@ test('rejects malformed command definitions', () => {
   assert.throws(
     () => registry.register({ name: 'missing-handler', description: 'Bad' }),
     /execute/,
+  );
+});
+
+test('requires explicit valid access metadata', () => {
+  const registry = createCommandRegistry();
+  const execute = async () => {};
+  assert.throws(
+    () => registry.register({ name: 'missing-access', description: 'Missing', execute }),
+    /access/,
+  );
+  assert.throws(
+    () => registry.register({ name: 'invalid-access', description: 'Invalid', access: 'admin', execute }),
+    /access/,
+  );
+  assert.equal(
+    registry.register({ name: 'valid-access', description: 'Valid', access: 'member', execute }).access,
+    'member',
   );
 });
