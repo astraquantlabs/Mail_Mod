@@ -1,10 +1,7 @@
 import { isIP } from 'node:net';
 
 export type ContentFindingCategory =
-  | 'profanity'
-  | 'adult_link'
-  | 'malicious_link'
-  | 'shortened_link';
+  'profanity' | 'adult_link' | 'malicious_link' | 'shortened_link';
 
 export interface ContentFinding {
   readonly category: ContentFindingCategory;
@@ -38,7 +35,8 @@ const MAX_DOMAINS = 50_000;
 const MAX_REPUTATION_ENTRIES = 50_000;
 function isInvisibleFormatting(character: string): boolean {
   const codePoint = character.codePointAt(0) ?? 0;
-  return codePoint === 0x00ad ||
+  return (
+    codePoint === 0x00ad ||
     codePoint === 0x034f ||
     codePoint === 0x061c ||
     codePoint === 0x115f ||
@@ -48,7 +46,8 @@ function isInvisibleFormatting(character: string): boolean {
     (codePoint >= 0x200b && codePoint <= 0x200f) ||
     (codePoint >= 0x202a && codePoint <= 0x202e) ||
     (codePoint >= 0x2060 && codePoint <= 0x206f) ||
-    codePoint === 0xfeff;
+    codePoint === 0xfeff
+  );
 }
 
 const LEET_MAP: Readonly<Record<string, string>> = Object.freeze({
@@ -59,7 +58,7 @@ const LEET_MAP: Readonly<Record<string, string>> = Object.freeze({
   '!': 'i',
   '0': 'o',
   '5': 's',
-  '$': 's',
+  $: 's',
   '7': 't',
 });
 
@@ -90,14 +89,20 @@ function containsConfiguredTerm(normalizedMessage: string, rawTerm: string): boo
 
 function validPublicHostname(hostname: string): boolean {
   if (!hostname || hostname.includes('%') || isIP(hostname) !== 0) return false;
-  if (!hostname.includes('.') || hostname === 'localhost' ||
-      hostname.endsWith('.localhost') || hostname.endsWith('.local')) return false;
+  if (
+    !hostname.includes('.') ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local')
+  )
+    return false;
 
-  return hostname.split('.').every((label) =>
-    label.length > 0 &&
-    label.length <= 63 &&
-    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label),
-  );
+  return hostname
+    .split('.')
+    .every(
+      (label) =>
+        label.length > 0 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label),
+    );
 }
 
 function extractHosts(content: string): string[] {
@@ -112,9 +117,16 @@ function extractHosts(content: string): string[] {
 
     try {
       const parsed = new URL(candidate);
-      if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
-          parsed.username || parsed.password) continue;
-      const hostname = parsed.hostname.toLowerCase().replace(/\.$/u, '').replace(/^www\./u, '');
+      if (
+        (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+        parsed.username ||
+        parsed.password
+      )
+        continue;
+      const hostname = parsed.hostname
+        .toLowerCase()
+        .replace(/\.$/u, '')
+        .replace(/^www\./u, '');
       if (validPublicHostname(hostname)) hosts.add(hostname);
     } catch {
       // Malformed URLs are not confirmed reputation matches.
@@ -152,11 +164,13 @@ function matchesReputation(
 }
 
 function validateBounds(config: ContentConfig): void {
-  if (config.profanityTerms.length > MAX_TERMS ||
-      config.adultDomains.length > MAX_DOMAINS ||
-      config.maliciousDomains.length > MAX_DOMAINS ||
-      config.shortenerDomains.length > MAX_DOMAINS ||
-      config.reputationEntries.length > MAX_REPUTATION_ENTRIES) {
+  if (
+    config.profanityTerms.length > MAX_TERMS ||
+    config.adultDomains.length > MAX_DOMAINS ||
+    config.maliciousDomains.length > MAX_DOMAINS ||
+    config.shortenerDomains.length > MAX_DOMAINS ||
+    config.reputationEntries.length > MAX_REPUTATION_ENTRIES
+  ) {
     throw new RangeError('AutoMod content configuration exceeds supported bounds');
   }
 }
@@ -193,9 +207,11 @@ export function detectContent(
         reason: 'URL host matched a configured shortener; destination inspection is required',
       });
     }
-    if (config.adultProtectionEnabled &&
-        (matchesDomain(host, config.adultDomains) ||
-          matchesReputation(host, config.reputationEntries, 'adult_link', now))) {
+    if (
+      config.adultProtectionEnabled &&
+      (matchesDomain(host, config.adultDomains) ||
+        matchesReputation(host, config.reputationEntries, 'adult_link', now))
+    ) {
       findings.push({
         category: 'adult_link',
         severity: 60,
@@ -203,9 +219,11 @@ export function detectContent(
         reason: 'URL host matched the configured adult-domain reputation data',
       });
     }
-    if (config.maliciousLinkProtectionEnabled &&
-        (matchesDomain(host, config.maliciousDomains) ||
-          matchesReputation(host, config.reputationEntries, 'malicious_link', now))) {
+    if (
+      config.maliciousLinkProtectionEnabled &&
+      (matchesDomain(host, config.maliciousDomains) ||
+        matchesReputation(host, config.reputationEntries, 'malicious_link', now))
+    ) {
       findings.push({
         category: 'malicious_link',
         severity: 80,
