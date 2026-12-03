@@ -1,75 +1,89 @@
-# Programming Bot — Node.js migration branch
+# Program Bot
 
-This branch is the Node.js + TypeScript migration of the private, centrally operated Programming Bot. The existing Go implementation is preserved on `go-port` as a rollback/reference branch.
+Private Discord bot and dashboard platform. This repository is being migrated in place; the Go implementation remains preserved on `go-port`. The Node implementation is developed on `node-port`. The default `main` branch is not changed by this work.
 
-## Current migration status
+## Status
 
-This is an active migration, **not a production-ready replacement yet**.
+The Node branch is **under active development and is not production-ready**.
 
-Implemented on `node-port`:
-- Node.js 24 + strict TypeScript project configuration.
-- Environment validation for Discord, Supabase PostgreSQL, Redis, sessions, origins and runner credentials.
-- Structured logging with credential redaction.
-- Bounded PostgreSQL pool with TLS enforcement and transaction-scoped Supabase user/guild context.
-- Redis client with bounded connection/retry settings and cleanup.
-- Dependency readiness checks.
-- Managed startup/shutdown lifecycle with reverse-order cleanup.
-- Discord gateway startup and Fastify HTTP health endpoints.
-- Automated tests for configuration, logging, PostgreSQL transactions, Redis lifecycle, readiness and startup/shutdown.
-- Source inventory and feature parity tracking against the Python source.
+Current JavaScript foundation:
+- Node.js 20.19+ with ES modules.
+- Validated environment configuration with dotenv and Zod.
+- Pino structured logging with credential and token redaction.
+- Bounded PostgreSQL pool with TLS verification and tenant-scoped transaction helpers.
+- ioredis client with bounded connection retries and graceful cleanup.
+- Immutable SQL migration runner with SHA-256 drift detection, PostgreSQL advisory locking, per-migration transactions and explicit operator invocation.
+- Automated Node.js tests for configuration, logging, PostgreSQL, Redis, transactions and migration behavior.
 
-Not yet ported or not verified:
-- Full prefix and slash command registry and shared command authorization.
-- Complete moderation, AutoMod, anti-nuke, anti-raid and Modmail modules.
-- Community features, programming lookup tools and isolated code-runner integration.
-- Supabase Discord OAuth, session management, CSRF and full multi-page owner dashboard.
-- Guild application approval, allowlisting, revocation and complete tenant-scoped repositories.
-- Schema reconciliation, real Supabase migrations and two-user/two-guild RLS integration tests.
-- End-to-end Discord tests, production load tests and deployment verification.
+Legacy TypeScript files remain temporarily as migration references and are not the target implementation. The runtime entrypoint and Discord sharding lifecycle will be converted to JavaScript in a later module.
 
-The runtime currently provides the gateway and health-check foundation; it does not yet expose the full bot feature set. Do not invite the bot to production servers on the basis of this branch's current state.
+Not yet implemented or verified:
+- Discord.js v14 ShardingManager runtime and unified prefix/slash command router.
+- Server-side owner, Manage Server and configured-staff authorization.
+- Full AutoMod, false-positive guard, reputation feeds and enforcement.
+- Anti-nuke, anti-raid, moderation cases and appeals.
+- Modmail and dashboard inbox.
+- Programming lookup commands and games, including the snowball game.
+- Express, Socket.io and React dashboard with Discord OAuth2.
+- Dashboard configuration, live pub/sub updates, analytics and audit views.
+- Full schema reconciliation and two-user/two-guild PostgreSQL RLS integration tests.
+- Production load, security and deployment verification.
 
-## Architecture and safety boundaries
+Do not invite this branch to production servers yet.
 
-- One centrally operated Discord bot; guild access remains approval-only.
-- Keep the Go implementation and production database untouched during migration.
-- Use Supabase PostgreSQL and the existing Redis service; no destructive schema changes.
-- Browser requests must use a verified OAuth session and user-scoped RLS transactions. Never trust a user ID supplied by the browser.
-- Bot/service-role database operations must remain server-side and tenant-scoped.
+## Architecture and security boundaries
+
+- Bot shards, dashboard API and background workers are separate runtime services.
+- PostgreSQL is the source of truth for persistent data; Redis is used for cache, rate limits, queues and pub/sub.
+- Dashboard requests must use verified OAuth sessions and server-side authorization. Never trust a guild ID, user ID or role list supplied by the browser.
+- Browser-facing guild data must be protected by PostgreSQL RLS and tenant-scoped transactions.
+- Bot/service database credentials remain server-side.
 - Server setup, AutoMod/security configuration, moderation settings and staff permissions are dashboard-only.
-- Prefix and slash commands must share one handler and one authorization policy.
-- Never execute user-submitted code in the bot/API process. Use a separately isolated runner over authenticated TLS.
-- Never commit secrets. Configure environment variables through the hosting provider.
+- Prefix and slash commands must share one handler and authorization policy.
+- User-submitted code must never execute inside the bot or API process.
+- Never commit secrets. Use environment variables or the hosting provider's secret manager.
 
-## Development
+## Requirements
 
-Requirements: Node.js 24 and npm 11.
+- Node.js 20.19 or newer
+- npm 10 or newer
+- PostgreSQL with TLS enabled
+- Redis (TLS is required in production)
+
+## Local setup
 
 ```sh
 npm ci
 cp .env.example .env
-# Fill required values locally; never commit .env.
-npm run dev
+# Edit .env with local development credentials.
+npm test
+npm run lint
+npm run format:check
 ```
 
-Production build:
+The foundation is not yet a runnable production bot. The Discord runtime and dashboard are being added module by module.
+
+## Database migrations
+
+Migrations are intentionally **not** run during application startup.
 
 ```sh
-npm ci
+npm run db:migrate
+```
+
+Only reviewed files in `database/migrations/` are executed. Use six-digit immutable filenames such as `000001_create_core_tables.sql`. The runner uses a PostgreSQL advisory lock and verifies checksums. Do not copy the existing `supabase/migrations/` files into this directory until the conflicting guild registries and RLS policies have been reconciled.
+
+Run migrations against a disposable development database first. Production migration execution requires a separate explicit operator decision.
+
+## Verification
+
+```sh
 npm test
+npm run test:legacy
 npm run typecheck
 npm run lint
 npm run format:check
 npm run build
-npm start
 ```
 
-The process binds to `0.0.0.0` and uses `PORT`. Health endpoints:
-- `GET /health/live`
-- `GET /health/ready`
-
-Readiness requires PostgreSQL, Redis and the Discord gateway. In development, Redis may be omitted, but readiness will remain false.
-
-## Deployment policy
-
-No deployment is authorized by this repository change. Do not apply database migrations or connect production credentials until schema reconciliation and RLS integration tests are complete. Do not merge this branch into `main` until the release gates above pass.
+CI is required for each module. A passing foundation test suite does not mean the full bot is complete or production-ready.
