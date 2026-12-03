@@ -29,16 +29,22 @@ export const setupCommand:BotCommand={name:"setup",description:"Configure prefix
   const[sub,...args]=ctx.args;
   const guild=ctx.client.guilds.cache.get(ctx.guildId);
   if(sub==="automod-allow-channel"||sub==="automod-remove-channel"){
-   const id=extractId(args[0]),channel=id&&guild?await guild.channels.fetch(id).catch(()=>null):null;
-   if(!channel||channel.type!==ChannelType.GuildText){await ctx.reply("Choose a text channel in this server.");return;}
-   updateConfigList(ctx.guildId,"automodAllowedChannels",id!,sub==="automod-allow-channel");
-   await ctx.reply(sub==="automod-allow-channel"?"Automod exemption added for "+channel.toString()+".":"Automod exemption removed for "+channel.toString()+".");return;
+   const id=extractId(args[0]);if(!id){await ctx.reply("Choose a text channel in this server.");return;}
+   if(sub==="automod-allow-channel"){
+    const channel=guild?await guild.channels.fetch(id).catch(()=>null):null;
+    if(!channel||channel.type!==ChannelType.GuildText){await ctx.reply("Choose a text channel in this server.");return;}
+    updateConfigList(ctx.guildId,"automodAllowedChannels",id,true);await ctx.reply("Automod exemption added for "+channel.toString()+".");return;
+   }
+   updateConfigList(ctx.guildId,"automodAllowedChannels",id,false);await ctx.reply("Automod channel exemption removed for <#"+id+">.");return;
   }
   if(sub==="automod-allow-role"||sub==="automod-remove-role"){
-   const id=extractId(args[0]),role=id&&guild?await guild.roles.fetch(id).catch(()=>null):null;
-   if(!role||role.id===guild?.roles.everyone.id){await ctx.reply("Choose a valid non-everyone role in this server.");return;}
-   updateConfigList(ctx.guildId,"automodAllowedRoles",id!,sub==="automod-allow-role");
-   await ctx.reply(sub==="automod-allow-role"?"Automod exemption added for @"+role.name+".":"Automod exemption removed for @"+role.name+".");return;
+   const id=extractId(args[0]);if(!id){await ctx.reply("Choose a valid role in this server.");return;}
+   if(sub==="automod-allow-role"){
+    const role=guild?await guild.roles.fetch(id).catch(()=>null):null;
+    if(!role||role.id===guild?.roles.everyone.id){await ctx.reply("Choose a valid non-everyone role in this server.");return;}
+    updateConfigList(ctx.guildId,"automodAllowedRoles",id,true);await ctx.reply("Automod exemption added for @"+role.name+".");return;
+   }
+   updateConfigList(ctx.guildId,"automodAllowedRoles",id,false);await ctx.reply("Automod role exemption removed for <@&"+id+">.");return;
   }
   if(sub==="prefix"){const value=args.join("");if(!/^[!?.$-]{1,3}$/u.test(value)){await ctx.reply("Prefix must be 1–3 safe punctuation characters.");return;}setPrefix(ctx.guildId,value);await ctx.reply("Prefix set to "+value);return;}
   if(sub==="staff-role"){
@@ -51,11 +57,16 @@ export const setupCommand:BotCommand={name:"setup",description:"Configure prefix
    setStaffRole(ctx.guildId,id);await ctx.reply("Staff role configured.");return;
   }
   if(sub==="mod-log"||sub==="modmail-log"){const id=extractId(args[0]);if(!id){await ctx.reply("Select a text channel.");return;}if(sub==="mod-log")setModLogChannel(ctx.guildId,id);else setModmailLogChannel(ctx.guildId,id);await ctx.reply(sub==="mod-log"?"Moderation log configured.":"Modmail audit channel configured.");return;}
-  if(sub==="automod"){const enabled=args[0]==="true";setAutomodEnabled(ctx.guildId,enabled);await ctx.reply("Automod "+(enabled?"enabled":"disabled")+".");return;}
+  if(sub==="automod"){
+   if(args[0]!=="true"&&args[0]!=="false"){await ctx.reply("Usage: !setup automod true|false");return;}
+   const enabled=args[0]==="true";setAutomodEnabled(ctx.guildId,enabled);await ctx.reply("Automod "+(enabled?"enabled":"disabled")+".");return;
+  }
   if(sub==="blocked-term"||sub==="remove-blocked-term"){
    const term=args.join(" ").trim();if(term.length<3||term.length>64){await ctx.reply("Blocked terms must be 3–64 characters.");return;}
-   const current=getStringConfigList(getGuildSettings(ctx.guildId).config,"blockedTerms");
-   const next=sub==="blocked-term"?[...new Set([...current,term])]:current.filter(x=>x!==term);
+   const current=getStringConfigList(getGuildSettings(ctx.guildId).config,"blockedTerms"),normalized=normalizeForModeration(term);
+   const next=sub==="blocked-term"
+    ?(current.some(item=>normalizeForModeration(item)===normalized)?current:[...current,term])
+    :current.filter(item=>normalizeForModeration(item)!==normalized);
    updateGuildConfig(ctx.guildId,{blockedTerms:next});await ctx.reply(sub==="blocked-term"?"Blocked term added. Review false-positive risk before enabling broadly.":"Blocked term removed.");return;
   }
   if(sub==="list-blocked-terms"){const terms=getStringConfigList(getGuildSettings(ctx.guildId).config,"blockedTerms");await ctx.reply(terms.length?terms.slice(0,50).map((term,i)=>(i+1)+". "+term).join("\n"):"No custom blocked terms configured.");return;}
