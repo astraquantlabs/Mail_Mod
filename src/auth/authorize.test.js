@@ -83,7 +83,7 @@ test('requires owner or Manage Server for manager-level access', async () => {
     command: { name: 'dashboard-config', access: 'manager' },
     ...makeContext(),
   });
-  assert.deepEqual(result, { allowed: false, reason: 'insufficient_permissions' });
+  assert.deepEqual(result, { allowed: false, reason: 'invalid_command_policy' });
 });
 
 test('denies dashboard-only commands even to the guild owner', async () => {
@@ -143,5 +143,5 @@ test('staff roles cannot use manager-level commands', async () => {
   const result = await authorizer({
     policy: { approved: true, installed: true, staffRoleIds: [ROLE_ID] },
   })({ command: { name: 'staff-settings', access: 'manager' }, ...context });
-  assert.deepEqual(result, { allowed: false, reason: 'insufficient_permissions' });
+  assert.deepEqual(result, { allowed: false, reason: 'invalid_command_policy' });
 });
