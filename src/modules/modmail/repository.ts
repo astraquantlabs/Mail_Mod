@@ -20,3 +20,18 @@ export function listTicketsForInactivityReview(limit=100):InactiveTicket[]{retur
 export function markTicketInactivityWarned(ticketId:number):void{db.query("UPDATE modmail_tickets SET inactivity_warned_at=CURRENT_TIMESTAMP WHERE id=? AND status='open' AND inactivity_warned_at IS NULL").run(ticketId);}
 
 export function setTicketCategory(ticketId:number,category:string):void{db.query("UPDATE modmail_tickets SET category=? WHERE id=? AND status='open'").run(category,ticketId);}
+
+export function saveModmailSnippet(guildId:string,name:string,content:string,createdBy:string):void{
+ ensureGuild(guildId);
+ db.query("INSERT INTO modmail_snippets(guild_id,name,content,created_by) VALUES (?,?,?,?) ON CONFLICT(guild_id,name) DO UPDATE SET content=excluded.content,created_by=excluded.created_by,created_at=CURRENT_TIMESTAMP").run(guildId,name,content.slice(0,1000),createdBy);
+}
+export function getModmailSnippet(guildId:string,name:string):string|null{
+ const row=db.query<{content:string},[string,string]>("SELECT content FROM modmail_snippets WHERE guild_id=? AND name=?").get(guildId,name);
+ return row?.content??null;
+}
+export function listModmailSnippets(guildId:string):string[]{
+ return db.query<{name:string},[string]>("SELECT name FROM modmail_snippets WHERE guild_id=? ORDER BY name LIMIT 50").all(guildId).map(row=>row.name);
+}
+export function deleteModmailSnippet(guildId:string,name:string):boolean{
+ return db.query("DELETE FROM modmail_snippets WHERE guild_id=? AND name=?").run(guildId,name).changes>0;
+}
