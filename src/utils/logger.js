@@ -1,8 +1,8 @@
 import pino from 'pino';
 
 const SECRET_KEY = /(token|secret|password|authorization|cookie|api[_-]?key)/i;
-const BEARER = /\bBearer\s+[^\s,;]+/gi;
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+:[^/@\s]+@/gi;
+const BEARER = /\\bBearer\\s+[^\\s,;]+/gi;
+const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\\/\\/)[^/@\\s]+:[^/@\\s]+@/gi;
 
 function scrubString(value) {
   return value.replace(BEARER, 'Bearer [REDACTED]').replace(URL_CREDENTIALS, '$1[REDACTED]@');
@@ -23,11 +23,11 @@ function scrub(value, key = '', depth = 0) {
   return value;
 }
 
-export function createLogger({ level = 'info', destination = process.stdout } = {}) {
+export function createLogger({ level = 'info', destination = process.stdout, bindings = {} } = {}) {
   const base = pino({
     level,
     timestamp: pino.stdTimeFunctions.isoTime,
-    base: { service: 'program-bot' },
+    base: { service: 'program-bot', ...scrub(bindings) },
     redact: {
       paths: [
         'req.headers.authorization',
@@ -46,11 +46,7 @@ export function createLogger({ level = 'info', destination = process.stdout } = 
     },
   }, destination);
 
-  const wrap = (method) => (...args) => {
-    const safe = args.map((value) => scrub(value));
-    return base[method](...safe);
-  };
-
+  const wrap = (method) => (...args) => base[method](...args.map((value) => scrub(value)));
   return Object.freeze({
     fatal: wrap('fatal'),
     error: wrap('error'),
@@ -58,8 +54,10 @@ export function createLogger({ level = 'info', destination = process.stdout } = 
     info: wrap('info'),
     debug: wrap('debug'),
     trace: wrap('trace'),
-    child: (bindings) => createLogger({ level, destination: {
-      write: (line) => destination.write(line),
-    } }).withBindings?.(scrub(bindings)),
+    child: (childBindings) => createLogger({
+      level,
+      destination,
+      bindings: { ...bindings, ...scrub(childBindings) },
+    }),
   });
 }
