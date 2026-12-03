@@ -21,7 +21,18 @@ export function createCommandDispatcher({ registry, prefix = '!', authorize, log
   }
 
   async function execute(command, context) {
-    const decision = await authorize({ command, ...context });
+    let decision;
+    try {
+      decision = await authorize({ command, ...context });
+    } catch (error) {
+      logger.error('Command authorization failed', {
+        command: command.name,
+        guildId: context.guildId,
+        userId: context.userId,
+        error,
+      });
+      return false;
+    }
     if (decision !== true && decision?.allowed !== true) return false;
     try {
       await command.execute(context);
