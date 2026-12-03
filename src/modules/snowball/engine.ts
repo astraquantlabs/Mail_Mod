@@ -3,7 +3,8 @@ export type SnowballUpgrade = keyof typeof SNOWBALL_UPGRADES;
 export const MAX_UPGRADE_LEVEL = 20;
 
 export function calculateHitChance(aimLevel: number): number {
-  return Math.min(0.85, Math.max(0.1, 0.5 + Math.max(0, aimLevel) * 0.05));
+  const safeLevel = Number.isFinite(aimLevel) ? aimLevel : 0;
+  return Math.min(0.85, Math.max(0.1, 0.5 + safeLevel * 0.05));
 }
 export function calculateUpgradeCost(base: number, level: number): number {
   if (!Number.isSafeInteger(base) || base < 1 || !Number.isSafeInteger(level) || level < 0) {
