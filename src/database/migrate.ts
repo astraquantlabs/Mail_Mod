@@ -8,6 +8,7 @@ const migrations=[
  {version:5,file:"./migrations/005_modmail_open_ticket_guard.sql"},
  {version:6,file:"./migrations/006_modmail_inactivity.sql"},
  {version:7,file:"./migrations/007_modmail_snippets.sql"},
+ {version:8,file:"./migrations/008_modmail_feedback.sql"},
 ];
 for(const migration of migrations){
  const applied=db.query("SELECT version FROM schema_migrations WHERE version=?").get(migration.version);

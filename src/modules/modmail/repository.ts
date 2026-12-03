@@ -35,3 +35,12 @@ export function listModmailSnippets(guildId:string):string[]{
 export function deleteModmailSnippet(guildId:string,name:string):boolean{
  return db.query("DELETE FROM modmail_snippets WHERE guild_id=? AND name=?").run(guildId,name).changes>0;
 }
+
+export type ModmailFeedbackTicket={id:number;guild_id:string;user_id:string;status:string};
+export function getModmailTicketById(ticketId:number):ModmailFeedbackTicket|null{
+ return db.query<ModmailFeedbackTicket,[number]>("SELECT id,guild_id,user_id,status FROM modmail_tickets WHERE id=?").get(ticketId)??null;
+}
+export function saveModmailFeedback(ticketId:number,guildId:string,userId:string,rating:number):void{
+ if(!Number.isInteger(rating)||rating<1||rating>5)throw new Error("Feedback rating must be between 1 and 5.");
+ db.query("INSERT INTO modmail_feedback(ticket_id,guild_id,user_id,rating) VALUES (?,?,?,?) ON CONFLICT(ticket_id) DO UPDATE SET rating=excluded.rating,created_at=CURRENT_TIMESTAMP WHERE user_id=excluded.user_id").run(ticketId,guildId,userId,rating);
+}

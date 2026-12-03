@@ -7,6 +7,7 @@ import { hasAccess } from "../../core/permission-guard";
 import { logger } from "../../core/logger";
 import { createTicket, findOpenTicket, findTicketByChannel, storeTicketMessage, isModmailBlocked, closeTicket, listTicketsForInactivityReview, markTicketInactivityWarned } from "./repository";
 import { getInactivityAction } from "./inactivity-policy";
+import { handleModmailFeedback, sendModmailFeedbackPrompt } from "./feedback";
 import { sendModmailLog } from "./logging";
 import { isBotCommandMessage } from "./message-filter";
 import { validateStaffRoleSelection } from "./access-policy";
@@ -219,14 +220,17 @@ async function runInactivitySweep(client: Client): Promise<void> {
       await sendModmailLog(client, ticket.guild_id, "Inactivity warning sent for modmail ticket #" + ticket.id + ".");
     } else if (action === "close") {
       closeTicket(ticket.id);
-      const user = await client.users.fetch(ticket.user_id).catch(() => null);
-      if (user) await user.send("Your modmail ticket #" + ticket.id + " was closed after four days without activity. You can open a new ticket at any time.").catch(() => undefined);
+      await sendModmailFeedbackPrompt(client,ticket.id,ticket.user_id,"Your modmail ticket #"+ticket.id+" was closed after four days without activity. You can open a new ticket at any time.");
       await sendModmailLog(client, ticket.guild_id, "Modmail ticket #" + ticket.id + " auto-closed after four days without activity.");
     }
   }
 }
 
 export function registerModmail(client: Client): void {
+  client.on(Events.InteractionCreate, (interaction) => {
+    if (!interaction.isButton() || !interaction.customId.startsWith("modmail:feedback:")) return;
+    void handleModmailFeedback(interaction).catch((error: unknown) => logger.error({ err: error }, "Modmail feedback interaction failed"));
+  });
   client.once(Events.ClientReady, () => {
     void runInactivitySweep(client).catch((error: unknown) => logger.error({ err: error }, "Initial modmail inactivity sweep failed"));
     const timer = setInterval(() => {

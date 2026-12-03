@@ -7,6 +7,7 @@ import { setModmailCategory } from "../database/repositories/guild-settings";
 import { sendModmailLog } from "../modules/modmail/logging";
 import { buildHtmlTranscript } from "../modules/modmail/transcript";
 import { normalizeSnippetName } from "../modules/modmail/snippets";
+import { sendModmailFeedbackPrompt } from "../modules/modmail/feedback";
 import { saveModmailSnippet, getModmailSnippet, listModmailSnippets, deleteModmailSnippet } from "../modules/modmail/repository";
 const slash=new SlashCommandBuilder().setName("modmail").setDescription("Configure or manage modmail tickets.")
  .addSubcommand(s=>s.setName("setup").setDescription("Set the private ticket category.").addChannelOption(o=>o.setName("category").setDescription("Private category").addChannelTypes(ChannelType.GuildCategory).setRequired(true)))
@@ -81,7 +82,7 @@ export const modmailCommand:BotCommand={name:"modmail",description:"Configure an
    return;
   }
   if(sub==="claim"){setTicketClaim(ticket!.id,ctx.userId);await ctx.reply("Ticket #"+ticket!.id+" claimed.");return;}
-  if(sub==="close"){const user=await ctx.client.users.fetch(ticket!.user_id).catch(()=>null);await user?.send("Your modmail ticket #"+ticket!.id+" has been closed.").catch(()=>undefined);closeTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" closed by "+ctx.userId+".");await ctx.reply("Ticket #"+ticket!.id+" closed.");return;}
+  if(sub==="close"){closeTicket(ticket!.id);await sendModmailFeedbackPrompt(ctx.client,ticket!.id,ticket!.user_id,"Your modmail ticket #"+ticket!.id+" has been closed.");await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" closed by "+ctx.userId+".");await ctx.reply("Ticket #"+ticket!.id+" closed.");return;}
   if(sub==="reopen"){reopenTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" reopened by "+ctx.userId+".");await ctx.reply("Ticket #"+ticket!.id+" reopened.");return;}
   if(sub==="priority"){const level=Number(args[0]);if(!Number.isInteger(level)||level<0||level>2){await ctx.reply("Choose normal, high, or urgent.");return;}setTicketPriority(ticket!.id,level);await ctx.reply("Ticket priority updated.");return;}
   if(sub==="reply"){const text=args.join(" ");if(!text){await ctx.reply("Provide a reply.");return;}const user=await ctx.client.users.fetch(ticket!.user_id).catch(()=>null);if(!user){await ctx.reply("User unavailable.");return;}await user.send("**Staff reply — Ticket #"+ticket!.id+"**\n"+text);storeTicketMessage(ticket!.id,ctx.userId,"outbound",text);await ctx.reply("Reply sent.");return;}
