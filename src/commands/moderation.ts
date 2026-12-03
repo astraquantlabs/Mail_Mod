@@ -40,13 +40,13 @@ export const moderationCommand:BotCommand={name:"mod",description:"Warn, timeout
   if(sub==="unban"){
    const userId=parseTarget(targetValue);if(!userId){await ctx.reply("Provide a valid user ID.");return;}
    if(!ctx.member.permissions.has(PermissionFlagsBits.BanMembers)||!me.permissions.has(PermissionFlagsBits.BanMembers)){await ctx.reply("You and the bot both need Ban Members.");return;}
-   const reason=ctx.args.slice(2).join(" ")||"No reason provided";
+   const reason=(ctx.args.slice(2).join(" ")||"No reason provided").slice(0,500);
    try{await guild.bans.remove(userId,reason);const caseId=createCase(guild.id,userId,ctx.userId,"unban",reason);await ctx.reply("Unbanned user "+userId+". Case #"+caseId+".");}catch{await ctx.reply("Could not unban that user. Check the ID and permissions.");}return;
   }
   const targetId=parseTarget(targetValue);
   if(!targetId){await ctx.reply("Mention a valid member. Usage: !mod warn|timeout|kick|ban|cases <member> [reason]");return;}
   if(sub==="cases"){const cases=listCases(ctx.guildId,targetId);await ctx.reply(cases.length?cases.map(c=>"#"+c.id+" "+c.action+" — "+c.reason).join("\n"):"No cases found.");return;}
-  const reason=ctx.args.slice(sub==="timeout"?3:2).join(" ")||"No reason provided",target=await guild.members.fetch(targetId).catch(()=>null);
+  const reason=(ctx.args.slice(sub==="timeout"?3:2).join(" ")||"No reason provided").slice(0,500),target=await guild.members.fetch(targetId).catch(()=>null);
   if(!target){await ctx.reply("Member not found.");return;}
   if(target.id===guild.ownerId||target.roles.highest.position>=ctx.member.roles.highest.position){await ctx.reply("Role hierarchy prevents this action.");return;}
   if(target.roles.highest.position>=me.roles.highest.position){await ctx.reply("My role must be above the target member.");return;}
