@@ -40,6 +40,18 @@ test('routes prefix and slash invocations to the same command handler', async ()
   assert.equal(calls.length, 2);
   assert.equal(calls[0].args.join(' '), 'hello world');
   assert.equal(calls[1].args.join(' '), 'hello world');
+  assert.equal(calls[1].rawArgs, 'hello world');
+});
+
+test('reads slash input from Discord interaction option data when getString is unavailable', async () => {
+  const { dispatcher, calls } = setup();
+  await dispatcher.handleInteraction({
+    commandName: 'echo', guildId: '456', user: { id: '123' }, channelId: '789',
+    isChatInputCommand: () => true,
+    options: { data: [{ name: 'input', type: 3, value: 'from option data' }] },
+  });
+  assert.equal(calls[0].rawArgs, 'from option data');
+  assert.deepEqual(calls[0].args, ['from', 'option', 'data']);
 });
 
 test('denies commands when authorization fails', async () => {
