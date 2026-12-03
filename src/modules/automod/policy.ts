@@ -6,8 +6,8 @@ import { createCase,countRecentAutomodStrikes } from "../moderation/cases";
 import { calculateAutomodPunishment } from "./punishment";
 import { detectMessage } from "./detector";
 import { getStringConfigList,isAutomodExempt } from "./exemptions";
+import { detectAttachmentRisk } from "./attachments";
 import { logger } from "../../core/logger";
-const DANGEROUS_EXTENSIONS=new Set([".exe",".dll",".scr",".bat",".cmd",".com",".msi",".ps1",".vbs",".js",".jar",".apk",".sh"]);
 export async function evaluateAutomod(message:Message):Promise<void>{
  if(!message.guild||message.author.bot||message.webhookId)return;
  const settings=getGuildSettings(message.guild.id);
@@ -20,8 +20,10 @@ export async function evaluateAutomod(message:Message):Promise<void>{
  if(isAutomodExempt({channelId:message.channelId,roleIds:[...member.roles.cache.keys()],allowedChannels,allowedRoles}))return;
  const blockedTerms=getStringConfigList(settings.config,"blockedTerms");
  const findings=detectMessage({content:message.content,userId:message.author.id,guildId:message.guild.id,mentionCount:message.mentions.users.size+message.mentions.roles.size+(message.mentions.everyone?10:0),channelId:message.channelId,config:{blockedTerms}});
- const dangerous=message.attachments.some(file=>DANGEROUS_EXTENSIONS.has(file.name.slice(file.name.lastIndexOf(".")).toLowerCase()));
- if(dangerous)findings.push({rule:"dangerous_attachment",score:95,reason:"Potentially executable attachment."});
+ for(const attachment of message.attachments){
+  const risk=detectAttachmentRisk(attachment.name);
+  if(risk)findings.push(risk);
+ }
  if(!findings.length)return;
  const score=Math.max(...findings.map(f=>f.score)),shouldDelete=score>=50;
  let deleted=false;if(shouldDelete){try{await message.delete();deleted=true;}catch(error){logger.warn({err:error,guildId:message.guild.id},"Automod could not delete message");}}
