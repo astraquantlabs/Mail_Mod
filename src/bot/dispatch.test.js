@@ -34,12 +34,12 @@ test('routes prefix and slash invocations to the same command handler', async ()
     user: { id: '123' },
     channelId: '789',
     isChatInputCommand: () => true,
-    options: { getString: () => 'hello world' },
+    options: { data: [{ name: 'input', value: 'hello world' }] },
     reply: async () => {},
   });
   assert.equal(calls.length, 2);
   assert.equal(calls[0].args.join(' '), 'hello world');
-  assert.equal(calls[1].args[0], 'hello world');
+  assert.equal(calls[1].args.join(' '), 'hello world');
 });
 
 test('denies commands when authorization fails', async () => {
@@ -59,5 +59,5 @@ test('denies commands when authorization fails', async () => {
 test('requires an explicit authorization function', () => {
   assert.throws(() => createCommandDispatcher({
     registry: createCommandRegistry(), prefix: '!', logger: { error() {} },
-  }), /authorize/);
+  }), /authorization/);
 });
