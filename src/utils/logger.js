@@ -1,8 +1,8 @@
 import pino from 'pino';
 
 const SECRET_KEY = /(token|secret|password|authorization|cookie|api[_-]?key)/i;
-const BEARER = /\\bBearer\\s+[^\\s,;]+/gi;
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\\/\\/)[^/@\\s]+:[^/@\\s]+@/gi;
+const BEARER = /\bBearer\s+[^\s,;]+/gi;
+const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^/@\s]+:[^/@\s]+@/gi;
 
 function scrubString(value) {
   return value.replace(BEARER, 'Bearer [REDACTED]').replace(URL_CREDENTIALS, '$1[REDACTED]@');
@@ -19,7 +19,7 @@ function scrub(value, key = '', depth = 0) {
       .map(([childKey, childValue]) => [childKey, scrub(childValue, childKey, depth + 1)]));
   }
   if (typeof value === 'bigint') return value.toString();
-  if (typeof value === 'function' || typeof value === 'symbol') return `[${typeof value}]`;
+  if (typeof value === 'function' || typeof value === 'symbol') return \`[\${typeof value}]\`;
   return value;
 }
 
