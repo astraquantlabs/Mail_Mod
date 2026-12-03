@@ -20,8 +20,7 @@ function matchesBlockedTerm(content:string,term:string):boolean{
 export function detectMessage(input:{content:string;userId:string;guildId:string;mentionCount:number;now?:number;config?:Partial<AutomodConfig>}):Detection[]{
  const config={...DEFAULTS,...input.config},now=input.now??Date.now(),content=input.content,normalized=normalizeForModeration(content),findings:Detection[]=[];
  if(config.blockedTerms.some(term=>matchesBlockedTerm(normalized,term)))findings.push({rule:"blocked_term",score:90,reason:"A configured blocked term matched."});
- const compactLink=content.toLowerCase().replace(/[\s()[\].]/gu,"");
- if(config.inviteProtection&&/(?:discordgg\/|discordappcom\/invite\/)/u.test(compactLink))findings.push({rule:"discord_invite",score:65,reason:"Discord invite links are disabled here."});
+ findings.push(...detectSuspiciousLinks(content,config.inviteProtection));
  if(input.mentionCount>config.mentionLimit)findings.push({rule:"mass_mentions",score:80,reason:"Mention limit exceeded."});
  const letters=[...content].filter(char=>/\p{L}/u.test(char)),upper=letters.filter(char=>char===char.toUpperCase()&&char!==char.toLowerCase()).length;
  if(letters.length>=16&&upper/letters.length>=config.capsRatio)findings.push({rule:"excessive_caps",score:30,reason:"Excessive capital letters."});
