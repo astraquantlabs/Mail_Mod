@@ -1,3 +1,4 @@
+import process from 'node:process';
 import pino from 'pino';
 
 const SECRET_KEY = /(token|secret|password|authorization|cookie|api[_-]?key)/i;
