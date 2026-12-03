@@ -147,7 +147,11 @@ test('fails closed when the authorization service throws', async () => {
     authorize: async () => {
       throw new Error('authorization database unavailable');
     },
-    logger: { error: () => { logged = true; } },
+    logger: {
+      error: () => {
+        logged = true;
+      },
+    },
   });
   const handled = await dispatcher.handleMessage({
     content: '!sensitive',
@@ -167,7 +171,9 @@ test('does not accept truthy non-boolean authorization decisions', async () => {
     name: 'sensitive',
     description: 'Sensitive operation',
     access: 'staff',
-    execute: async () => { invoked = true; },
+    execute: async () => {
+      invoked = true;
+    },
   });
   const dispatcher = createCommandDispatcher({
     registry,

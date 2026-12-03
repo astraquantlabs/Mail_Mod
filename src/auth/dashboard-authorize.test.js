@@ -91,10 +91,10 @@ test('fails closed when policy or member lookup is unavailable', async () => {
     await createAuthorizer({ error: new Error('database unavailable') })(context()),
     { allowed: false, reason: 'authorization_unavailable' },
   );
-  assert.deepEqual(
-    await createAuthorizer({ resolver: async () => null })(context()),
-    { allowed: false, reason: 'member_mismatch' },
-  );
+  assert.deepEqual(await createAuthorizer({ resolver: async () => null })(context()), {
+    allowed: false,
+    reason: 'member_mismatch',
+  });
 });
 
 test('rejects malformed policy records', async () => {
