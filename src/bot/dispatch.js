@@ -21,7 +21,7 @@ export function createCommandDispatcher({ registry, prefix = '!', authorize, log
   }
 
   async function execute(command, context) {
-    if (!(await authorize({ command, ...context }))) return false;
+    const decision = await authorize({ command, ...context });\n    if (decision !== true && decision?.allowed !== true) return false;
     try {
       await command.execute(context);
       return true;
