@@ -58,7 +58,10 @@ export function createCommandDispatcher({ registry, prefix = '!', authorize, log
       const command = registry.get(interaction.commandName);
       if (!command) return false;
 
-      const raw = interaction.options?.getString?.('input') ?? findInputOption(interaction.options?.data) ?? '';
+      const raw =
+        interaction.options?.getString?.('input') ??
+        findInputOption(interaction.options?.data) ??
+        '';
       const args = raw.trim() ? raw.trim().split(/\s+/u) : [];
       return execute(command, {
         source: 'slash',

@@ -13,14 +13,25 @@ test('parses prefix, command and arguments without mutating input', () => {
 });
 
 test('ignores bots, DMs, non-prefix messages and prefix-only messages', () => {
-  assert.equal(parsePrefixMessage({ content: '!ping', author: { bot: true }, guild: {} }, '!'), null);
+  assert.equal(
+    parsePrefixMessage({ content: '!ping', author: { bot: true }, guild: {} }, '!'),
+    null,
+  );
   assert.equal(parsePrefixMessage({ content: '!ping', author: { bot: false } }, '!'), null);
-  assert.equal(parsePrefixMessage({ content: 'ping', author: { bot: false }, guild: {} }, '!'), null);
+  assert.equal(
+    parsePrefixMessage({ content: 'ping', author: { bot: false }, guild: {} }, '!'),
+    null,
+  );
   assert.equal(parsePrefixMessage({ content: '!', author: { bot: false }, guild: {} }, '!'), null);
 });
 
 test('handles case-insensitive command names and whitespace', () => {
-  assert.deepEqual(parsePrefixMessage({ content: '!PiNg   one   two ', author: { bot: false }, guild: {} }, '!'), {
-    name: 'ping', args: ['one', 'two'], rawArgs: 'one   two',
-  });
+  assert.deepEqual(
+    parsePrefixMessage({ content: '!PiNg   one   two ', author: { bot: false }, guild: {} }, '!'),
+    {
+      name: 'ping',
+      args: ['one', 'two'],
+      rawArgs: 'one   two',
+    },
+  );
 });

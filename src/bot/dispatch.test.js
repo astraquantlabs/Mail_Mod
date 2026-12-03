@@ -46,7 +46,10 @@ test('routes prefix and slash invocations to the same command handler', async ()
 test('reads slash input from Discord interaction option data when getString is unavailable', async () => {
   const { dispatcher, calls } = setup();
   await dispatcher.handleInteraction({
-    commandName: 'echo', guildId: '456', user: { id: '123' }, channelId: '789',
+    commandName: 'echo',
+    guildId: '456',
+    user: { id: '123' },
+    channelId: '789',
     isChatInputCommand: () => true,
     options: { data: [{ name: 'input', type: 3, value: 'from option data' }] },
   });
@@ -57,19 +60,37 @@ test('reads slash input from Discord interaction option data when getString is u
 test('denies commands when authorization fails', async () => {
   const registry = createCommandRegistry();
   let invoked = false;
-  registry.register({ name: 'restricted', description: 'Restricted', execute: async () => { invoked = true; } });
+  registry.register({
+    name: 'restricted',
+    description: 'Restricted',
+    execute: async () => {
+      invoked = true;
+    },
+  });
   const dispatcher = createCommandDispatcher({
-    registry, prefix: '!', authorize: async () => false, logger: { error() {} },
+    registry,
+    prefix: '!',
+    authorize: async () => false,
+    logger: { error() {} },
   });
   await dispatcher.handleMessage({
-    content: '!restricted', author: { bot: false, id: '123' }, guild: { id: '456' },
-    channel: { id: '789' }, reply: async () => {},
+    content: '!restricted',
+    author: { bot: false, id: '123' },
+    guild: { id: '456' },
+    channel: { id: '789' },
+    reply: async () => {},
   });
   assert.equal(invoked, false);
 });
 
 test('requires an explicit authorization function', () => {
-  assert.throws(() => createCommandDispatcher({
-    registry: createCommandRegistry(), prefix: '!', logger: { error() {} },
-  }), /authorization/);
+  assert.throws(
+    () =>
+      createCommandDispatcher({
+        registry: createCommandRegistry(),
+        prefix: '!',
+        logger: { error() {} },
+      }),
+    /authorization/,
+  );
 });

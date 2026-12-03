@@ -4,7 +4,11 @@ import { ShardingManager } from 'discord.js';
 import { loadConfig } from '../utils/config.js';
 import { createLogger } from '../utils/logger.js';
 
-export function createShardManager({ config, logger, managerFactory = (file, options) => new ShardingManager(file, options) }) {
+export function createShardManager({
+  config,
+  logger,
+  managerFactory = (file, options) => new ShardingManager(file, options),
+}) {
   if (!config?.discordToken) throw new TypeError('Discord token is required');
   if (!logger) throw new TypeError('Logger is required');
 

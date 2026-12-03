@@ -35,14 +35,14 @@ export async function startBotWorker({ config, logger, client = createBotClient(
     logger,
   });
   client.on(Events.MessageCreate, (message) => {
-    void dispatcher.handleMessage(message).catch((error) =>
-      logger.error('Prefix command dispatch failed', { error }),
-    );
+    void dispatcher
+      .handleMessage(message)
+      .catch((error) => logger.error('Prefix command dispatch failed', { error }));
   });
   client.on(Events.InteractionCreate, (interaction) => {
-    void dispatcher.handleInteraction(interaction).catch((error) =>
-      logger.error('Slash command dispatch failed', { error }),
-    );
+    void dispatcher
+      .handleInteraction(interaction)
+      .catch((error) => logger.error('Slash command dispatch failed', { error }));
   });
 
   client.on(Events.Error, (error) => logger.error('Discord client emitted an error', { error }));
@@ -85,7 +85,6 @@ export async function startBotWorker({ config, logger, client = createBotClient(
     if (timeout) clearTimeout(timeout);
   }
 }
-
 
 // ShardingManager starts this file in each child process. Without this bootstrap,
 // the child would load exports but never establish a Discord gateway connection.
