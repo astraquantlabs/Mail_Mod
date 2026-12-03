@@ -1,4 +1,7 @@
+import process from 'node:process';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { loadConfig } from '../utils/config.js';
+import { createLogger } from '../utils/logger.js';
 import { createCommandRegistry } from './command-registry.js';
 import { createCommandDispatcher } from './dispatch.js';
 
@@ -80,4 +83,15 @@ export async function startBotWorker({ config, logger, client = createBotClient(
   } finally {
     if (timeout) clearTimeout(timeout);
   }
+}
+
+
+// ShardingManager starts this file in each child process. Without this bootstrap,
+// the child would load exports but never establish a Discord gateway connection.
+if (process.env.SHARD_ID !== undefined) {
+  const logger = createLogger();
+  startBotWorker({ config: loadConfig(), logger }).catch((error) => {
+    logger.fatal('Discord shard worker failed to start', { error });
+    process.exitCode = 1;
+  });
 }
