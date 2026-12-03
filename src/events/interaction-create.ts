@@ -1,0 +1,14 @@
+import { Events, type Client } from "discord.js";
+import type { CommandDispatcher } from "../core/command-dispatcher";
+export function registerInteractionCreate(client: Client, dispatcher: CommandDispatcher): void {
+  client.on(Events.InteractionCreate, async (interaction) => {
+    if (!interaction.isChatInputCommand()) return;
+    await interaction.deferReply();
+    const context = { client, guildId: interaction.guildId, userId: interaction.user.id,
+      member: interaction.member && "roles" in interaction.member ? interaction.member : null,
+      args: interaction.options.data.map((option) => String(option.value ?? "")),
+      reply: async (content: string) => interaction.editReply(content) };
+    try { await dispatcher.dispatch(interaction.commandName, context); }
+    catch (error) { console.error("Slash command failed", error); await interaction.editReply("The command failed. The error was logged."); }
+  });
+}

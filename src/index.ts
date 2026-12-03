@@ -1,0 +1,21 @@
+import { Client, GatewayIntentBits, Partials, Events } from "discord.js";
+import { env } from "./config/runtime";
+import { logger } from "./core/logger";
+import { db } from "./database/connection";
+import "./database/migrate";
+import { CommandDispatcher } from "./core/command-dispatcher";
+import { buildRegistry } from "./core/build-registry";
+import { registerMessageCreate } from "./events/message-create";
+import { registerInteractionCreate } from "./events/interaction-create";
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages,
+  GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages],
+  partials: [Partials.Channel], allowedMentions: { parse: [], repliedUser: false } });
+const registry = buildRegistry(); const dispatcher = new CommandDispatcher(registry);
+registerMessageCreate(client, dispatcher); registerInteractionCreate(client, dispatcher);
+client.once(Events.ClientReady, (ready) => logger.info({ user: ready.user.tag, guilds: ready.guilds.cache.size }, "Bot ready"));
+let stopping = false;
+function shutdown(signal: string): void {
+  if (stopping) return; stopping = true; logger.info({ signal }, "Shutting down"); client.destroy(); db.close();
+}
+process.once("SIGINT", () => shutdown("SIGINT")); process.once("SIGTERM", () => shutdown("SIGTERM"));
+client.login(env.DISCORD_TOKEN).catch((error: unknown) => { logger.fatal({ err: error }, "Discord login failed"); db.close(); process.exitCode = 1; });

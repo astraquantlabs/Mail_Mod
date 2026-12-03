@@ -1,57 +1,46 @@
-# Programming Bot — Private Hosted Edition
+# Programming Bot
 
-This repository contains the private, owner-operated edition of Programming Bot. It is separate from the public MIT-licensed self-hosted project.
+A modular, self-hosted Discord bot for programming communities. Built with Bun, TypeScript, discord.js v14, and SQLite. It has no web dashboard; server configuration is performed through permission-checked Discord commands and Discord components.
 
-## Product boundaries
+## Runtime
+- Bun 1.4.5 or newer
+- Discord.js 14.28.x
+- SQLite via Bun's built-in bun:sqlite
+- Message Content Intent and Server Members Intent enabled in the Discord Developer Portal
 
-- The public repository remains independently self-hostable by other communities.
-- This private repository contains the centrally operated bot, owner-only control plane, and universal multi-server dashboard.
-- Do not deploy this project unless the owner explicitly authorizes deployment.
-- Do not publish private credentials, tokens, OAuth secrets, database URLs, or production configuration.
+## Quick start
+1. Create a Discord application and bot in the Discord Developer Portal.
+2. Enable Message Content Intent and Server Members Intent.
+3. Invite the bot with only the permissions required by enabled features.
+4. Install Bun and run:
 
-## Required product behavior
+~~~sh
+bun install
+cp .env.example .env
+~~~
 
-### Centralized bot and guild access
-- One centrally operated Discord bot, owned and controlled by the repository owner.
-- Guild installation is approval-only; no public install link.
-- The owner can approve or deny applications from the private application channel.
-- Each approved guild has isolated configuration and data boundaries.
-- On an unauthorized guild join, the bot must reject access and leave promptly. Discord may permit a brief join event before the bot can enforce this.
+5. Set DISCORD_TOKEN and DISCORD_APPLICATION_ID in .env.
+6. Register slash commands and start:
 
-### Application command
-The owner-server-only command format is:
+~~~sh
+bun run register-commands
+bun run start
+~~~
 
-```text
-!invite_request [server link] [server members] [server id]
-```
+Use bun run dev for development. Run bun test, bun run typecheck, and bun run lint for checks.
 
-A request posts applicant username, submitted member count, invite link, and guild ID to the configured private application channel, with Accept and Deny controls. The configured official owner guild ID—not a value supplied by the applicant—must guard command access. The owner user ID must authorize decisions. Submitted invite/member data is untrusted and must be validated; member counts should be checked against Discord after authorization where possible. Approval records are single-use, expire, and are audited.
+## Command interfaces
+Every supported command uses one shared registry and dispatcher: prefix commands (default !, configurable per server), slash commands (/), and mention commands (for example, @Programming Bot help). Mention commands run only when the bot mention begins the message. A mention in the middle of a sentence never executes. A bare mention displays help.
 
-Known private application channel ID: `1574044677399912468`.
+## Planned feature set
+Layered automod with false-positive protection, moderation cases, anti-nuke and raid protection, modmail, programming lookups, community utilities, games, HONEY 🍯POT, translation controls, and Snowball.
 
-The official owner guild ID and owner Discord user ID are deployment configuration values and must be supplied privately through environment variables. Never hardcode secrets or infer these IDs.
+HONEY 🍯POT is explicitly configured and channel-ID scoped. A human message triggers delete, permanent-ban attempt, security log, and staff notification. Only explicitly allowlisted bots are exempt. Discord server owners cannot be banned by the bot; hierarchy and missing permissions can also block enforcement, and failures must be reported truthfully.
 
-### Dashboard
-- One universal dashboard for the owner to manage all approved guilds.
-- Separate settings, policies, and configuration for every guild.
-- Dashboard replaces setup/configuration commands; do not expose setup commands as the configuration path.
-- Multi-page dashboard with more than five pages.
-- Keep member-facing commands and staff-facing commands in separate help/dashboard sections, with balanced command counts per section.
-- Owner-only central controls and audit visibility.
+Translation uses MyMemory's anonymous free endpoint with strict rate limits, bounded caching, short timeouts, and graceful fallback. Languages: English, Spanish, Portuguese, Hindi, Russian. English is default; preferences are global per user. Translation controls are excluded from all modmail messages.
 
-### Bot capabilities to preserve and improve
-Start from the complete public Programming Bot source and preserve its existing modmail, moderation, automod, anti-nuke, raid protection, staff permissions, programming tools, community utilities, storage, and tests. Review each existing setup/configuration command and migrate its behavior into the dashboard before removing it. Do not silently drop features.
+## Security and configuration
+All setup and security settings are admin-only. Staff receive public commands and authorized moderation tools, not server configuration. No secrets are hardcoded. See docs/ARCHITECTURE.md.
 
-## Architecture and quality requirements
-- Central API/control plane with authenticated Discord OAuth and owner authorization.
-- Bot-to-control-plane communication must use authenticated outbound connections; do not require inbound ports on the bot host.
-- Persistent database-backed guild registry, per-guild configuration, approval state, audit events, and revocation.
-- Strict tenant isolation: every guild-scoped read/write is authorized against the selected guild and the owner's control-plane permissions.
-- Secrets only in environment variables/secret manager; provide a safe `.env.example`.
-- Automated tests for authorization, approval lifecycle, guild isolation, unauthorized guild joins, and existing bot regressions.
-- Document local development, testing, and operational requirements.
-
-## Current status
-- Repository created as a private, empty repository; implementation is to be built here.
-- No deployment has been authorized.
-- This document is a requirements baseline, not a claim that features are implemented.
+## License
+MIT. See LICENSE.
