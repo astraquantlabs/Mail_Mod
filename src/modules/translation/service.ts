@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { reserveTranslationUsage } from "../../database/repositories/translation-usage";
+import { reserveTranslationUsage,releaseTranslationUsage } from "../../database/repositories/translation-usage";
 import type { LanguageCode } from "../../database/repositories/user-preferences";
 type CacheEntry={value:string;expiresAt:number};
 type ProviderResponse={responseStatus?:number;responseData?:{translatedText?:string}};
@@ -22,11 +22,18 @@ export async function translateText(userId:string,input:string,target:LanguageCo
  const now=Date.now();if(now<nextProviderRequestAt)throw new TranslationError("Translation is temporarily rate-limited. Wait a moment and try again.");
  if(!reserveTranslationUsage(userId,text.length))throw new TranslationError("The free translation allowance is currently exhausted. Try again tomorrow.");
  nextProviderRequestAt=now+PROVIDER_INTERVAL_MS;
- const url=new URL("https://api.mymemory.translated.net/get");url.searchParams.set("q",text);url.searchParams.set("langpair","en|"+target);
- let response:Response;try{response=await request(url,{method:"GET",signal:AbortSignal.timeout(4_500)});}catch{throw new TranslationError("The translation service timed out or is unavailable.");}
- if(!response.ok)throw new TranslationError("The translation service returned an error.");
- const raw=await response.text();if(raw.length>20_000)throw new TranslationError("The translation service returned an oversized response.");
- let payload:ProviderResponse;try{payload=JSON.parse(raw) as ProviderResponse;}catch{throw new TranslationError("The translation service returned an invalid response.");}
- const translated=payload.responseData?.translatedText?.trim();if(payload.responseStatus!==200||!translated)throw new TranslationError("No translation was available for this text.");
- writeCache(key,translated);return translated;
+ try{
+  const url=new URL("https://api.mymemory.translated.net/get");url.searchParams.set("q",text);url.searchParams.set("langpair","en|"+target);
+  const response=await request(url,{method:"GET",signal:AbortSignal.timeout(4_500)});
+  if(!response.ok)throw new TranslationError("The translation service returned an error.");
+  const raw=await response.text();if(raw.length>20_000)throw new TranslationError("The translation service returned an oversized response.");
+  let payload:ProviderResponse;try{payload=JSON.parse(raw) as ProviderResponse;}catch{throw new TranslationError("The translation service returned an invalid response.");}
+  const translated=payload.responseData?.translatedText?.trim();
+  if(payload.responseStatus!==200||!translated)throw new TranslationError("No translation was available for this text.");
+  writeCache(key,translated);return translated;
+ }catch(error){
+  releaseTranslationUsage(userId,text.length);
+  if(error instanceof TranslationError)throw error;
+  throw new TranslationError("The translation service timed out or is unavailable.");
+ }
 }

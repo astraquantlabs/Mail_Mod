@@ -17,3 +17,12 @@ export function reserveTranslationUsage(userId: string, characters: number, now 
     return true;
   })();
 }
+
+export function releaseTranslationUsage(userId:string,characters:number,now=new Date()):void{
+ if(!Number.isInteger(characters)||characters<1||characters>800)return;
+ const day=now.toISOString().slice(0,10);
+ db.transaction(()=>{
+  db.query("UPDATE translation_global_usage SET chars=MAX(0,chars-?) WHERE day=?").run(characters,day);
+  db.query("UPDATE translation_user_usage SET chars=MAX(0,chars-?) WHERE day=? AND user_id=?").run(characters,day,userId);
+ })();
+}
