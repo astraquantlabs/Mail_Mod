@@ -2,6 +2,7 @@ import { ActionRowBuilder,ChannelType,Events,PermissionFlagsBits,StringSelectMen
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 import { hasAccess } from "../../core/permission-guard";
 import { logger } from "../../core/logger";
+import { sendModmailLog } from "./logging";
 import { createTicket,findOpenTicket,findTicketByChannel,storeTicketMessage,isModmailBlocked } from "./repository";
 type Pending={userId:string;content:string;attachments:string[];expiresAt:number};
 const pending=new Map<string,Pending>();

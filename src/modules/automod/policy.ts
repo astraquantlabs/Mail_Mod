@@ -9,7 +9,7 @@ import { logger } from "../../core/logger";
 const DANGEROUS_EXTENSIONS=new Set([".exe",".dll",".scr",".bat",".cmd",".com",".msi",".ps1",".vbs",".js",".jar",".apk",".sh"]);
 export async function evaluateAutomod(message:Message):Promise<void>{
  if(!message.guild||message.author.bot||message.webhookId)return;
- const settings=getGuildSettings(message.guild.id);if(!settings.automodEnabled||isAllowlisted(message.guild.id,"automod_user",message.author.id))return;
+ const settings=getGuildSettings(message.guild.id);if(!settings.automodEnabled||settings.honeypotChannelId===message.channelId||isAllowlisted(message.guild.id,"automod_user",message.author.id))return;
  const member=message.member;if(member&&hasAccess("staff",member))return;
  const blockedTerms=Array.isArray(settings.config.blockedTerms)?settings.config.blockedTerms.filter((x):x is string=>typeof x==="string"):[];
  const findings=detectMessage({content:message.content,userId:message.author.id,guildId:message.guild.id,mentionCount:message.mentions.users.size+message.mentions.roles.size+(message.mentions.everyone?10:0),config:{blockedTerms}});
