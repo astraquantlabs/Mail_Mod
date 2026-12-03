@@ -27,37 +27,55 @@ test('loads valid development configuration with safe defaults', () => {
 
 test('rejects missing required values without echoing secrets', () => {
   const env = validEnv({ DISCORD_TOKEN: '' });
-  assert.throws(() => loadConfig(env), (error) => {
-    assert.ok(error instanceof ConfigError);
-    assert.equal(error.message.includes('fake-client-secret'), false);
-    assert.equal(error.message.includes('fake-token-for-tests'), false);
-    return true;
-  });
+  assert.throws(
+    () => loadConfig(env),
+    (error) => {
+      assert.ok(error instanceof ConfigError);
+      assert.equal(error.message.includes('fake-client-secret'), false);
+      assert.equal(error.message.includes('fake-token-for-tests'), false);
+      return true;
+    },
+  );
 });
 
 test('rejects malformed Discord snowflakes', () => {
-  assert.throws(() => loadConfig(validEnv({ DISCORD_CLIENT_ID: 'not-an-id' })), /DISCORD_CLIENT_ID/);
+  assert.throws(
+    () => loadConfig(validEnv({ DISCORD_CLIENT_ID: 'not-an-id' })),
+    /DISCORD_CLIENT_ID/,
+  );
 });
 
 test('requires HTTPS callback and dashboard URLs in production', () => {
-  assert.throws(() => loadConfig(validEnv({
-    NODE_ENV: 'production',
-    DISCORD_CALLBACK_URL: 'http://dashboard.example/auth/callback',
-    DASHBOARD_URL: 'http://dashboard.example',
-    SESSION_SECURE: 'true',
-    REDIS_URL: 'rediss://cache.example:6379',
-  })), /HTTPS/);
+  assert.throws(
+    () =>
+      loadConfig(
+        validEnv({
+          NODE_ENV: 'production',
+          DISCORD_CALLBACK_URL: 'http://dashboard.example/auth/callback',
+          DASHBOARD_URL: 'http://dashboard.example',
+          SESSION_SECURE: 'true',
+          REDIS_URL: 'rediss://cache.example:6379',
+        }),
+      ),
+    /HTTPS/,
+  );
 });
 
 test('requires TLS PostgreSQL and Redis in production', () => {
-  assert.throws(() => loadConfig(validEnv({
-    NODE_ENV: 'production',
-    DISCORD_CALLBACK_URL: 'https://dashboard.example/auth/callback',
-    DASHBOARD_URL: 'https://dashboard.example',
-    SESSION_SECURE: 'true',
-    DATABASE_URL: 'postgresql://bot:fake@db.example:5432/app?sslmode=disable',
-    REDIS_URL: 'redis://cache.example:6379',
-  })), /DATABASE_URL|REDIS_URL/);
+  assert.throws(
+    () =>
+      loadConfig(
+        validEnv({
+          NODE_ENV: 'production',
+          DISCORD_CALLBACK_URL: 'https://dashboard.example/auth/callback',
+          DASHBOARD_URL: 'https://dashboard.example',
+          SESSION_SECURE: 'true',
+          DATABASE_URL: 'postgresql://bot:fake@db.example:5432/app?sslmode=disable',
+          REDIS_URL: 'redis://cache.example:6379',
+        }),
+      ),
+    /DATABASE_URL|REDIS_URL/,
+  );
 });
 
 test('rejects weak session secrets and invalid ports', () => {
@@ -66,7 +84,13 @@ test('rejects weak session secrets and invalid ports', () => {
 });
 
 test('normalizes owner IDs and rejects duplicate entries', () => {
-  assert.throws(() => loadConfig(validEnv({
-    OWNER_IDS: '12345678901234568,12345678901234568',
-  })), /OWNER_IDS/);
+  assert.throws(
+    () =>
+      loadConfig(
+        validEnv({
+          OWNER_IDS: '12345678901234568,12345678901234568',
+        }),
+      ),
+    /OWNER_IDS/,
+  );
 });
