@@ -7,6 +7,7 @@ import type { BotCommand, CommandContext } from "../src/core/command-types";
 process.env.DISCORD_TOKEN ??= "test-token";
 process.env.DISCORD_APPLICATION_ID ??= "12345678901234567";
 process.env.DATABASE_PATH ??= ":memory:";
+await import("../src/database/migrate");
 const { CommandDispatcher, UNAUTHORIZED_SETUP_MESSAGE } = await import("../src/core/command-dispatcher");
 
 function makeContext(member:CommandContext["member"],replies:string[]):CommandContext{
