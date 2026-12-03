@@ -52,8 +52,7 @@ export const snowballCommand: BotCommand = {
           result === "attacker_opted_out" ? "You opted out of Snowball." : "You need at least one snowball.");
         return;
       }
-      const hit = rollSnowballHit(0, 0); // Outcome is intentionally not inferred from updated statistics.
-      await ctx.reply(hit ? "Snowball thrown." : "Snowball thrown.");
+      await ctx.reply(hit ? "Direct hit! You earned one coin." : "The snowball missed.");
       return;
     }
     if (sub === "upgrade" && arg && Object.hasOwn(SNOWBALL_UPGRADES, arg)) {
