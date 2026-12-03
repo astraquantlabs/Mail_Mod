@@ -16,6 +16,9 @@ const slash=new SlashCommandBuilder().setName("modmail").setDescription("Configu
  .addSubcommand(s=>s.setName("note").setDescription("Add an internal ticket note.").addStringOption(o=>o.setName("message").setDescription("Internal note").setRequired(true)))
  .addSubcommand(s=>s.setName("transcript").setDescription("Export the ticket transcript as a text file."))
  .addSubcommand(s=>s.setName("transcript-html").setDescription("Export a safe HTML transcript."))
+ .addSubcommand(s=>s.setName("category").setDescription("Set the ticket category.").addStringOption(o=>o.setName("value").setDescription("Category").setRequired(true).addChoices({name:"General",value:"general"},{name:"Technical",value:"technical"},{name:"Billing",value:"billing"},{name:"Account",value:"account"},{name:"Other",value:"other"})))
+ .addSubcommand(s=>s.setName("add-staff").setDescription("Grant a member access to this ticket.").addUserOption(o=>o.setName("user").setDescription("Staff member").setRequired(true)))
+ .addSubcommand(s=>s.setName("remove-staff").setDescription("Remove direct member access from this ticket.").addUserOption(o=>o.setName("user").setDescription("Member").setRequired(true)))
  .addSubcommand(s=>s.setName("block").setDescription("Block the current ticket user from modmail.").addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
  .addSubcommand(s=>s.setName("unblock").setDescription("Unblock a user.").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)))
  .addSubcommand(s=>s.setName("search").setDescription("Find a user's tickets.").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)));
@@ -35,7 +38,24 @@ export const modmailCommand:BotCommand={name:"modmail",description:"Configure an
    const rows=searchTickets(ctx.guildId,userId);await ctx.reply(rows.length?rows.map(t=>"#"+t.id+" "+t.status+" priority "+t.priority+" — "+t.created_at).join("\n"):"No tickets found.");return;
   }
   const channel=await ctx.client.channels.fetch(ctx.channelId).catch(()=>null),ticket=channel?findTicketByChannel(channel.id):null;
-  if(["claim","close","reopen","priority","reply","note","transcript","transcript-html","block"].includes(sub??"")&&!ticket){await ctx.reply("Use this command inside a modmail ticket channel.");return;}
+  if(["claim","close","reopen","priority","reply","note","transcript","transcript-html","category","add-staff","remove-staff","block"].includes(sub??"")&&!ticket){await ctx.reply("Use this command inside a modmail ticket channel.");return;}
+  if(sub==="category"){
+   const category=args[0]??"general";
+   if(!["general","technical","billing","account","other"].includes(category)){await ctx.reply("Choose general, technical, billing, account, or other.");return;}
+   setTicketCategory(ticket!.id,category);await ctx.reply("Ticket category set to "+category+".");return;
+  }
+  if(sub==="add-staff"||sub==="remove-staff"){
+   const userId=args[0]?.match(/\d{17,20}/u)?.[0];if(!userId){await ctx.reply("Select a server member.");return;}
+   const target=await ctx.client.guilds.fetch(ctx.guildId).then(g=>g.members.fetch(userId)).catch(()=>null);
+   if(!target){await ctx.reply("That member is not in this server.");return;}
+   if(!channel?.isTextBased()||!("permissionOverwrites" in channel)){await ctx.reply("This ticket channel cannot update access.");return;}
+   try{
+    if(sub==="add-staff")await channel.permissionOverwrites.edit(target.id,{ViewChannel:true,SendMessages:true,ReadMessageHistory:true});
+    else await channel.permissionOverwrites.delete(target.id);
+    await ctx.reply(sub==="add-staff"?"Ticket access granted to "+target.user.tag+".":"Direct ticket access removed for "+target.user.tag+".");
+   }catch{await ctx.reply("Could not update ticket permissions. Check the bot's Manage Channels permission.");}
+   return;
+  }
   if(sub==="claim"){setTicketClaim(ticket!.id,ctx.userId);await ctx.reply("Ticket #"+ticket!.id+" claimed.");return;}
   if(sub==="close"){const user=await ctx.client.users.fetch(ticket!.user_id).catch(()=>null);await user?.send("Your modmail ticket #"+ticket!.id+" has been closed.").catch(()=>undefined);closeTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" closed by "+ctx.userId+".");await ctx.reply("Ticket #"+ticket!.id+" closed.");return;}
   if(sub==="reopen"){reopenTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" reopened by "+ctx.userId+".");await ctx.reply("Ticket #"+ticket!.id+" reopened.");return;}
@@ -54,6 +74,6 @@ export const modmailCommand:BotCommand={name:"modmail",description:"Configure an
    await ctx.replyFile("ticket-"+ticket!.id+"-transcript.html",html);return;
   }
   if(sub==="block"){const reason=args.join(" ");blockModmailUser(ctx.guildId,ticket!.user_id,ctx.userId,reason);closeTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" blocked by "+ctx.userId+".");await ctx.reply("User blocked from modmail and current ticket closed.");return;}
-  await ctx.reply("Use modmail setup, claim, close, reopen, priority, reply, note, transcript, transcript-html, block, unblock, or search.");
+  await ctx.reply("Use modmail setup, claim, close, reopen, priority, category, reply, note, transcript, transcript-html, add-staff, remove-staff, block, unblock, or search.");
  }
 };

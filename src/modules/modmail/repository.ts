@@ -18,3 +18,5 @@ export function searchTickets(guildId:string,userId:string,limit=10):Array<{id:n
 export type InactiveTicket={id:number;guild_id:string;user_id:string;last_activity_at:string;inactivity_warned_at:string|null};
 export function listTicketsForInactivityReview(limit=100):InactiveTicket[]{return db.query("SELECT id,guild_id,user_id,last_activity_at,inactivity_warned_at FROM modmail_tickets WHERE status='open' AND last_activity_at<=datetime('now','-3 days') ORDER BY last_activity_at ASC LIMIT ?").all(Math.min(500,Math.max(1,limit))) as InactiveTicket[];}
 export function markTicketInactivityWarned(ticketId:number):void{db.query("UPDATE modmail_tickets SET inactivity_warned_at=CURRENT_TIMESTAMP WHERE id=? AND status='open' AND inactivity_warned_at IS NULL").run(ticketId);}
+
+export function setTicketCategory(ticketId:number,category:string):void{db.query("UPDATE modmail_tickets SET category=? WHERE id=? AND status='open'").run(category,ticketId);}
