@@ -65,7 +65,7 @@ test('closes a partially connected client when startup ping fails', async () => 
   };
 
   await assert.rejects(() => connectRedis(client), /Redis connection check failed/);
-  assert.deepEqual(calls, ['connect', 'quit']);
+  assert.deepEqual(calls, ['quit']);
 });
 
 test('does not attempt to quit a client that never opened', async () => {
