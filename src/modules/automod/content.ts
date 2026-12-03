@@ -36,7 +36,20 @@ const MAX_MESSAGE_LENGTH = 8_000;
 const MAX_TERMS = 10_000;
 const MAX_DOMAINS = 50_000;
 const MAX_REPUTATION_ENTRIES = 50_000;
-const ZERO_WIDTH = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/gu;
+function isInvisibleFormatting(character: string): boolean {
+  const codePoint = character.codePointAt(0) ?? 0;
+  return codePoint === 0x00ad ||
+    codePoint === 0x034f ||
+    codePoint === 0x061c ||
+    codePoint === 0x115f ||
+    codePoint === 0x1160 ||
+    (codePoint >= 0x17b4 && codePoint <= 0x17b5) ||
+    (codePoint >= 0x180b && codePoint <= 0x180f) ||
+    (codePoint >= 0x200b && codePoint <= 0x200f) ||
+    (codePoint >= 0x202a && codePoint <= 0x202e) ||
+    (codePoint >= 0x2060 && codePoint <= 0x206f) ||
+    codePoint === 0xfeff;
+}
 
 const LEET_MAP: Readonly<Record<string, string>> = Object.freeze({
   '4': 'a',
@@ -52,7 +65,8 @@ const LEET_MAP: Readonly<Record<string, string>> = Object.freeze({
 
 export function normalizeForModeration(input: string): string {
   let output = '';
-  for (const character of input.normalize('NFKC').toLowerCase().replace(ZERO_WIDTH, '')) {
+  for (const character of input.normalize('NFKC').toLowerCase()) {
+    if (isInvisibleFormatting(character)) continue;
     const mapped = LEET_MAP[character] ?? character;
     if (/^[\p{L}\p{N}]$/u.test(mapped)) output += mapped;
   }
