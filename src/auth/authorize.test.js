@@ -10,6 +10,7 @@ const ROLE_ID = '32345678901234567';
 function makeContext(overrides = {}) {
   const member = {
     user: { id: USER_ID },
+    guild: { id: GUILD_ID },
     roles: { cache: new Map() },
     permissions: { has: () => false },
   };
@@ -124,6 +125,7 @@ test('does not trust a member object for a different user or guild', async () =>
   const context = makeContext({
     member: {
       user: { id: '99999999999999999' },
+      guild: { id: GUILD_ID },
       roles: { cache: new Map() },
       permissions: { has: () => false },
     },
