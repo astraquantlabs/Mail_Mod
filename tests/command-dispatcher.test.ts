@@ -1,0 +1,35 @@
+import { describe, expect, test } from "bun:test";
+import { SlashCommandBuilder } from "discord.js";
+import { CommandDispatcher, UNAUTHORIZED_SETUP_MESSAGE } from "../src/core/command-dispatcher";
+import { CommandRegistry } from "../src/core/command-registry";
+import type { BotCommand, CommandContext } from "../src/core/command-types";
+
+function makeContext(member:CommandContext["member"],replies:string[]):CommandContext{
+ return {
+  client:{} as CommandContext["client"],guildId:"guild-1",userId:"user-1",member,args:[],channelId:"channel-1",
+  reply:async(content)=>{replies.push(content);return undefined;},
+  replyEmbed:async()=>undefined,
+  replyFile:async()=>undefined,
+ };
+}
+function command(access:BotCommand["access"],execute:BotCommand["execute"]):BotCommand{
+ return {name:"setup",description:"Configure the bot.",access,slash:new SlashCommandBuilder().setName("setup").setDescription("Configure the bot."),execute};
+}
+describe("command permission dispatch",()=>{
+ test("rejects setup when the caller has no resolved guild member",async()=>{
+  const registry=new CommandRegistry(),replies:string[]=[];
+  let executed=false;
+  registry.register(command("admin",async()=>{executed=true;}));
+  await new CommandDispatcher(registry).dispatch("setup",makeContext(null,replies));
+  expect(replies).toEqual([UNAUTHORIZED_SETUP_MESSAGE]);
+  expect(executed).toBe(false);
+ });
+ test("does not block public commands when member lookup is unavailable",async()=>{
+  const registry=new CommandRegistry(),replies:string[]=[];
+  let executed=false;
+  registry.register(command("public",async()=>{executed=true;}));
+  await new CommandDispatcher(registry).dispatch("setup",makeContext(null,replies));
+  expect(executed).toBe(true);
+  expect(replies).toHaveLength(0);
+ });
+});
