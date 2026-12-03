@@ -19,7 +19,7 @@ Legacy TypeScript files remain temporarily as migration references and are not t
 
 Not yet implemented or verified:
 - Discord.js v14 ShardingManager runtime and unified prefix/slash command router.
-- Server-side owner, Manage Server and configured-staff authorization.
+- Server-side command authorization for approved/installed guilds, guild owners, Manage Server, and dashboard-configured staff roles. Dashboard-only commands are rejected by the Discord registry.
 - Full AutoMod, false-positive guard, reputation feeds and enforcement.
 - Anti-nuke, anti-raid, moderation cases and appeals.
 - Modmail and dashboard inbox.
