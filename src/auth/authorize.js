@@ -1,7 +1,7 @@
 import { PermissionFlagsBits } from 'discord.js';
 
 const SNOWFLAKE = /^\d{17,20}$/u;
-const ACCESS_LEVELS = new Set(['member', 'staff', 'manager', 'dashboard_only']);
+const ACCESS_LEVELS = new Set(['member', 'staff', 'dashboard_only']);
 
 function denied(reason) {
   return Object.freeze({ allowed: false, reason });
@@ -96,8 +96,6 @@ export function createCommandAuthorizer({ policyStore, memberResolver, logger })
       if (isGuildOwner || canManageGuild) {
         return allowed(isGuildOwner ? 'guild_owner' : 'manage_guild');
       }
-
-      if (command.access === 'manager') return denied('insufficient_permissions');
 
       if (policy.staffRoleIds.some((roleId) => hasRole(resolvedMember, roleId))) {
         return allowed('staff_role');
