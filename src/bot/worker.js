@@ -1,4 +1,6 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { createCommandRegistry } from './command-registry.js';
+import { createCommandDispatcher } from './dispatch.js';
 
 const READY_TIMEOUT_MS = 30_000;
 
@@ -20,6 +22,25 @@ export async function startBotWorker({ config, logger, client = createBotClient(
   if (!config?.discordToken) throw new TypeError('Discord token is required');
   if (!logger) throw new TypeError('Logger is required');
 
+  const registry = createCommandRegistry();
+  const dispatcher = createCommandDispatcher({
+    registry,
+    prefix: config.commandPrefix,
+    // Commands remain disabled until the dashboard-backed authorization module is wired.
+    authorize: async () => false,
+    logger,
+  });
+  client.on(Events.MessageCreate, (message) => {
+    void dispatcher.handleMessage(message).catch((error) =>
+      logger.error('Prefix command dispatch failed', { error }),
+    );
+  });
+  client.on(Events.InteractionCreate, (interaction) => {
+    void dispatcher.handleInteraction(interaction).catch((error) =>
+      logger.error('Slash command dispatch failed', { error }),
+    );
+  });
+
   client.on(Events.Error, (error) => logger.error('Discord client emitted an error', { error }));
   client.on(Events.Warn, (warning) => logger.warn('Discord client warning', { warning }));
   client.on(Events.ShardError, (error, shardId) =>
@@ -35,7 +56,7 @@ export async function startBotWorker({ config, logger, client = createBotClient(
     logger.info('Discord gateway ready', {
       userId: readyClient.user.id,
       tag: readyClient.user.tag,
-      shardIds: readyClient.ws.shards.map((shard) => shard.id),
+      shardIds: [...readyClient.ws.shards.keys()],
     });
   });
 
