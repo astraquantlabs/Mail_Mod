@@ -4,8 +4,18 @@ export type AutomodConfig={blockedTerms:string[];inviteProtection:boolean;mentio
 const recent=new Map<string,{text:string;at:number}>(),bursts=new Map<string,number[]>();
 const DEFAULTS:AutomodConfig={blockedTerms:[],inviteProtection:true,mentionLimit:6,capsRatio:0.82,duplicateWindowMs:12_000,burstLimit:7,burstWindowMs:8_000};
 function compactRuns(normalized:string):string[]{const tokens=normalized.split(" ").filter(Boolean),runs:string[]=[];let singles="";for(const token of tokens){if([...token].length<=2)singles+=token;else{if(singles){runs.push(singles);singles="";}runs.push(token);}}if(singles)runs.push(singles);return runs;}
-function withinOneEdit(a:string,b:string):boolean{if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,diff=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}if(++diff>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}return diff+(i<a.length?1:0)+(j<b.length?1:0)<=1;}
-function matchesBlockedTerm(content:string,term:string):boolean{const needle=normalizeForModeration(term);if(!needle)return false;if((" "+content+" ").includes(" "+needle+" "))return true;const compact=needle.replace(/\s+/gu,"");return compactRuns(content).some(token=>token===compact||(compact.length>=4&&token.startsWith("hi"+compact))||(compact.length>=4&&withinOneEdit(token,compact)));}
+function missingOneCharacter(candidate:string,expected:string):boolean{
+ if(expected.length!==candidate.length+1)return false;
+ let i=0,j=0,skipped=false;
+ while(i<candidate.length&&j<expected.length){if(candidate[i]===expected[j]){i++;j++;continue;}if(skipped)return false;skipped=true;j++;}
+ return true;
+}
+function matchesBlockedTerm(content:string,term:string):boolean{
+ const needle=normalizeForModeration(term);if(!needle)return false;
+ if((" "+content+" ").includes(" "+needle+" "))return true;
+ const compact=needle.replace(/\s+/gu,"");
+ return compactRuns(content).some(token=>token===compact||(compact.length>=4&&token.startsWith("hi"+compact))||(compact.length>=4&&missingOneCharacter(token,compact)));
+}
 export function detectMessage(input:{content:string;userId:string;guildId:string;mentionCount:number;now?:number;config?:Partial<AutomodConfig>}):Detection[]{
  const config={...DEFAULTS,...input.config},now=input.now??Date.now(),content=input.content,normalized=normalizeForModeration(content),findings:Detection[]=[];
  if(config.blockedTerms.some(term=>matchesBlockedTerm(normalized,term)))findings.push({rule:"blocked_term",score:90,reason:"A configured blocked term matched."});
