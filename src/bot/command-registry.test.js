@@ -51,11 +51,18 @@ test('requires explicit valid access metadata', () => {
     /access/,
   );
   assert.throws(
-    () => registry.register({ name: 'invalid-access', description: 'Invalid', access: 'admin', execute }),
+    () =>
+      registry.register({
+        name: 'invalid-access',
+        description: 'Invalid',
+        access: 'admin',
+        execute,
+      }),
     /access/,
   );
   assert.equal(
-    registry.register({ name: 'valid-access', description: 'Valid', access: 'member', execute }).access,
+    registry.register({ name: 'valid-access', description: 'Valid', access: 'member', execute })
+      .access,
     'member',
   );
 });

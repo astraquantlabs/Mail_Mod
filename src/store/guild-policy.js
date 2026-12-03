@@ -42,7 +42,11 @@ export function createGuildPolicyStore(pool) {
       );
       const row = result.rows?.[0];
       if (!row) {
-        return Object.freeze({ approved: false, installed: false, staffRoleIds: Object.freeze([]) });
+        return Object.freeze({
+          approved: false,
+          installed: false,
+          staffRoleIds: Object.freeze([]),
+        });
       }
       if (typeof row.approved !== 'boolean' || typeof row.installed !== 'boolean') {
         throw new Error('Guild approval record is malformed');

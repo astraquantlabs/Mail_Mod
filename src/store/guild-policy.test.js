@@ -8,11 +8,13 @@ test('loads approval, installation and configured staff role IDs for one guild',
     query: async (...args) => {
       query = args;
       return {
-        rows: [{
-          approved: true,
-          installed: true,
-          staff_role_ids: ['12345678901234567'],
-        }],
+        rows: [
+          {
+            approved: true,
+            installed: true,
+            staff_role_ids: ['12345678901234567'],
+          },
+        ],
       };
     },
   });
@@ -61,7 +63,9 @@ test('fails closed on malformed staff role settings', async () => {
 
 test('propagates database errors rather than granting fallback access', async () => {
   const store = createGuildPolicyStore({
-    query: async () => { throw new Error('database unavailable'); },
+    query: async () => {
+      throw new Error('database unavailable');
+    },
   });
   await assert.rejects(() => store.getGuildPolicy('22345678901234567'), /database unavailable/);
 });

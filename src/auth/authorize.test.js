@@ -98,9 +98,13 @@ test('denies dashboard-only commands even to the guild owner', async () => {
 test('denies missing command metadata, unknown access levels and invalid guild identities', async () => {
   const authorize = authorizer();
   assert.equal((await authorize({ command: { name: 'x' }, ...makeContext() })).allowed, false);
-  assert.equal((await authorize({ command: { access: 'superuser' }, ...makeContext() })).allowed, false);
   assert.equal(
-    (await authorize({ command: { access: 'member' }, ...makeContext({ guildId: 'invalid' }) })).allowed,
+    (await authorize({ command: { access: 'superuser' }, ...makeContext() })).allowed,
+    false,
+  );
+  assert.equal(
+    (await authorize({ command: { access: 'member' }, ...makeContext({ guildId: 'invalid' }) }))
+      .allowed,
     false,
   );
 });
@@ -109,14 +113,21 @@ test('fails closed when policy storage or member resolution fails', async () => 
   const command = { name: 'poll', access: 'staff' };
   const context = makeContext();
   assert.equal(
-    (await authorizer({ policyError: new Error('database unavailable') })({ command, ...context })).allowed,
+    (await authorizer({ policyError: new Error('database unavailable') })({ command, ...context }))
+      .allowed,
     false,
   );
   assert.equal(
-    (await authorizer({ memberResolver: async () => { throw new Error('Discord unavailable'); } })({
-      command,
-      ...context,
-    })).allowed,
+    (
+      await authorizer({
+        memberResolver: async () => {
+          throw new Error('Discord unavailable');
+        },
+      })({
+        command,
+        ...context,
+      })
+    ).allowed,
     false,
   );
 });
