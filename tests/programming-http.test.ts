@@ -5,7 +5,7 @@ describe("programming API client",()=>{
  test("caches successful JSON responses",async()=>{
   clearApiCache();let calls=0;
   const fakeFetch=async()=>{calls++;return new Response(JSON.stringify({value:42}),{status:200,headers:{"content-type":"application/json"}});};
-  const first=await fetchJson<{value:number}>("https://api.example.test/data",500,fakeFetch as typeof fetch);
+  const first=await fetchJson<{value:number}>("https://api.example.test/data",500,fakeFetch);
   const second=await fetchJson<{value:number}>("https://api.example.test/data",500,fakeFetch as typeof fetch);
   expect(first.value).toBe(42);expect(second.value).toBe(42);expect(calls).toBe(1);clearApiCache();
  });

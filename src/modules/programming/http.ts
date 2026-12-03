@@ -1,6 +1,7 @@
 type CacheEntry={value:unknown;expiresAt:number};
+type FetchLike=(input:RequestInfo|URL,init?:RequestInit)=>Promise<Response>;
 const cache=new Map<string,CacheEntry>(),CACHE_LIMIT=200,CACHE_TTL=30_000;
-export async function fetchJson<T>(url:string,timeoutMs=5_000,request:typeof fetch=fetch):Promise<T>{
+export async function fetchJson<T>(url:string,timeoutMs=5_000,request:FetchLike=fetch):Promise<T>{
  const parsed=new URL(url);if(parsed.protocol!=="https:")throw new Error("Only HTTPS API endpoints are allowed.");
  const cached=cache.get(url);if(cached&&cached.expiresAt>Date.now()){cache.delete(url);cache.set(url,cached);return cached.value as T;}
  if(cached)cache.delete(url);
