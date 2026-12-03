@@ -45,7 +45,8 @@ export const snowballCommand: BotCommand = {
       if (!target || target === ctx.userId) { await ctx.reply("Mention another member."); return; }
       const targetMember = await ctx.client.guilds.fetch(ctx.guildId).then(g => g.members.fetch(target)).catch(() => null);
       if (!targetMember || targetMember.user.bot) { await ctx.reply("Choose a real server member, not a bot."); return; }
-      const hit = rollSnowballHit(Math.random(), stats.upgrades.aim ?? 0);\n      const result = recordThrow(ctx.guildId, ctx.userId, target, hit);
+      const hit = rollSnowballHit(Math.random(), stats.upgrades.aim ?? 0);
+      const result = recordThrow(ctx.guildId, ctx.userId, target, hit);
       if (result !== "ok") {
         await ctx.reply(result === "target_opted_out" ? "That member opted out of Snowball." :
           result === "attacker_opted_out" ? "You opted out of Snowball." : "You need at least one snowball.");
