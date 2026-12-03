@@ -19,7 +19,7 @@ async function openTicketForGuild(client:Client,message:Message,guildId:string,c
  const channel=await guild.channels.create({name:"modmail-"+message.author.username.toLowerCase().replace(/[^a-z0-9-]/gu,"").slice(0,25)+"-"+Date.now().toString().slice(-5),type:ChannelType.GuildText,parent:category.id,topic:"Modmail user "+message.author.id,
   permissionOverwrites:[{id:guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},{id:message.author.id,deny:[PermissionFlagsBits.ViewChannel]},{id:me.id,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]},...(settings.staffRoleId?[{id:settings.staffRoleId,allow:[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]}]:[])]});
  const ticketId=createTicket(guild.id,message.author.id,channel.id);await channel.send({content:"Modmail ticket #"+ticketId+" opened for "+message.author.tag+" ("+message.author.id+").\n"+(content||"[attachment]")+"\n"+attachments.join("\n"),allowedMentions:{parse:[]}});
- storeTicketMessage(ticketId,message.author.id,"inbound",[content,...attachments].join("\n"));await message.reply("Your modmail ticket #"+ticketId+" has been opened. Staff will reply here.");
+ storeTicketMessage(ticketId,message.author.id,"inbound",[content,...attachments].join("\n"));await sendModmailLog(client,guild.id,"Modmail ticket #"+ticketId+" opened for user "+message.author.id+" in <#"+channel.id+">.");await message.reply("Your modmail ticket #"+ticketId+" has been opened. Staff will reply here.");
 }
 export function registerModmail(client:Client):void{
  client.on(Events.MessageCreate,async(message:Message)=>{
