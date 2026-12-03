@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 import { ShardingManager } from 'discord.js';
 import { loadConfig } from '../utils/config.js';
 import { createLogger } from '../utils/logger.js';
@@ -71,7 +72,7 @@ export async function runShardManager({ config = loadConfig(), logger = createLo
   });
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   runShardManager().catch(() => {
     process.exitCode = 1;
   });
