@@ -13,13 +13,17 @@ Current JavaScript foundation:
 - Bounded PostgreSQL pool with TLS verification and tenant-scoped transaction helpers.
 - ioredis client with bounded connection retries and graceful cleanup.
 - Immutable SQL migration runner with SHA-256 drift detection, PostgreSQL advisory locking, per-migration transactions and explicit operator invocation.
-- Automated Node.js tests for configuration, logging, PostgreSQL, Redis, transactions and migration behavior.
+- discord.js v14 process-based ShardingManager runtime with shard lifecycle logging and graceful worker shutdown.
+- Shared prefix/slash dispatcher with command registry validation and fail-closed authorization.
+- Server-side guild command authorization for approved/installed guilds, owners, Manage Server members and dashboard-configured staff roles.
+- Separate dashboard authorization policy: only the selected guild owner or a member with Manage Server is eligible; staff roles alone never grant dashboard configuration access.
+- Automated Node.js tests for configuration, logging, PostgreSQL, Redis, transactions, migrations, Discord runtime and authorization boundaries.
 
-Legacy TypeScript files remain temporarily as migration references and are not the target implementation. The runtime entrypoint and Discord sharding lifecycle will be converted to JavaScript in a later module.
+Legacy TypeScript files remain temporarily as migration references. The active Discord shard runtime, command registry, dispatcher and authorization helpers are JavaScript ES modules.
 
 Not yet implemented or verified:
-- Discord.js v14 ShardingManager runtime and unified prefix/slash command router.
-- Server-side command authorization for approved/installed guilds, guild owners, Manage Server, and dashboard-configured staff roles. Dashboard-only commands are rejected by the Discord registry.
+- Discord slash-command registration/synchronization and a complete production command catalogue.
+- Dashboard API/session integration with the dashboard authorization policy; the policy helper exists, but no browser-facing dashboard routes are wired yet.
 - Full AutoMod, false-positive guard, reputation feeds and enforcement.
 - Anti-nuke, anti-raid, moderation cases and appeals.
 - Modmail and dashboard inbox.
