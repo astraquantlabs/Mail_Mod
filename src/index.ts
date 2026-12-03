@@ -11,12 +11,12 @@ import { registerTranslationInteractions } from "./modules/translation/interacti
 import { registerHoneypot } from "./modules/security/honeypot";
 import { registerAutomod } from "./modules/automod";
 import { registerAntiNuke } from "./modules/security/anti-nuke";
+import { registerAntiRaid } from "./modules/security/anti-raid";
 import { registerModmail } from "./modules/modmail";
-
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildMembers,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildWebhooks,GatewayIntentBits.DirectMessages],partials:[Partials.Channel],allowedMentions:{parse:[],repliedUser:false}});
-const registry=buildRegistry();const dispatcher=new CommandDispatcher(registry);
-registerMessageCreate(client,dispatcher);registerInteractionCreate(client,dispatcher);
-registerTranslationInteractions(client);registerHoneypot(client);registerAutomod(client);registerAntiNuke(client);registerModmail(client);
+const registry=buildRegistry(),dispatcher=new CommandDispatcher(registry);
+registerMessageCreate(client,dispatcher);registerInteractionCreate(client,dispatcher);registerTranslationInteractions(client);
+registerHoneypot(client);registerAutomod(client);registerAntiNuke(client);registerAntiRaid(client);registerModmail(client);
 client.once(Events.ClientReady,ready=>logger.info({user:ready.user.tag,guilds:ready.guilds.cache.size},"Bot ready"));
 let stopping=false;function shutdown(signal:string):void{if(stopping)return;stopping=true;logger.info({signal},"Shutting down");client.destroy();db.close();}
 process.once("SIGINT",()=>shutdown("SIGINT"));process.once("SIGTERM",()=>shutdown("SIGTERM"));
