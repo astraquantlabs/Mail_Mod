@@ -13,7 +13,11 @@ const logger = createLogger(config.logLevel);
 const postgres = createPostgresPool(config.supabaseDbUrl);
 const redis = config.redisUrl ? createRedisClient(config.redisUrl) : undefined;
 const discord = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
 });
 const http = Fastify({
   logger: false,
@@ -72,7 +76,10 @@ async function start(): Promise<void> {
         await Promise.race([
           ready,
           new Promise<never>((_resolve, reject) =>
-            setTimeout(() => reject(new Error('Discord gateway readiness timed out')), 30000).unref(),
+            setTimeout(
+              () => reject(new Error('Discord gateway readiness timed out')),
+              30000,
+            ).unref(),
           ),
         ]);
       }
@@ -81,12 +88,18 @@ async function start(): Promise<void> {
       await http.listen({ host: '0.0.0.0', port: config.port });
       logger.info('HTTP server listening', { port: config.port });
     },
-    closeHttp: async () => { await http.close(); },
+    closeHttp: async () => {
+      await http.close();
+    },
     closeDiscord: async () => {
       discord.destroy();
     },
-    closeRedis: async () => { await closeRedis(redis); },
-    closeDatabase: async () => { await postgres.end(); },
+    closeRedis: async () => {
+      await closeRedis(redis);
+    },
+    closeDatabase: async () => {
+      await postgres.end();
+    },
   });
 }
 
@@ -103,8 +116,12 @@ async function shutdown(signal: string): Promise<void> {
   }
 }
 
-process.once('SIGINT', () => { void shutdown('SIGINT'); });
-process.once('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.once('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+process.once('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});
 
 start().catch(() => {
   logger.error('Application startup failed');

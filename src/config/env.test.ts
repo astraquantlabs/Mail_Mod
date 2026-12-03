@@ -48,29 +48,47 @@ test('rejects non-HTTPS Supabase project URLs', () => {
 });
 
 test('requires SSL mode for PostgreSQL connections', () => {
-  assert.throws(() => loadConfig(validEnv({
-    SUPABASE_DB_URL: 'postgresql://test:fake@127.0.0.1:5432/postgres?sslmode=disable',
-  })), /SUPABASE_DB_URL/);
+  assert.throws(
+    () =>
+      loadConfig(
+        validEnv({
+          SUPABASE_DB_URL: 'postgresql://test:fake@127.0.0.1:5432/postgres?sslmode=disable',
+        }),
+      ),
+    /SUPABASE_DB_URL/,
+  );
 });
 
 test('requires TLS Redis in production', () => {
-  assert.throws(() => loadConfig(validEnv({
-    APP_ENV: 'production',
-    REDIS_URL: 'redis://redis.example:6379',
-    PUBLIC_BASE_URL: 'https://dashboard.example.com',
-    ALLOWED_ORIGINS: 'https://dashboard.example.com',
-    SESSION_COOKIE_SECURE: 'true',
-  })), /REDIS_URL/);
+  assert.throws(
+    () =>
+      loadConfig(
+        validEnv({
+          APP_ENV: 'production',
+          REDIS_URL: 'redis://redis.example:6379',
+          PUBLIC_BASE_URL: 'https://dashboard.example.com',
+          ALLOWED_ORIGINS: 'https://dashboard.example.com',
+          SESSION_COOKIE_SECURE: 'true',
+        }),
+      ),
+    /REDIS_URL/,
+  );
 });
 
 test('requires production HTTPS origins and secure cookies', () => {
-  assert.throws(() => loadConfig(validEnv({
-    APP_ENV: 'production',
-    REDIS_URL: 'rediss://redis.example:6379',
-    PUBLIC_BASE_URL: 'https://dashboard.example.com',
-    ALLOWED_ORIGINS: 'http://dashboard.example.com',
-    SESSION_COOKIE_SECURE: 'false',
-  })), /ALLOWED_ORIGINS|SESSION_COOKIE_SECURE/);
+  assert.throws(
+    () =>
+      loadConfig(
+        validEnv({
+          APP_ENV: 'production',
+          REDIS_URL: 'rediss://redis.example:6379',
+          PUBLIC_BASE_URL: 'https://dashboard.example.com',
+          ALLOWED_ORIGINS: 'http://dashboard.example.com',
+          SESSION_COOKIE_SECURE: 'false',
+        }),
+      ),
+    /ALLOWED_ORIGINS|SESSION_COOKIE_SECURE/,
+  );
 });
 
 test('rejects weak or reused session and CSRF secrets', () => {
@@ -91,11 +109,14 @@ test('requires a runner API key whenever a runner URL is configured', () => {
 
 test('never includes secret values in validation errors', () => {
   const secret = 'short-secret-sentinel';
-  assert.throws(() => loadConfig(validEnv({ SESSION_SECRET: secret })), (error: unknown) => {
-    assert.ok(error instanceof ConfigValidationError);
-    assert.equal(String(error).includes(secret), false);
-    return true;
-  });
+  assert.throws(
+    () => loadConfig(validEnv({ SESSION_SECRET: secret })),
+    (error: unknown) => {
+      assert.ok(error instanceof ConfigValidationError);
+      assert.equal(String(error).includes(secret), false);
+      return true;
+    },
+  );
 });
 
 test('rejects whitespace-only session secrets', () => {

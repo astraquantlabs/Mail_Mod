@@ -18,7 +18,9 @@ test('reports PostgreSQL and Redis readiness independently', async () => {
 test('marks readiness false when either dependency is unavailable', async () => {
   const result = await checkDependencies({
     postgres: async () => undefined,
-    redis: async () => { throw new Error('secret-bearing Redis connection URL'); },
+    redis: async () => {
+      throw new Error('secret-bearing Redis connection URL');
+    },
   });
 
   assert.deepEqual(result, {
@@ -32,8 +34,12 @@ test('marks readiness false when either dependency is unavailable', async () => 
 test('checks both dependencies even if PostgreSQL fails', async () => {
   let redisChecked = false;
   const result = await checkDependencies({
-    postgres: async () => { throw new Error('PostgreSQL unavailable'); },
-    redis: async () => { redisChecked = true; },
+    postgres: async () => {
+      throw new Error('PostgreSQL unavailable');
+    },
+    redis: async () => {
+      redisChecked = true;
+    },
   });
 
   assert.equal(redisChecked, true);

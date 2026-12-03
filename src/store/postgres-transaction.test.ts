@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withGuildTransaction, type PostgresPoolLike, type PostgresClientLike } from './postgres.ts';
+import {
+  withGuildTransaction,
+  type PostgresPoolLike,
+  type PostgresClientLike,
+} from './postgres.ts';
 
 function makePool(failAt?: string): { pool: PostgresPoolLike; calls: string[]; released: number } {
   const calls: string[] = [];
@@ -11,12 +15,20 @@ function makePool(failAt?: string): { pool: PostgresPoolLike; calls: string[]; r
       if (sql === failAt) throw new Error('transaction failed');
       return { rows: [] };
     },
-    release: () => { released += 1; },
+    release: () => {
+      released += 1;
+    },
   };
   return {
-    pool: { query: async () => ({ rows: [] }), connect: async () => client, end: async () => undefined },
+    pool: {
+      query: async () => ({ rows: [] }),
+      connect: async () => client,
+      end: async () => undefined,
+    },
     calls,
-    get released() { return released; },
+    get released() {
+      return released;
+    },
   };
 }
 
@@ -40,11 +52,14 @@ test('sets authenticated identity and guild context transaction-locally', async 
 test('rolls back and releases the connection when a tenant operation fails', async () => {
   const fake = makePool();
   await assert.rejects(
-    () => withGuildTransaction(
-      fake.pool,
-      { userId: '123e4567-e89b-12d3-a456-426614174000', guildId: '12345678901234567' },
-      async () => { throw new Error('operation failed'); },
-    ),
+    () =>
+      withGuildTransaction(
+        fake.pool,
+        { userId: '123e4567-e89b-12d3-a456-426614174000', guildId: '12345678901234567' },
+        async () => {
+          throw new Error('operation failed');
+        },
+      ),
     /operation failed/,
   );
   assert.ok(fake.calls.includes('ROLLBACK'));
@@ -62,7 +77,12 @@ test('rejects invalid tenant identity before acquiring a connection', async () =
     end: async () => undefined,
   };
   await assert.rejects(
-    () => withGuildTransaction(pool, { userId: 'not-a-uuid', guildId: 'invalid' }, async () => undefined),
+    () =>
+      withGuildTransaction(
+        pool,
+        { userId: 'not-a-uuid', guildId: 'invalid' },
+        async () => undefined,
+      ),
     /identity/,
   );
   assert.equal(acquired, false);

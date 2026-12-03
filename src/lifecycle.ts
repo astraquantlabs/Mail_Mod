@@ -33,7 +33,11 @@ export async function startRuntime(services: RuntimeServices): Promise<RuntimeHa
     }
   } catch (error) {
     for (const stop of started.reverse()) {
-      try { await stop(); } catch { /* preserve startup failure */ }
+      try {
+        await stop();
+      } catch {
+        /* preserve startup failure */
+      }
     }
     throw error;
   }
@@ -44,7 +48,11 @@ export async function startRuntime(services: RuntimeServices): Promise<RuntimeHa
       closing ??= (async () => {
         const failures: unknown[] = [];
         for (const stop of started.reverse()) {
-          try { await stop(); } catch (error) { failures.push(error); }
+          try {
+            await stop();
+          } catch (error) {
+            failures.push(error);
+          }
         }
         if (failures.length) {
           throw new AggregateError(failures, 'One or more runtime services failed to close');

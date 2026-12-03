@@ -11,10 +11,13 @@ test('creates a Redis client with bounded socket timeouts and retries', () => {
     quit: async () => undefined,
   };
 
-  const client = createRedisClient('rediss://default:password@cache.example.com:6379', (options) => {
-    captured = options as Record<string, unknown>;
-    return fakeClient;
-  });
+  const client = createRedisClient(
+    'rediss://default:password@cache.example.com:6379',
+    (options) => {
+      captured = options as Record<string, unknown>;
+      return fakeClient;
+    },
+  );
 
   assert.equal(client, fakeClient);
   const socket = captured?.socket as Record<string, unknown>;
@@ -28,15 +31,16 @@ test('creates a Redis client with bounded socket timeouts and retries', () => {
 test('rejects invalid Redis schemes before creating a client', () => {
   let called = false;
   assert.throws(
-    () => createRedisClient('http://cache.example.com', () => {
-      called = true;
-      return {
-        isOpen: false,
-        connect: async () => undefined,
-        ping: async () => 'PONG',
-        quit: async () => undefined,
-      };
-    }),
+    () =>
+      createRedisClient('http://cache.example.com', () => {
+        called = true;
+        return {
+          isOpen: false,
+          connect: async () => undefined,
+          ping: async () => 'PONG',
+          quit: async () => undefined,
+        };
+      }),
     /Redis URL/,
   );
   assert.equal(called, false);
@@ -46,9 +50,16 @@ test('connects and verifies Redis with PING', async () => {
   const calls: string[] = [];
   const client: RedisClientLike = {
     isOpen: false,
-    connect: async () => { calls.push('connect'); },
-    ping: async () => { calls.push('ping'); return 'PONG'; },
-    quit: async () => { calls.push('quit'); },
+    connect: async () => {
+      calls.push('connect');
+    },
+    ping: async () => {
+      calls.push('ping');
+      return 'PONG';
+    },
+    quit: async () => {
+      calls.push('quit');
+    },
   };
 
   await connectRedis(client);
@@ -59,9 +70,15 @@ test('closes a partially connected client when startup ping fails', async () => 
   const calls: string[] = [];
   const client: RedisClientLike = {
     isOpen: true,
-    connect: async () => { calls.push('connect'); },
-    ping: async () => { throw new Error('PING failed'); },
-    quit: async () => { calls.push('quit'); },
+    connect: async () => {
+      calls.push('connect');
+    },
+    ping: async () => {
+      throw new Error('PING failed');
+    },
+    quit: async () => {
+      calls.push('quit');
+    },
   };
 
   await assert.rejects(() => connectRedis(client), /Redis connection check failed/);
@@ -72,9 +89,13 @@ test('does not attempt to quit a client that never opened', async () => {
   let quitCalled = false;
   const client: RedisClientLike = {
     isOpen: false,
-    connect: async () => { throw new Error('connect failed'); },
+    connect: async () => {
+      throw new Error('connect failed');
+    },
     ping: async () => 'PONG',
-    quit: async () => { quitCalled = true; },
+    quit: async () => {
+      quitCalled = true;
+    },
   };
 
   await assert.rejects(() => connectRedis(client), /Redis connection check failed/);

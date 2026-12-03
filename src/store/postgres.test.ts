@@ -28,10 +28,11 @@ test('creates a bounded PostgreSQL pool with TLS-required connection settings', 
 test('rejects non-PostgreSQL connection URLs before creating a pool', () => {
   let called = false;
   assert.throws(
-    () => createPostgresPool('https://example.com', () => {
-      called = true;
-      return { query: async () => undefined, end: async () => undefined };
-    }),
+    () =>
+      createPostgresPool('https://example.com', () => {
+        called = true;
+        return { query: async () => undefined, end: async () => undefined };
+      }),
     /PostgreSQL URL/,
   );
   assert.equal(called, false);
