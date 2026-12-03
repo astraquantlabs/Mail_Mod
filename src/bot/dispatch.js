@@ -1,5 +1,14 @@
 import { parsePrefixMessage } from './parse-prefix.js';
 
+function findInputOption(options = []) {
+  for (const option of options) {
+    if (option.name === 'input' && option.value !== undefined) return String(option.value);
+    const nested = findInputOption(option.options ?? []);
+    if (nested !== undefined) return nested;
+  }
+  return undefined;
+}
+
 export function createCommandDispatcher({ registry, prefix = '!', authorize, logger }) {
   if (!registry || typeof registry.get !== 'function') {
     throw new TypeError('Command registry is required');
@@ -48,8 +57,9 @@ export function createCommandDispatcher({ registry, prefix = '!', authorize, log
       if (!interaction?.isChatInputCommand?.() || !interaction.guildId) return false;
       const command = registry.get(interaction.commandName);
       if (!command) return false;
-      const raw = interaction.options?.getString?.('input') ?? '';
-      const args = raw ? raw.trim().split(/\s+/u) : [];
+
+      const raw = interaction.options?.getString?.('input') ?? findInputOption(interaction.options?.data) ?? '';
+      const args = raw.trim() ? raw.trim().split(/\\s+/u) : [];
       return execute(command, {
         source: 'slash',
         interaction,
