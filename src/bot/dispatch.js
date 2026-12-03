@@ -1,0 +1,64 @@
+import { parsePrefixMessage } from './parse-prefix.js';
+
+export function createCommandDispatcher({ registry, prefix = '!', authorize, logger }) {
+  if (!registry || typeof registry.get !== 'function') {
+    throw new TypeError('Command registry is required');
+  }
+  if (typeof authorize !== 'function') {
+    throw new TypeError('An explicit command authorization function is required');
+  }
+  if (!logger || typeof logger.error !== 'function') {
+    throw new TypeError('Logger with an error method is required');
+  }
+
+  async function execute(command, context) {
+    if (!(await authorize({ command, ...context }))) return false;
+    try {
+      await command.execute(context);
+      return true;
+    } catch (error) {
+      logger.error('Command execution failed', {
+        command: command.name,
+        guildId: context.guildId,
+        userId: context.userId,
+        error,
+      });
+      return false;
+    }
+  }
+
+  return Object.freeze({
+    async handleMessage(message) {
+      const parsed = parsePrefixMessage(message, prefix);
+      if (!parsed) return false;
+      const command = registry.get(parsed.name);
+      if (!command) return false;
+      return execute(command, {
+        source: 'prefix',
+        message,
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+        userId: message.author.id,
+        args: parsed.args,
+        rawArgs: parsed.rawArgs,
+      });
+    },
+
+    async handleInteraction(interaction) {
+      if (!interaction?.isChatInputCommand?.() || !interaction.guildId) return false;
+      const command = registry.get(interaction.commandName);
+      if (!command) return false;
+      const raw = interaction.options?.getString?.('input') ?? '';
+      const args = raw ? raw.trim().split(/\s+/u) : [];
+      return execute(command, {
+        source: 'slash',
+        interaction,
+        guildId: interaction.guildId,
+        channelId: interaction.channelId,
+        userId: interaction.user.id,
+        args,
+        rawArgs: raw,
+      });
+    },
+  });
+}
