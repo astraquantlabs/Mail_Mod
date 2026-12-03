@@ -4,8 +4,8 @@ export function registerInteractionCreate(client: Client, dispatcher: CommandDis
   client.on(Events.InteractionCreate, async (interaction) => {
     if (!interaction.isChatInputCommand()) return;
     await interaction.deferReply();
-    const context = { client, guildId: interaction.guildId, userId: interaction.user.id,
-      member: interaction.member && "roles" in interaction.member ? interaction.member : null,
+    const member = interaction.guild ? await interaction.guild.members.fetch(interaction.user.id).catch(() => null) : null;
+    const context = { client, guildId: interaction.guildId, userId: interaction.user.id, member,
       args: interaction.options.data.map((option) => String(option.value ?? "")),
       reply: async (content: string) => interaction.editReply(content) };
     try { await dispatcher.dispatch(interaction.commandName, context); }
