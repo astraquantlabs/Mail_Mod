@@ -59,7 +59,7 @@ export function detectMessage(input:{
  const key=input.guildId+":"+input.userId,previous=recent.get(key);
  if(previous&&now-previous.at<=config.duplicateWindowMs&&previous.text===normalized&&normalized.length>=8){
   if(input.channelId&&previous.channelId&&input.channelId!==previous.channelId&&now-previous.at<=config.crossChannelWindowMs)
-   findings.push({rule:"cross_channel_duplicate",score:55,reason:"Repeated content was posted across channels in a short window."});
+   findings.push({rule:"cross_channel_duplicate",score:35,reason:"Repeated content was posted across channels; review before taking action."});
   else findings.push({rule:"duplicate_message",score:55,reason:"Repeated message detected."});
  }
  recent.set(key,{text:normalized,at:now,channelId:input.channelId??""});
