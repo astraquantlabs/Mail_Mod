@@ -28,7 +28,9 @@ function hasNewDangerousPermissions(oldRole: Role, newRole: Role): boolean {
 }
 
 const AUDIT_TYPES: Record<AntiNukeRiskEvent, AuditLogEvent> = {
+  channel_create: AuditLogEvent.ChannelCreate,
   channel_delete: AuditLogEvent.ChannelDelete,
+  role_create: AuditLogEvent.RoleCreate,
   role_delete: AuditLogEvent.RoleDelete,
   member_kick: AuditLogEvent.MemberKick,
   member_ban: AuditLogEvent.MemberBanAdd,
@@ -162,6 +164,10 @@ function safeInspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: stri
 }
 
 export function registerAntiNuke(client: Client): void {
+  client.on(Events.ChannelCreate, (channel) => {
+    if ("guild" in channel) safeInspect(channel.guild, "channel_create", channel.id);
+  });
+  client.on(Events.GuildRoleCreate, (role) => safeInspect(role.guild, "role_create", role.id));
   client.on(Events.ChannelDelete, (channel) => {
     if ("guild" in channel) safeInspect(channel.guild, "channel_delete", channel.id);
   });

@@ -1,5 +1,7 @@
 export type AntiNukeRiskEvent =
+  | "channel_create"
   | "channel_delete"
+  | "role_create"
   | "role_delete"
   | "member_kick"
   | "member_ban"
@@ -11,7 +13,9 @@ export type AntiNukeRiskEvent =
   | "dangerous_member_role_grant";
 
 const ESCALATION_EVENTS: ReadonlySet<string> = new Set<AntiNukeRiskEvent>([
+  "channel_create",
   "channel_delete",
+  "role_create",
   "role_delete",
   "member_kick",
   "member_ban",
