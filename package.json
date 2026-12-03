@@ -5,12 +5,12 @@
   "type": "module",
   "description": "Private centrally operated Discord programming bot",
   "engines": {
-    "node": ">=20.0.0",
+    "node": ">=20.19.0",
     "npm": ">=10.0.0"
   },
   "scripts": {
     "test": "node --test $(find src -name '*.test.js' -print)",
-    "test:watch": "node --watch --experimental-strip-types --test $(find src -name '*.test.ts' -print)",
+    "test:watch": "node --watch --test $(find src -name '*.test.js' -print)",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src scripts",
     "format": "prettier --write \"src/**/*.{ts,js,json}\" \"scripts/**/*.{mjs,json}\"",
@@ -19,7 +19,8 @@
     "start": "node dist/main.js",
     "dev": "node --experimental-strip-types src/main.ts",
     "test:legacy": "node --experimental-strip-types --test $(find src -name '*.test.ts' -print)",
-    "test:all": "npm run test && npm run test:legacy"
+    "test:all": "npm run test && npm run test:legacy",
+    "db:migrate": "node scripts/migrate.js"
   },
   "dependencies": {
     "discord.js": "14.27.0",
