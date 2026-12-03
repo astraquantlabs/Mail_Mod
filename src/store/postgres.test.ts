@@ -23,6 +23,7 @@ test('creates a bounded PostgreSQL pool with TLS-required connection settings', 
   assert.equal(captured?.idleTimeoutMillis, 10000);
   assert.equal(captured?.allowExitOnIdle, true);
   assert.equal(captured?.application_name, 'program-bot-node');
+  assert.deepEqual(captured?.ssl, { rejectUnauthorized: true });
 });
 
 test('rejects non-PostgreSQL connection URLs before creating a pool', () => {
