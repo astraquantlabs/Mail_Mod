@@ -1,0 +1,62 @@
+import { Client, Events, GatewayIntentBits } from 'discord.js';
+
+const READY_TIMEOUT_MS = 30_000;
+
+export function createBotClient() {
+  return new Client({
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      // Required for the requested ! prefix command interface. Enable Message Content
+      // in the Discord Developer Portal before inviting/deploying this bot.
+      GatewayIntentBits.MessageContent,
+    ],
+    allowedMentions: { parse: [], repliedUser: false },
+    failIfNotExists: false,
+  });
+}
+
+export async function startBotWorker({ config, logger, client = createBotClient() }) {
+  if (!config?.discordToken) throw new TypeError('Discord token is required');
+  if (!logger) throw new TypeError('Logger is required');
+
+  client.on(Events.Error, (error) => logger.error('Discord client emitted an error', { error }));
+  client.on(Events.Warn, (warning) => logger.warn('Discord client warning', { warning }));
+  client.on(Events.ShardError, (error, shardId) =>
+    logger.error('Discord shard error', { error, shardId }),
+  );
+  client.on(Events.ShardDisconnect, (_event, shardId) =>
+    logger.warn('Discord shard disconnected', { shardId }),
+  );
+  client.on(Events.ShardReconnecting, (shardId) =>
+    logger.info('Discord shard reconnecting', { shardId }),
+  );
+  client.once(Events.ClientReady, (readyClient) => {
+    logger.info('Discord gateway ready', {
+      userId: readyClient.user.id,
+      tag: readyClient.user.tag,
+      shardIds: readyClient.ws.shards.map((shard) => shard.id),
+    });
+  });
+
+  let timeout;
+  try {
+    const ready = new Promise((resolve, reject) => {
+      const onReady = () => resolve();
+      client.once(Events.ClientReady, onReady);
+      timeout = setTimeout(() => {
+        client.off(Events.ClientReady, onReady);
+        reject(new Error('Discord gateway readiness timed out'));
+      }, READY_TIMEOUT_MS);
+      timeout.unref?.();
+    });
+    await client.login(config.discordToken);
+    if (!client.isReady()) await ready;
+    return client;
+  } catch (error) {
+    client.destroy();
+    throw error;
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
