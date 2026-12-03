@@ -22,7 +22,7 @@ test('registers a command with normalized aliases', () => {
 
 test('rejects duplicate command names and alias collisions', () => {
   const registry = createCommandRegistry();
-  const command = { name: 'ping', description: 'Ping', execute: async () => {} };
+  const command = { name: 'ping', description: 'Ping', access: 'member', execute: async () => {} };
   registry.register(command);
   assert.throws(() => registry.register(command), /already registered/);
   assert.throws(
