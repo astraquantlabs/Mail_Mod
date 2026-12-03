@@ -134,3 +134,12 @@ test('does not trust a member object for a different user or guild', async () =>
   });
   assert.deepEqual(result, { allowed: false, reason: 'member_mismatch' });
 });
+
+test('staff roles cannot use manager-level commands', async () => {
+  const context = makeContext();
+  context.member.roles.cache.set(ROLE_ID, { id: ROLE_ID });
+  const result = await authorizer({
+    policy: { approved: true, installed: true, staffRoleIds: [ROLE_ID] },
+  })({ command: { name: 'staff-settings', access: 'manager' }, ...context });
+  assert.deepEqual(result, { allowed: false, reason: 'insufficient_permissions' });
+});
