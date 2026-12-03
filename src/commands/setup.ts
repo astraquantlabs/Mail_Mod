@@ -3,6 +3,7 @@ import type { BotCommand } from "../core/command-types";
 import { validateStaffRoleSelection } from "../modules/modmail/access-policy";
 import { setPrefix,setStaffRole,setModLogChannel,setModmailLogChannel,setAutomodEnabled,updateGuildConfig,getGuildSettings } from "../database/repositories/guild-settings";
 import { getStringConfigList } from "../modules/automod/exemptions";
+import { normalizeForModeration } from "../modules/automod/normalize";
 function extractId(value:string|undefined):string|null{return value?.match(/\d{17,20}/u)?.[0]??null;}
 function updateConfigList(guildId:string,key:string,value:string,add:boolean):void{
  const current=getStringConfigList(getGuildSettings(guildId).config,key);
