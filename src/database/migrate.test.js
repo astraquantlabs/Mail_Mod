@@ -17,7 +17,7 @@ async function withMigrations(files, callback) {
   }
 }
 
-function fakePool({ applied = [], failOnSql } = {}) {
+function fakePool({ applied = [], failOnSql, failOnUnlock = false } = {}) {
   const state = { applied: [...applied], executed: [], lock: false, released: false };
   const client = {
     async query(sql, values = []) {
@@ -28,6 +28,7 @@ function fakePool({ applied = [], failOnSql } = {}) {
         return { rows: [] };
       }
       if (normalized.startsWith('SELECT pg_advisory_unlock')) {
+        if (failOnUnlock) throw new Error('unlock failed');
         state.lock = false;
         return { rows: [] };
       }
@@ -127,4 +128,21 @@ test('rejects non-numbered SQL migration files', async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('rejects database migration versions that have no local source file', async () => {
+  await withMigrations({ '000001_initial.sql': 'SELECT 1;' }, async (directory) => {
+    const { pool } = fakePool({
+      applied: [{ version: '000099', name: '000099_removed.sql', checksum: 'a'.repeat(64), committed: true }],
+    });
+    await assert.rejects(() => runMigrations(pool, directory), /unknown migration version/);
+  });
+});
+
+test('releases the database connection even if advisory unlock fails', async () => {
+  await withMigrations({ '000001_initial.sql': 'SELECT 1;' }, async (directory) => {
+    const { state, pool } = fakePool({ failOnUnlock: true });
+    await assert.rejects(() => runMigrations(pool, directory), /unlock failed/);
+    assert.equal(state.released, true);
+  });
 });
