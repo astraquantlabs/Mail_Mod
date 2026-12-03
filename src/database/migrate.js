@@ -129,13 +129,15 @@ export async function runMigrations(pool, directory) {
     primaryError = error;
     throw error;
   } finally {
+    let cleanupError;
     if (lockAcquired) {
       try {
         await client.query('SELECT pg_advisory_unlock($1::bigint)', [MIGRATION_LOCK_KEY]);
       } catch (unlockError) {
-        if (!primaryError) throw unlockError;
+        cleanupError = unlockError;
       }
     }
     client.release();
+    if (!primaryError && cleanupError) throw cleanupError;
   }
 }
