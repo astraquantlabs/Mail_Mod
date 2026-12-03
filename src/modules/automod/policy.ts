@@ -19,7 +19,7 @@ export async function evaluateAutomod(message:Message):Promise<void>{
  const allowedRoles=getStringConfigList(settings.config,"automodAllowedRoles");
  if(isAutomodExempt({channelId:message.channelId,roleIds:[...member.roles.cache.keys()],allowedChannels,allowedRoles}))return;
  const blockedTerms=getStringConfigList(settings.config,"blockedTerms");
- const findings=detectMessage({content:message.content,userId:message.author.id,guildId:message.guild.id,mentionCount:message.mentions.users.size+message.mentions.roles.size+(message.mentions.everyone?10:0),config:{blockedTerms}});
+ const findings=detectMessage({content:message.content,userId:message.author.id,guildId:message.guild.id,mentionCount:message.mentions.users.size+message.mentions.roles.size+(message.mentions.everyone?10:0),channelId:message.channelId,config:{blockedTerms}});
  const dangerous=message.attachments.some(file=>DANGEROUS_EXTENSIONS.has(file.name.slice(file.name.lastIndexOf(".")).toLowerCase()));
  if(dangerous)findings.push({rule:"dangerous_attachment",score:95,reason:"Potentially executable attachment."});
  if(!findings.length)return;
