@@ -34,3 +34,8 @@ export function isEscalationEvent(event: string): event is AntiNukeRiskEvent {
 export function shouldEscalate(event: string, count: number, threshold: number): boolean {
   return isEscalationEvent(event) && Number.isInteger(count) && count >= threshold;
 }
+
+export function thresholdForEvent(event:AntiNukeRiskEvent,mode:"balanced"|"strict"):number{
+ if(event==="channel_create"||event==="role_create")return mode==="strict"?5:7;
+ return mode==="strict"?3:4;
+}

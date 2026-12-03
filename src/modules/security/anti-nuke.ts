@@ -10,7 +10,7 @@ import {
 import { isAllowlisted, recordSecurityEvent } from "../../database/repositories/security";
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 import { logger } from "../../core/logger";
-import { isEscalationEvent, shouldEscalate, type AntiNukeRiskEvent } from "./risk-policy";
+import { isEscalationEvent, shouldEscalate, thresholdForEvent, type AntiNukeRiskEvent } from "./risk-policy";
 
 const windows = new Map<string, number[]>();
 const seenEntries = new Map<string, number>();
@@ -95,8 +95,9 @@ async function inspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: st
   const actorId = entry.executorId;
   if (actorId === guild.ownerId || isAllowlisted(guild.id, "trusted_admin", actorId)) return;
 
-  const threshold = settings.securityMode === "strict" ? 3 : 4;
-  const windowMs = settings.securityMode === "strict" ? 8_000 : 12_000;
+  const mode = settings.securityMode === "strict" ? "strict" : "balanced";
+  const threshold = thresholdForEvent(eventType, mode);
+  const windowMs = mode === "strict" ? 8_000 : 12_000;
   const key = guild.id + ":" + actorId;
   const recent = (windows.get(key) ?? []).filter((time) => now - time < windowMs);
   recent.push(now);
