@@ -19,7 +19,7 @@ function scrub(value, key = '', depth = 0) {
       .map(([childKey, childValue]) => [childKey, scrub(childValue, childKey, depth + 1)]));
   }
   if (typeof value === 'bigint') return value.toString();
-  if (typeof value === 'function' || typeof value === 'symbol') return \`[\${typeof value}]\`;
+  if (typeof value === 'function' || typeof value === 'symbol') return '[' + typeof value + ']';
   return value;
 }
 
