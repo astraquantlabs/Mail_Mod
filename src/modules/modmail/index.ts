@@ -5,7 +5,7 @@ import {
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 import { hasAccess } from "../../core/permission-guard";
 import { logger } from "../../core/logger";
-import { createTicket, findOpenTicket, findTicketByChannel, storeTicketMessage, isModmailBlocked, closeTicket } from "./repository";
+import { createTicket, findOpenTicket, findTicketByChannel, storeTicketMessage, isModmailBlocked, closeTicket, listTicketsForInactivityWarning, listTicketsForAutoClose, markTicketInactivityWarned } from "./repository";
 import { sendModmailLog } from "./logging";
 import { isBotCommandMessage } from "./message-filter";
 import { validateStaffRoleSelection } from "./access-policy";
@@ -207,7 +207,29 @@ async function handleSelector(client: Client, interaction: StringSelectMenuInter
   await interaction.message.edit({ components: [] }).catch(() => undefined);
 }
 
+async function runInactivitySweep(client: Client): Promise<void> {
+  for (const ticket of listTicketsForInactivityWarning()) {
+    const user = await client.users.fetch(ticket.user_id).catch(() => null);
+    if (user) await user.send("Your modmail ticket #" + ticket.id + " has been inactive for three days. Reply to keep it open.").catch(() => undefined);
+    markTicketInactivityWarned(ticket.id);
+    await sendModmailLog(client, ticket.guild_id, "Inactivity warning sent for modmail ticket #" + ticket.id + ".");
+  }
+  for (const ticket of listTicketsForAutoClose()) {
+    closeTicket(ticket.id);
+    const user = await client.users.fetch(ticket.user_id).catch(() => null);
+    if (user) await user.send("Your modmail ticket #" + ticket.id + " was closed after four days without activity. You can open a new ticket at any time.").catch(() => undefined);
+    await sendModmailLog(client, ticket.guild_id, "Modmail ticket #" + ticket.id + " auto-closed after four days without activity.");
+  }
+}
+
 export function registerModmail(client: Client): void {
+  client.once(Events.ClientReady, () => {
+    void runInactivitySweep(client).catch((error: unknown) => logger.error({ err: error }, "Initial modmail inactivity sweep failed"));
+    const timer = setInterval(() => {
+      void runInactivitySweep(client).catch((error: unknown) => logger.error({ err: error }, "Modmail inactivity sweep failed"));
+    }, 60 * 60_000);
+    timer.unref();
+  });
   client.on(Events.MessageCreate, (message) => {
     void handleMessage(client, message).catch((error: unknown) =>
       logger.error({ err: error, userId: message.author.id }, "Modmail message handler failed"),
