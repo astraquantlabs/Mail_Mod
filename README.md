@@ -30,7 +30,7 @@ The shared command registry supports slash commands, the configured prefix (defa
 
 ### Available baseline functionality
 
-- **Moderation:** warn, timeout, kick, ban, unban, purge, slowmode, channel lock/unlock, and member case history. Staff permissions and both moderator/bot role hierarchy are checked.
+- **Moderation:** warn, timeout/untimeout, kick, ban, unban, purge, slowmode, channel lock/unlock, and member case history. Staff permissions and both moderator/bot role hierarchy are checked.
 - **Automod:** Unicode NFKC and common Cyrillic/Greek lookalike normalization, zero-width removal, leetspeak normalization, separator and short-fragment evasion checks, configurable blocked terms with add/remove/list controls, invite protection, mention limits, caps detection, duplicate/burst detection, executable-file extension checks, and 24-hour strike escalation to guarded timeouts.
 - **Anti-nuke/anti-raid:** audit-log monitoring for channel/role create/delete, dangerous role permission grants, member role escalation, kicks, bans, bot additions, and webhook changes. Join-burst detection alerts in balanced mode and applies short verification timeouts to recent accounts in strict mode. Both use balanced/strict/off modes; anti-nuke includes a trusted-admin allowlist, event de-duplication, and threshold-based actor ban attempts.
 - **Modmail:** DM ticket creation, multi-server selection, staff-channel replies, attachments forwarded as links, claim, internal notes, close/reopen, priority, block/unblock, ticket search, audit-channel logging, and staff-only text transcript export. Database constraints enforce one open ticket per user per server. Modmail content is not sent to the translation provider.
