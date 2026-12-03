@@ -9,7 +9,7 @@
     "start": "bun src/index.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check .",
+    "lint": "biome lint .",
     "format": "biome check --write .",
     "register-commands": "bun src/scripts/register-commands.ts",
     "migrate": "bun src/scripts/migrate.ts"
