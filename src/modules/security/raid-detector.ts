@@ -5,7 +5,10 @@ export function recordJoin(guildId:string,now=Date.now(),threshold=8,windowMs=10
  const wasActive=(raidUntil.get(guildId)??0)>now,triggered=recent.length>=threshold&&!wasActive;
  if(triggered)raidUntil.set(guildId,now+5*60_000);
  const until=raidUntil.get(guildId)??0;
- if(joins.size>2_000){for(const[id,times]of joins)if(!times.length||now-times[times.length-1]!>windowMs*3)joins.delete(id);for(const[id,end]of raidUntil)if(end<=now)raidUntil.delete(id);}
+ if(joins.size>5_000){for(const[id,times]of joins)if(!times.length||now-times[times.length-1]!>windowMs*3)joins.delete(id);}
+ if(raidUntil.size>5_000){for(const[id,end]of raidUntil)if(end<=now)raidUntil.delete(id);}
+ while(joins.size>5_000){const oldest=joins.keys().next().value as string|undefined;if(!oldest)break;joins.delete(oldest);}
+ while(raidUntil.size>5_000){const oldest=raidUntil.keys().next().value as string|undefined;if(!oldest)break;raidUntil.delete(oldest);}
  return{count:recent.length,triggered,active:until>now,until};
 }
 export function clearRaidState():void{joins.clear();raidUntil.clear();}

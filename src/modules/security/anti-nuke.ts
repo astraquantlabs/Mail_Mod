@@ -58,22 +58,30 @@ async function notify(guild: Guild, content: string): Promise<void> {
   }
 }
 
-async function inspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: string): Promise<void> {
+async function inspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: string, selectedEntry?: GuildAuditLogsEntry): Promise<void> {
   const settings = getGuildSettings(guild.id);
   if (settings.securityMode === "off" || !isEscalationEvent(eventType)) return;
 
   const now = Date.now();
   for (const [id, at] of seenEntries) if (now - at > 5 * 60_000) seenEntries.delete(id);
+  for (const [id, times] of windows) if (!times.length || now - times[times.length - 1]! > 60_000) windows.delete(id);
+  while (windows.size > 2_000) {
+    const oldest = windows.keys().next().value as string | undefined;
+    if (!oldest) break;
+    windows.delete(oldest);
+  }
 
-  const logs = await guild.fetchAuditLogs({ type: AUDIT_TYPES[eventType], limit: 5 }).catch((error: unknown) => {
-    logger.warn({ err: error, guildId: guild.id, eventType }, "Anti-nuke cannot read audit logs; View Audit Log is required");
-    return null;
-  });
-  if (!logs) return;
-
-  const entry = logs.entries.find((item: GuildAuditLogsEntry) =>
-    item.createdTimestamp > now - 15_000 && (!targetId || item.targetId === targetId),
-  );
+  let entry = selectedEntry;
+  if (!entry) {
+    const logs = await guild.fetchAuditLogs({ type: AUDIT_TYPES[eventType], limit: 5 }).catch((error: unknown) => {
+      logger.warn({ err: error, guildId: guild.id, eventType }, "Anti-nuke cannot read audit logs; View Audit Log is required");
+      return null;
+    });
+    if (!logs) return;
+    entry = logs.entries.find((item: GuildAuditLogsEntry) =>
+      item.createdTimestamp > now - 15_000 && (!targetId || item.targetId === targetId),
+    );
+  }
   if (!entry?.id || !entry.executorId || entry.executorId === guild.client.user?.id) return;
   if (seenEntries.has(entry.id)) return;
   seenEntries.set(entry.id, now);
@@ -125,6 +133,28 @@ async function inspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: st
   await notify(guild, "Anti-nuke threshold reached for <@" + actorId + "> (" + recent.length + " destructive actions). Ban outcome: " + outcome + ". " + detail);
 }
 
+async function inspectWebhookChanges(guild: Guild): Promise<void> {
+  const types = ["webhook_create", "webhook_update", "webhook_delete"] as const;
+  const now = Date.now();
+  const batches = await Promise.all(types.map(async (type) => {
+    const logs = await guild.fetchAuditLogs({ type: AUDIT_TYPES[type], limit: 5 }).catch((error: unknown) => {
+      logger.warn({ err: error, guildId: guild.id, type }, "Could not inspect webhook audit log");
+      return null;
+    });
+    return logs ? [...logs.entries.values()]
+      .filter((entry) => entry.createdTimestamp > now - 15_000)
+      .map((entry) => ({ type, entry })) : [];
+  }));
+  const latest = batches.flat().sort((left, right) => right.entry.createdTimestamp - left.entry.createdTimestamp)[0];
+  if (latest) await inspect(guild, latest.type, undefined, latest.entry);
+}
+
+function safeInspectWebhook(guild: Guild): void {
+  void inspectWebhookChanges(guild).catch((error: unknown) =>
+    logger.error({ err: error, guildId: guild.id }, "Webhook anti-nuke inspection failed"),
+  );
+}
+
 function safeInspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: string): void {
   void inspect(guild, eventType, targetId).catch((error: unknown) =>
     logger.error({ err: error, guildId: guild.id, eventType }, "Anti-nuke event processing failed"),
@@ -152,8 +182,6 @@ export function registerAntiNuke(client: Client): void {
   client.on(Events.GuildBanAdd, (ban) => safeInspect(ban.guild, "member_ban", ban.user.id));
   client.on(Events.WebhooksUpdate, (channel) => {
     if (!("guild" in channel)) return;
-    safeInspect(channel.guild, "webhook_create");
-    safeInspect(channel.guild, "webhook_update");
-    safeInspect(channel.guild, "webhook_delete");
+    safeInspectWebhook(channel.guild);
   });
 }
