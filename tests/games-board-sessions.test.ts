@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { clearBoardSessions, moveBoardGame, startBoardGame } from "../src/modules/games/board-sessions";
+import { isConnectFourDraw, isTicTacToeDraw, type ConnectCell } from "../src/modules/games/engine";
 
 describe("interactive board games", () => {
   test("Tic-Tac-Toe keeps state between moves and detects a player win", () => {
@@ -16,6 +17,14 @@ describe("interactive board games", () => {
     expect(moveBoardGame("g", "u", "0", () => 0, 101)).toContain("1 to 9");
     moveBoardGame("g", "u", "1", () => 0, 102);
     expect(moveBoardGame("g", "u", "1", () => 0, 103)).toContain("already occupied");
+  });
+  test("Tic-Tac-Toe recognizes a full board without a winner as a draw", () => {
+    expect(isTicTacToeDraw(["X", "O", "X", "X", "O", "O", "O", "X", "X"])).toBe(true);
+  });
+  test("Connect Four recognizes a full board without a winner as a draw", () => {
+    const rows = ["YRRYRYR", "RRYRRYR", "RYYRYRR", "RYRRYRY", "YYRYRYY", "RRYYRYR"];
+    const board = rows.map((row) => [...row] as ConnectCell[]);
+    expect(isConnectFourDraw(board)).toBe(true);
   });
   test("Connect Four validates columns and persists the board", () => {
     clearBoardSessions();

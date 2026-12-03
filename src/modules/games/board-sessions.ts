@@ -1,4 +1,4 @@
-import { connectFourWinner, dropConnectFour, ticTacToeWinner, type ConnectCell } from "./engine";
+import { connectFourWinner, dropConnectFour, isConnectFourDraw, isTicTacToeDraw, ticTacToeWinner, type ConnectCell } from "./engine";
 
 type BoardSession =
   | { kind: "tictactoe"; board: (string | null)[]; expiresAt: number }
@@ -20,7 +20,9 @@ function prune(now: number): void {
   }
 }
 function pickIndex(length: number, random: () => number): number {
-  return Math.min(length - 1, Math.max(0, Math.floor(random() * length)));
+  const value = random();
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(length - 1, Math.max(0, Math.floor(value * length)));
 }
 function renderTicTacToe(board: (string | null)[]): string {
   return board.map((cell, index) => cell ?? String(index + 1))
@@ -39,8 +41,9 @@ export function startBoardGame(
 ): string {
   prune(now);
   if (kind === "tictactoe") {
-    sessions.set(key(guildId, userId), { kind, board: Array(9).fill(null), expiresAt: now + SESSION_TTL });
-    return "Tic-Tac-Toe started. You are X; the bot is O. Make a move with !game move <1-9>." + renderTicTacToe(Array(9).fill(null));
+    const board = Array<string | null>(9).fill(null);
+    sessions.set(key(guildId, userId), { kind, board, expiresAt: now + SESSION_TTL });
+    return "Tic-Tac-Toe started. You are X; the bot is O. Make a move with !game move <1-9>." + renderTicTacToe(board);
   }
   const board: ConnectCell[][] = Array.from({ length: 6 }, () => Array<ConnectCell>(7).fill(null));
   sessions.set(key(guildId, userId), { kind, board, expiresAt: now + SESSION_TTL });
@@ -65,15 +68,19 @@ export function moveBoardGame(
       sessions.delete(id);
       return finish("You win!\n" + renderTicTacToe(session.board));
     }
-    const empty = session.board.map((cell, cellIndex) => cell === null ? cellIndex : -1).filter((cellIndex) => cellIndex >= 0);
-    if (empty.length === 0) {
+    if (isTicTacToeDraw(session.board)) {
       sessions.delete(id);
       return finish("Draw!\n" + renderTicTacToe(session.board));
     }
+    const empty = session.board.map((cell, cellIndex) => cell === null ? cellIndex : -1).filter((cellIndex) => cellIndex >= 0);
     session.board[empty[pickIndex(empty.length, random)]!] = "O";
     if (ticTacToeWinner(session.board) === "O") {
       sessions.delete(id);
       return finish("The bot wins.\n" + renderTicTacToe(session.board));
+    }
+    if (isTicTacToeDraw(session.board)) {
+      sessions.delete(id);
+      return finish("Draw!\n" + renderTicTacToe(session.board));
     }
     return "Your turn.\n" + renderTicTacToe(session.board);
   }
@@ -85,6 +92,10 @@ export function moveBoardGame(
     sessions.delete(id);
     return finish("You win!\n" + renderConnectFour(session.board));
   }
+  if (isConnectFourDraw(session.board)) {
+    sessions.delete(id);
+    return finish("Draw!\n" + renderConnectFour(session.board));
+  }
   const available = Array.from({ length: 7 }, (_, index) => index).filter((index) => session.board[0]![index] === null);
   if (available.length === 0) {
     sessions.delete(id);
@@ -94,6 +105,10 @@ export function moveBoardGame(
   if (connectFourWinner(session.board) === "Y") {
     sessions.delete(id);
     return finish("The bot wins.\n" + renderConnectFour(session.board));
+  }
+  if (isConnectFourDraw(session.board)) {
+    sessions.delete(id);
+    return finish("Draw!\n" + renderConnectFour(session.board));
   }
   return "Your turn.\n" + renderConnectFour(session.board);
 }

@@ -10,6 +10,10 @@ export function ticTacToeWinner(board:readonly(string|null)[]):string|null{
  const lines:readonly(readonly[number,number,number])[]=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
  for(const[a,b,c]of lines){const value=board[a];if(value&&value===board[b]&&value===board[c])return value;}return null;
 }
+export function isTicTacToeDraw(board:readonly(string|null)[]):boolean{
+ if(board.length!==9)throw new Error("Board must contain nine cells.");
+ return board.every(cell=>cell!==null)&&ticTacToeWinner(board)===null;
+}
 export type WordleMark="🟩"|"🟨"|"⬛";
 export function wordleFeedback(target:string,guess:string):WordleMark[]{
  const answer=[...target],attempt=[...guess];
@@ -34,6 +38,10 @@ export function connectFourWinner(board:readonly ConnectCell[][]):ConnectCell{
   const directions:[[number,number],[number,number],[number,number],[number,number]]=[[0,1],[1,0],[1,1],[1,-1]];
   for(const[dr,dc]of directions){let count=1;for(let step=1;step<4;step++){const nr=r+dr*step,nc=c+dc*step;if(nr<0||nr>=6||nc<0||nc>=7||board[nr]![nc]!==value)break;count++;}if(count>=4)return value;}
  }return null;
+}
+export function isConnectFourDraw(board:readonly ConnectCell[][]):boolean{
+ if(board.length!==6||board.some(row=>row.length!==7))throw new Error("Connect Four board must be 6 by 7.");
+ return board.every(row=>row.every(cell=>cell!==null))&&connectFourWinner(board)===null;
 }
 export function dropConnectFour(board:ConnectCell[][],column:number,player:"R"|"Y"):boolean{
  if(board.length!==6||board.some(row=>row.length!==7)||!Number.isInteger(column)||column<0||column>6)return false;

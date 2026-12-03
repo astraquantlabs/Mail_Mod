@@ -10,16 +10,25 @@ const trivia=[{question:"Which data structure uses FIFO order?",answer:"queue"},
 const hangmanWords=["typescript","discord","database","compiler","function","algorithm"];
 const wordleWords=["apple","grape","bunny","cider","plant","robot","bytes","loops"];
 function key(guildId:string,userId:string):string{return guildId+":"+userId;}
-function pick<T>(items:readonly T[],random:()=>number):T{return items[Math.min(items.length-1,Math.floor(random()*items.length))]!;}
+function pick<T>(items:readonly T[],random:()=>number):T{const value=random();return items[Math.min(items.length-1,Math.max(0,Math.floor((Number.isFinite(value)?value:0)*items.length)))]!;}
+function shuffledCells(random:()=>number):number[]{
+ const cells=Array.from({length:25},(_,index)=>index);
+ for(let index=cells.length-1;index>0;index--){
+  const value=random(),sample=Number.isFinite(value)?value:0;
+  const other=Math.min(index,Math.max(0,Math.floor(sample*(index+1))));
+  [cells[index],cells[other]]=[cells[other]!,cells[index]!];
+ }
+ return cells.slice(0,4);
+}
 function prune(now:number):void{for(const[id,session]of sessions)if(session.expiresAt<=now)sessions.delete(id);while(sessions.size>1_000)sessions.delete(sessions.keys().next().value as string);}
 function displayHangman(session:Extract<Session,{kind:"hangman"}>):string{return [...session.word].map(char=>session.guessed.includes(char)?char:"_").join(" ");}
-function drawCard(random:()=>number):number{return Math.floor(random()*10)+1;}
+function drawCard(random:()=>number):number{const value=random();return Math.floor((Number.isFinite(value)?Math.min(0.999999999,Math.max(0,value)):0)*10)+1;}
 export function startSession(guildId:string,userId:string,kind:Session["kind"],random:()=>number=Math.random,now=Date.now()):string{
  prune(now);const id=key(guildId,userId),expiresAt=now+10*60_000;
  if(kind==="trivia"){const q=pick(trivia,random);sessions.set(id,{kind,question:q.question,answer:q.answer,expiresAt});return "Trivia: "+q.question+"\nReply with !game answer <answer>.";}
  if(kind==="hangman"){const word=pick(hangmanWords,random);const session:Extract<Session,{kind:"hangman"}>={kind,word,guessed:[],wrong:0,expiresAt};sessions.set(id,session);return "Hangman started: "+displayHangman(session)+"\nGuess with !game letter <letter>.";}
  if(kind==="wordle"){const word=pick(wordleWords,random);sessions.set(id,{kind,word,guesses:[],expiresAt});return "Wordle started. Guess a five-letter word with !game guess <word>. You have six attempts.";}
- if(kind==="minesweeper"){const mines=new Set<number>();while(mines.size<4)mines.add(Math.floor(random()*25));sessions.set(id,{kind,mines:[...mines],revealed:[],expiresAt});return "Minesweeper started: 5×5 board, four mines. Reveal with !game reveal <row> <column> (1–5).";}
+ if(kind==="minesweeper"){const mines=shuffledCells(random);sessions.set(id,{kind,mines,revealed:[],expiresAt});return "Minesweeper started: 5×5 board, four mines. Reveal with !game reveal <row> <column> (1–5).";}
  const player=[drawCard(random),drawCard(random)],dealer=[drawCard(random),drawCard(random)];sessions.set(id,{kind,player,dealer,done:false,expiresAt});return "Blackjack started. Your total: "+player.reduce((a,b)=>a+b,0)+". Dealer shows "+dealer[0]+". Use !game hit or !game stand. No betting or real money.";
 }
 export function moveSession(guildId:string,userId:string,action:string,random:()=>number=Math.random,now=Date.now()):string{
