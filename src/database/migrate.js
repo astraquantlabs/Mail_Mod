@@ -83,6 +83,8 @@ export async function runMigrations(pool, directory) {
   const client = await pool.connect();
   let lockAcquired = false;
   let primaryError;
+  let cleanupError;
+  let migrationResult;
 
   try {
     await client.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK_KEY]);
@@ -124,12 +126,10 @@ export async function runMigrations(pool, directory) {
       applied.push(migration.version);
     }
 
-    return Object.freeze({ applied: Object.freeze(applied) });
+    migrationResult = Object.freeze({ applied: Object.freeze(applied) });
   } catch (error) {
     primaryError = error;
-    throw error;
   } finally {
-    let cleanupError;
     if (lockAcquired) {
       try {
         await client.query('SELECT pg_advisory_unlock($1::bigint)', [MIGRATION_LOCK_KEY]);
@@ -138,6 +138,9 @@ export async function runMigrations(pool, directory) {
       }
     }
     client.release(cleanupError);
-    if (!primaryError && cleanupError) throw cleanupError;
   }
+
+  if (primaryError) throw primaryError;
+  if (cleanupError) throw cleanupError;
+  return migrationResult;
 }
