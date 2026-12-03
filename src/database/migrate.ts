@@ -1,18 +1,13 @@
 import { db } from "./connection";
-
 db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-
-const migrations = [
-  { version: 1, file: "./migrations/001_core.sql" },
-  { version: 2, file: "./migrations/002_translation_usage.sql" },
+const migrations=[
+ {version:1,file:"./migrations/001_core.sql"},
+ {version:2,file:"./migrations/002_translation_usage.sql"},
+ {version:3,file:"./migrations/003_feature_state.sql"},
 ];
-
-for (const migration of migrations) {
-  const applied = db.query("SELECT version FROM schema_migrations WHERE version = ?").get(migration.version);
-  if (applied) continue;
-  const sql = await Bun.file(new URL(migration.file, import.meta.url)).text();
-  db.transaction(() => {
-    db.exec(sql);
-    db.query("INSERT INTO schema_migrations(version) VALUES (?)").run(migration.version);
-  })();
+for(const migration of migrations){
+ const applied=db.query("SELECT version FROM schema_migrations WHERE version=?").get(migration.version);
+ if(applied)continue;
+ const sql=await Bun.file(new URL(migration.file,import.meta.url)).text();
+ db.transaction(()=>{db.exec(sql);db.query("INSERT INTO schema_migrations(version) VALUES (?)").run(migration.version);})();
 }

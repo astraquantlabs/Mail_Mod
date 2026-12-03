@@ -1,29 +1,46 @@
 import { db } from "../../database/connection";
 import { ensureGuild } from "../../database/repositories/guild-settings";
-export type SnowballStats={coins:number;collected:number;hits:number;misses:number;upgrades:Record<string,number>};
+export type SnowballStats={coins:number;collected:number;hits:number;misses:number;snowballs:number;lastCollectAt:number;optedOut:boolean;upgrades:Record<string,number>};
+export type CollectResult={ok:boolean;reason:"cooldown"|"capacity"|"opted_out"|null;amount:number;snowballs:number;nextAvailableAt:number};
+function ensurePlayer(guildId:string,userId:string):void{ensureGuild(guildId);db.query("INSERT INTO snowball_stats(guild_id,user_id) VALUES (?,?) ON CONFLICT(guild_id,user_id) DO NOTHING").run(guildId,userId);}
 export function getSnowballStats(guildId:string,userId:string):SnowballStats{
- ensureGuild(guildId);const row=db.query<{coins:number;collected:number;hits:number;misses:number;upgrades_json:string},[string,string]>("SELECT * FROM snowball_stats WHERE guild_id=? AND user_id=?").get(guildId,userId);
- return row?{coins:row.coins,collected:row.collected,hits:row.hits,misses:row.misses,upgrades:JSON.parse(row.upgrades_json) as Record<string,number>}:{coins:0,collected:0,hits:0,misses:0,upgrades:{}};
+ ensurePlayer(guildId,userId);
+ const row=db.query<{coins:number;collected:number;hits:number;misses:number;snowballs:number;last_collect_at:number;opted_out:number;upgrades_json:string},[string,string]>("SELECT * FROM snowball_stats WHERE guild_id=? AND user_id=?").get(guildId,userId);
+ if(!row)throw new Error("Snowball stats unavailable");
+ return {coins:row.coins,collected:row.collected,hits:row.hits,misses:row.misses,snowballs:row.snowballs,lastCollectAt:row.last_collect_at,optedOut:row.opted_out===1,upgrades:JSON.parse(row.upgrades_json) as Record<string,number>};
 }
-export function collectSnowballs(guildId:string,userId:string,now=Date.now()):number{
- ensureGuild(guildId);
+export function collectSnowballs(guildId:string,userId:string,now=Date.now()):CollectResult{
+ ensurePlayer(guildId,userId);
  return db.transaction(()=>{
-  const row=db.query<{collected:number},[string,string]>("SELECT collected FROM snowball_stats WHERE guild_id=? AND user_id=?").get(guildId,userId);
-  const reward=Math.max(1,Math.min(10,10-(row?.collected??0)%10));
-  db.query("INSERT INTO snowball_stats(guild_id,user_id,coins,collected) VALUES (?,?,?,1) ON CONFLICT(guild_id,user_id) DO UPDATE SET coins=coins+excluded.coins,collected=collected+1").run(guildId,userId,reward);
-  void now;return reward;
+  const row=db.query<{snowballs:number;last_collect_at:number;opted_out:number;upgrades_json:string},[string,string]>("SELECT snowballs,last_collect_at,opted_out,upgrades_json FROM snowball_stats WHERE guild_id=? AND user_id=?").get(guildId,userId)!;
+  if(row.opted_out)return {ok:false,reason:"opted_out",amount:0,snowballs:row.snowballs,nextAvailableAt:0};
+  const nextAvailableAt=row.last_collect_at+60_000;if(now<nextAvailableAt)return {ok:false,reason:"cooldown",amount:0,snowballs:row.snowballs,nextAvailableAt};
+  const upgrades=JSON.parse(row.upgrades_json) as Record<string,number>,capacity=20+(upgrades.pockets??0)*10;
+  if(row.snowballs>=capacity)return {ok:false,reason:"capacity",amount:0,snowballs:row.snowballs,nextAvailableAt:now+60_000};
+  const amount=Math.min(3,capacity-row.snowballs);
+  db.query("UPDATE snowball_stats SET snowballs=snowballs+?,collected=collected+?,last_collect_at=? WHERE guild_id=? AND user_id=?").run(amount,amount,now,guildId,userId);
+  return {ok:true,reason:null,amount,snowballs:row.snowballs+amount,nextAvailableAt:now+60_000};
  })();
 }
-export function recordThrow(guildId:string,fromId:string,toId:string,hit:boolean):void{
- ensureGuild(guildId);db.transaction(()=>{
-  db.query("INSERT INTO snowball_stats(guild_id,user_id,coins,hits,misses) VALUES (?,?,0,?,?) ON CONFLICT(guild_id,user_id) DO UPDATE SET hits=hits+excluded.hits,misses=misses+excluded.misses").run(guildId,fromId,hit?1:0,hit?0:1);
-  if(hit)db.query("INSERT INTO snowball_stats(guild_id,user_id,coins) VALUES (?,?,1) ON CONFLICT(guild_id,user_id) DO UPDATE SET coins=coins+1").run(guildId,toId);
+export function recordThrow(guildId:string,fromId:string,toId:string,hit:boolean):boolean{
+ ensurePlayer(guildId,fromId);ensurePlayer(guildId,toId);
+ return db.transaction(()=>{
+  const row=db.query<{snowballs:number;opted_out:number},[string,string]>("SELECT snowballs,opted_out FROM snowball_stats WHERE guild_id=? AND user_id=?").get(guildId,fromId);
+  if(!row||row.snowballs<1||row.opted_out===1)return false;
+  db.query("UPDATE snowball_stats SET snowballs=snowballs-1,hits=hits+?,misses=misses+? WHERE guild_id=? AND user_id=?").run(hit?1:0,hit?0:1,guildId,fromId);
+  if(hit)db.query("UPDATE snowball_stats SET coins=coins+1 WHERE guild_id=? AND user_id=?").run(guildId,fromId);
+  return true;
  })();
 }
 export function purchaseUpgrade(guildId:string,userId:string,key:string,cost:number):boolean{
- ensureGuild(guildId);return db.transaction(()=>{
-  const stats=getSnowballStats(guildId,userId);if(stats.coins<cost)return false;
-  const upgrades={...stats.upgrades,[key]:(stats.upgrades[key]??0)+1};
+ ensurePlayer(guildId,userId);
+ return db.transaction(()=>{
+  const row=db.query<{coins:number;upgrades_json:string},[string,string]>("SELECT coins,upgrades_json FROM snowball_stats WHERE guild_id=? AND user_id=?").get(guildId,userId);
+  if(!row||row.coins<cost)return false;
+  const upgrades=JSON.parse(row.upgrades_json) as Record<string,number>;upgrades[key]=(upgrades[key]??0)+1;
   db.query("UPDATE snowball_stats SET coins=coins-?,upgrades_json=? WHERE guild_id=? AND user_id=?").run(cost,JSON.stringify(upgrades),guildId,userId);return true;
  })();
+}
+export function setSnowballOptOut(guildId:string,userId:string,optedOut:boolean):void{
+ ensurePlayer(guildId,userId);db.query("UPDATE snowball_stats SET opted_out=? WHERE guild_id=? AND user_id=?").run(optedOut?1:0,guildId,userId);
 }
