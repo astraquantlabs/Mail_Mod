@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { loadConfig } from '../utils/config.js';
 import { createLogger } from '../utils/logger.js';
