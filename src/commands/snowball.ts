@@ -45,7 +45,7 @@ export const snowballCommand: BotCommand = {
       if (!target || target === ctx.userId) { await ctx.reply("Mention another member."); return; }
       const targetMember = await ctx.client.guilds.fetch(ctx.guildId).then(g => g.members.fetch(target)).catch(() => null);
       if (!targetMember || targetMember.user.bot) { await ctx.reply("Choose a real server member, not a bot."); return; }
-      const result = recordThrow(ctx.guildId, ctx.userId, target, rollSnowballHit(Math.random(), stats.upgrades.aim ?? 0));
+      const hit = rollSnowballHit(Math.random(), stats.upgrades.aim ?? 0);\n      const result = recordThrow(ctx.guildId, ctx.userId, target, hit);
       if (result !== "ok") {
         await ctx.reply(result === "target_opted_out" ? "That member opted out of Snowball." :
           result === "attacker_opted_out" ? "You opted out of Snowball." : "You need at least one snowball.");
@@ -55,7 +55,7 @@ export const snowballCommand: BotCommand = {
       await ctx.reply(hit ? "Snowball thrown." : "Snowball thrown.");
       return;
     }
-    if (sub === "upgrade" && arg && arg in SNOWBALL_UPGRADES) {
+    if (sub === "upgrade" && arg && Object.hasOwn(SNOWBALL_UPGRADES, arg)) {
       const result = purchaseUpgrade(ctx.guildId, ctx.userId, arg);
       await ctx.reply(result === "ok" ? "Upgrade purchased: " + arg + "." :
         result === "max_level" ? "That upgrade is at its maximum level." :

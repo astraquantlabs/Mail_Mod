@@ -12,7 +12,7 @@ export function calculateUpgradeCost(base: number, level: number): number {
   return Math.floor(base * (1 + level * 0.75));
 }
 export function getUpgradeCost(key: string, level: number): number | null {
-  if (!(key in SNOWBALL_UPGRADES) || !Number.isSafeInteger(level) || level < 0 || level >= MAX_UPGRADE_LEVEL) return null;
+  if (!Object.hasOwn(SNOWBALL_UPGRADES, key) || !Number.isSafeInteger(level) || level < 0 || level >= MAX_UPGRADE_LEVEL) return null;
   return calculateUpgradeCost(SNOWBALL_UPGRADES[key as SnowballUpgrade], level);
 }
 export function rollSnowballHit(random = Math.random(), aimLevel = 0): boolean {
