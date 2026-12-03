@@ -41,9 +41,14 @@ export function detectMessage(input:{
  if(letters.length>=16&&upper/letters.length>=config.capsRatio)findings.push({rule:"excessive_caps",score:30,reason:"Excessive capital letters."});
  const emojiCount=[...content.matchAll(/\p{Extended_Pictographic}/gu)].length;
  if(emojiCount>config.emojiLimit)findings.push({rule:"emoji_spam",score:35,reason:"Excessive emoji density."});
- const combiningMarks=[...content].filter(char=>/\p{M}/u.test(char)).length;
- if(combiningMarks>config.combiningMarkLimit&&combiningMarks/Math.max(1,[...content].length)>0.15)
-  findings.push({rule:"zalgo_text",score:60,reason:"Excessive combining marks may be used to disrupt readability."});
+ let combiningMarks=0,currentMarkRun=0,maxMarkRun=0;
+ for(const char of content){
+  if(/\p{M}/u.test(char)){combiningMarks++;currentMarkRun++;maxMarkRun=Math.max(maxMarkRun,currentMarkRun);}
+  else currentMarkRun=0;
+ }
+ // Require a long consecutive mark run so ordinary diacritics in multilingual text are not punished.
+ if(combiningMarks>config.combiningMarkLimit&&maxMarkRun>=6)
+  findings.push({rule:"zalgo_text",score:60,reason:"Excessive consecutive combining marks may be used to disrupt readability."});
  const invisibleCount=(content.match(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/gu)??[]).length;
  if(invisibleCount>config.invisibleCharLimit)findings.push({rule:"invisible_text",score:55,reason:"Excessive invisible or directional control characters."});
  const key=input.guildId+":"+input.userId,previous=recent.get(key);
