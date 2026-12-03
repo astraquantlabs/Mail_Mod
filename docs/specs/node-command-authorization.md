@@ -9,7 +9,7 @@ Every Discord command must declare exactly one access level in its registry defi
 - \`manager\`: guild owner or a member with Discord Manage Server permission. Configured staff roles do not grant this level.
 - \`dashboard_only\`: not a Discord command. The authorizer rejects it and the Discord command registry refuses to register it.
 
-Unknown or missing access metadata is denied. No global owner bypass is used for server commands.
+Unknown or missing access metadata is denied. No separate manager or global-owner command tier exists. No global owner bypass is used for server commands.
 
 ## Guild policy source
 
