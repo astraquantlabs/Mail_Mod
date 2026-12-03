@@ -31,16 +31,16 @@ async function inspect(guild:Guild,type:AuditLogEvent,targetId?:string):Promise<
 function safeInspect(guild:Guild,type:AuditLogEvent,targetId?:string):void{void inspect(guild,type,targetId).catch(error=>logger.error({err:error,guildId:guild.id},"Anti-nuke event processing failed"));}
 export function registerAntiNuke(client:Client):void{
  client.on(Events.ChannelDelete,channel=>{if("guild" in channel)safeInspect(channel.guild,AuditLogEvent.ChannelDelete,channel.id);});
- client.on(Events.ChannelCreate,channel=>{if("guild" in channel)void inspect(channel.guild,AuditLogEvent.ChannelCreate,channel.id);});
+ client.on(Events.ChannelCreate,channel=>{if("guild" in channel)safeInspect(channel.guild,AuditLogEvent.ChannelCreate,channel.id);});
  client.on(Events.GuildRoleDelete,role=>safeInspect(role.guild,AuditLogEvent.RoleDelete,role.id));
- client.on(Events.GuildRoleCreate,role=>void inspect(role.guild,AuditLogEvent.RoleCreate,role.id));
+ client.on(Events.GuildRoleCreate,role=>safeInspect(role.guild,AuditLogEvent.RoleCreate,role.id));
  client.on(Events.GuildRoleUpdate,(oldRole,newRole)=>{if(hasNewDangerousPermissions(oldRole,newRole))safeInspect(newRole.guild,AuditLogEvent.RoleUpdate,newRole.id);});
  client.on(Events.GuildMemberUpdate,(oldMember,newMember)=>{
   const gained=newMember.roles.cache.filter(role=>!oldMember.roles.cache.has(role.id)&&HIGH_RISK.some(permission=>role.permissions.has(permission)));
   if(gained.size)safeInspect(newMember.guild,AuditLogEvent.MemberRoleUpdate,newMember.id);
  });
- client.on(Events.GuildMemberRemove,member=>void inspect(member.guild,AuditLogEvent.MemberKick,member.id));
- client.on(Events.GuildMemberAdd,member=>{if(member.user.bot)void inspect(member.guild,AuditLogEvent.BotAdd,member.id);});
+ client.on(Events.GuildMemberRemove,member=>safeInspect(member.guild,AuditLogEvent.MemberKick,member.id));
+ client.on(Events.GuildMemberAdd,member=>{if(member.user.bot)safeInspect(member.guild,AuditLogEvent.BotAdd,member.id);});
  client.on(Events.GuildBanAdd,ban=>safeInspect(ban.guild,AuditLogEvent.MemberBanAdd,ban.user.id));
- client.on(Events.WebhooksUpdate,channel=>{if("guild" in channel){void inspect(channel.guild,AuditLogEvent.WebhookCreate);void inspect(channel.guild,AuditLogEvent.WebhookDelete);}});
+ client.on(Events.WebhooksUpdate,channel=>{if("guild" in channel){safeInspect(channel.guild,AuditLogEvent.WebhookCreate);safeInspect(channel.guild,AuditLogEvent.WebhookDelete);}});
 }
