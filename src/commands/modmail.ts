@@ -1,5 +1,6 @@
 import { SlashCommandBuilder,ChannelType } from "discord.js";
 import type { BotCommand } from "../core/command-types";
+import { UNAUTHORIZED_SETUP_MESSAGE } from "../core/command-dispatcher";
 import { hasAccess } from "../core/permission-guard";
 import { findTicketByChannel,setTicketClaim,closeTicket,reopenTicket,setTicketPriority,ticketTranscript,storeTicketMessage,blockModmailUser,unblockModmailUser,searchTickets } from "../modules/modmail/repository";
 import { setModmailCategory } from "../database/repositories/guild-settings";
@@ -21,7 +22,7 @@ export const modmailCommand:BotCommand={name:"modmail",description:"Configure an
   if(!ctx.guildId||!ctx.member){await ctx.reply("Use this command in a server.");return;}
   const[sub,...args]=ctx.args;
   if(sub==="setup"){
-   if(!hasAccess("admin",ctx.member)){await ctx.reply("Only server administrators can configure modmail.");return;}
+   if(!hasAccess("admin",ctx.member)){await ctx.reply(UNAUTHORIZED_SETUP_MESSAGE);return;}
    const id=args[0]?.match(/\d{17,20}/u)?.[0];if(!id){await ctx.reply("Select a category.");return;}
    const channel=await ctx.client.channels.fetch(id).catch(()=>null);if(!channel||channel.type!==ChannelType.GuildCategory||channel.guildId!==ctx.guildId){await ctx.reply("Invalid category.");return;}
    setModmailCategory(ctx.guildId,id);await ctx.reply("Modmail category configured: "+channel.name);return;
