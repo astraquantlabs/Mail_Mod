@@ -1,6 +1,7 @@
 import { PermissionFlagsBits,SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../core/command-types";
 import { createCase,listCases } from "../modules/moderation/cases";
+import { logModerationAction } from "../modules/moderation/logging";
 function parseTarget(value:string|undefined):string|null{const match=value?.match(/\d{17,20}/u);return match?.[0]??null;}
 const slash=new SlashCommandBuilder().setName("mod").setDescription("Moderation actions and case history.")
  .addSubcommand(s=>s.setName("warn").setDescription("Warn a member.").addUserOption(o=>o.setName("user").setDescription("Member").setRequired(true)).addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
@@ -25,24 +26,24 @@ export const moderationCommand:BotCommand={name:"mod",description:"Warn, timeout
    const amount=Number(targetValue);if(!Number.isInteger(amount)||amount<1||amount>100){await ctx.reply("Purge amount must be 1–100.");return;}
    if(!ctx.member.permissions.has(PermissionFlagsBits.ManageMessages)||!me.permissions.has(PermissionFlagsBits.ManageMessages)){await ctx.reply("You and the bot both need Manage Messages.");return;}
    const channel=await guild.channels.fetch(ctx.channelId).catch(()=>null);if(!channel?.isTextBased()||!("bulkDelete" in channel)){await ctx.reply("This channel does not support bulk deletion.");return;}
-   try{const deleted=await channel.bulkDelete(amount,true);await ctx.reply("Deleted "+deleted.size+" recent messages. Messages older than 14 days are skipped by Discord.");}catch{await ctx.reply("Purge failed. Check permissions and channel type.");}return;
+   try{const deleted=await channel.bulkDelete(amount,true);await logModerationAction(ctx.client,guild.id,{action:"purge",moderatorId:ctx.userId,details:"Deleted "+deleted.size+" messages."});await ctx.reply("Deleted "+deleted.size+" recent messages. Messages older than 14 days are skipped by Discord.");}catch{await ctx.reply("Purge failed. Check permissions and channel type.");}return;
   }
   if(sub==="slowmode"){
    const seconds=Number(targetValue);if(!Number.isInteger(seconds)||seconds<0||seconds>21600){await ctx.reply("Slowmode must be 0–21600 seconds.");return;}
    if(!ctx.member.permissions.has(PermissionFlagsBits.ManageChannels)||!me.permissions.has(PermissionFlagsBits.ManageChannels)){await ctx.reply("You and the bot both need Manage Channels.");return;}
    const channel=await guild.channels.fetch(ctx.channelId).catch(()=>null);if(!channel?.isTextBased()||!("setRateLimitPerUser" in channel)){await ctx.reply("This channel does not support slowmode.");return;}
-   try{await channel.setRateLimitPerUser(seconds,"Changed by "+ctx.userId);await ctx.reply("Slowmode set to "+seconds+" seconds.");}catch{await ctx.reply("Could not change slowmode.");}return;
+   try{await channel.setRateLimitPerUser(seconds,"Changed by "+ctx.userId);await logModerationAction(ctx.client,guild.id,{action:"slowmode",moderatorId:ctx.userId,details:"Set to "+seconds+" seconds."});await ctx.reply("Slowmode set to "+seconds+" seconds.");}catch{await ctx.reply("Could not change slowmode.");}return;
   }
   if(sub==="lock"||sub==="unlock"){
    if(!ctx.member.permissions.has(PermissionFlagsBits.ManageChannels)||!me.permissions.has(PermissionFlagsBits.ManageChannels)){await ctx.reply("You and the bot both need Manage Channels.");return;}
    const channel=await guild.channels.fetch(ctx.channelId).catch(()=>null);if(!channel?.isTextBased()||!("permissionOverwrites" in channel)){await ctx.reply("This channel cannot be locked.");return;}
-   try{await channel.permissionOverwrites.edit(guild.roles.everyone,{SendMessages:sub==="lock"?false:null},{reason:"Channel "+sub+" by "+ctx.userId});await ctx.reply("Channel "+(sub==="lock"?"locked":"unlocked")+".");}catch{await ctx.reply("Could not update channel permissions.");}return;
+   try{await channel.permissionOverwrites.edit(guild.roles.everyone,{SendMessages:sub==="lock"?false:null},{reason:"Channel "+sub+" by "+ctx.userId});await logModerationAction(ctx.client,guild.id,{action:sub,moderatorId:ctx.userId,details:"Channel ID "+ctx.channelId});await ctx.reply("Channel "+(sub==="lock"?"locked":"unlocked")+".");}catch{await ctx.reply("Could not update channel permissions.");}return;
   }
   if(sub==="unban"){
    const userId=parseTarget(targetValue);if(!userId){await ctx.reply("Provide a valid user ID.");return;}
    if(!ctx.member.permissions.has(PermissionFlagsBits.BanMembers)||!me.permissions.has(PermissionFlagsBits.BanMembers)){await ctx.reply("You and the bot both need Ban Members.");return;}
    const reason=(ctx.args.slice(2).join(" ")||"No reason provided").slice(0,500);
-   try{await guild.bans.remove(userId,reason);const caseId=createCase(guild.id,userId,ctx.userId,"unban",reason);await ctx.reply("Unbanned user "+userId+". Case #"+caseId+".");}catch{await ctx.reply("Could not unban that user. Check the ID and permissions.");}return;
+   try{await guild.bans.remove(userId,reason);const caseId=createCase(guild.id,userId,ctx.userId,"unban",reason);await logModerationAction(ctx.client,guild.id,{action:"unban",moderatorId:ctx.userId,targetId:userId,reason,caseId});await ctx.reply("Unbanned user "+userId+". Case #"+caseId+".");}catch{await ctx.reply("Could not unban that user. Check the ID and permissions.");}return;
   }
   const targetId=parseTarget(targetValue);
   if(!targetId){await ctx.reply("Mention a valid member. Usage: !mod warn|timeout|kick|ban|cases <member> [reason]");return;}
@@ -58,7 +59,7 @@ export const moderationCommand:BotCommand={name:"mod",description:"Warn, timeout
    else if(sub==="kick"){if(!ctx.member.permissions.has(PermissionFlagsBits.KickMembers)||!me.permissions.has(PermissionFlagsBits.KickMembers)){await ctx.reply("You and the bot both need Kick Members.");return;}await target.kick(reason);}
    else if(sub==="ban"){if(!ctx.member.permissions.has(PermissionFlagsBits.BanMembers)||!me.permissions.has(PermissionFlagsBits.BanMembers)){await ctx.reply("You and the bot both need Ban Members.");return;}await guild.members.ban(targetId,{reason});}
    else{await ctx.reply("Unknown moderation action.");return;}
-   const caseId=createCase(guild.id,targetId,ctx.userId,sub,reason);await ctx.reply("Completed "+sub+" for <@"+targetId+">. Case #"+caseId+".");
+   const caseId=createCase(guild.id,targetId,ctx.userId,sub,reason);await logModerationAction(ctx.client,guild.id,{action:sub,moderatorId:ctx.userId,targetId,reason,caseId});await ctx.reply("Completed "+sub+" for <@"+targetId+">. Case #"+caseId+".");
   }catch{await ctx.reply("Discord rejected the action. Check bot permissions and role hierarchy.");}
  }
 };
