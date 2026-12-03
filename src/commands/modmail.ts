@@ -1,4 +1,4 @@
-import { SlashCommandBuilder,ChannelType } from "discord.js";
+import { SlashCommandBuilder,ChannelType,PermissionFlagsBits } from "discord.js";
 import type { BotCommand } from "../core/command-types";
 import { UNAUTHORIZED_SETUP_MESSAGE } from "../core/command-dispatcher";
 import { hasAccess } from "../core/permission-guard";
@@ -48,11 +48,13 @@ export const modmailCommand:BotCommand={name:"modmail",description:"Configure an
    const userId=args[0]?.match(/\d{17,20}/u)?.[0];if(!userId){await ctx.reply("Select a server member.");return;}
    const target=await ctx.client.guilds.fetch(ctx.guildId).then(g=>g.members.fetch(userId)).catch(()=>null);
    if(!target){await ctx.reply("That member is not in this server.");return;}
+   if(sub==="add-staff"&&!hasAccess("staff",target)){await ctx.reply("Only configured staff members and administrators can be granted ticket access.");return;}
+   if(sub==="remove-staff"&&(target.id===target.guild.ownerId||target.permissions.has(PermissionFlagsBits.Administrator))){await ctx.reply("Discord does not allow channel overwrites to restrict the server owner or Administrator members.");return;}
    if(!channel?.isTextBased()||!("permissionOverwrites" in channel)){await ctx.reply("This ticket channel cannot update access.");return;}
    try{
     if(sub==="add-staff")await channel.permissionOverwrites.edit(target.id,{ViewChannel:true,SendMessages:true,ReadMessageHistory:true});
-    else await channel.permissionOverwrites.delete(target.id);
-    await ctx.reply(sub==="add-staff"?"Ticket access granted to "+target.user.tag+".":"Direct ticket access removed for "+target.user.tag+".");
+    else await channel.permissionOverwrites.edit(target.id,{ViewChannel:false,SendMessages:false,ReadMessageHistory:false});
+    await ctx.reply(sub==="add-staff"?"Ticket access granted to "+target.user.tag+".":"A direct deny was applied to "+target.user.tag+" for this ticket.");
    }catch{await ctx.reply("Could not update ticket permissions. Check the bot's Manage Channels permission.");}
    return;
   }
