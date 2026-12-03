@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parsePrefixMessage } from './parse-prefix.js';
 
 test('parses prefix, command and arguments without mutating input', () => {
-  const message = { content: '!ghrepo OpenAI/Node', author: { bot: false } };
+  const message = { content: '!ghrepo OpenAI/Node', author: { bot: false }, guild: { id: '456' } };
   assert.deepEqual(parsePrefixMessage(message, '!'), {
     name: 'ghrepo',
     args: ['OpenAI/Node'],
