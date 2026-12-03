@@ -5,7 +5,8 @@ import {
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 import { hasAccess } from "../../core/permission-guard";
 import { logger } from "../../core/logger";
-import { createTicket, findOpenTicket, findTicketByChannel, storeTicketMessage, isModmailBlocked, closeTicket, listTicketsForInactivityWarning, listTicketsForAutoClose, markTicketInactivityWarned } from "./repository";
+import { createTicket, findOpenTicket, findTicketByChannel, storeTicketMessage, isModmailBlocked, closeTicket, listTicketsForInactivityReview, markTicketInactivityWarned } from "./repository";
+import { getInactivityAction } from "./inactivity-policy";
 import { sendModmailLog } from "./logging";
 import { isBotCommandMessage } from "./message-filter";
 import { validateStaffRoleSelection } from "./access-policy";
@@ -208,17 +209,20 @@ async function handleSelector(client: Client, interaction: StringSelectMenuInter
 }
 
 async function runInactivitySweep(client: Client): Promise<void> {
-  for (const ticket of listTicketsForInactivityWarning()) {
-    const user = await client.users.fetch(ticket.user_id).catch(() => null);
-    if (user) await user.send("Your modmail ticket #" + ticket.id + " has been inactive for three days. Reply to keep it open.").catch(() => undefined);
-    markTicketInactivityWarned(ticket.id);
-    await sendModmailLog(client, ticket.guild_id, "Inactivity warning sent for modmail ticket #" + ticket.id + ".");
-  }
-  for (const ticket of listTicketsForAutoClose()) {
-    closeTicket(ticket.id);
-    const user = await client.users.fetch(ticket.user_id).catch(() => null);
-    if (user) await user.send("Your modmail ticket #" + ticket.id + " was closed after four days without activity. You can open a new ticket at any time.").catch(() => undefined);
-    await sendModmailLog(client, ticket.guild_id, "Modmail ticket #" + ticket.id + " auto-closed after four days without activity.");
+  for (const ticket of listTicketsForInactivityReview()) {
+    const lastActivity = Date.parse(ticket.last_activity_at.replace(" ", "T") + "Z");
+    const action = getInactivityAction(lastActivity, Date.now());
+    if (action === "warn" && !ticket.inactivity_warned_at) {
+      const user = await client.users.fetch(ticket.user_id).catch(() => null);
+      if (user) await user.send("Your modmail ticket #" + ticket.id + " has been inactive for three days. Reply to keep it open.").catch(() => undefined);
+      markTicketInactivityWarned(ticket.id);
+      await sendModmailLog(client, ticket.guild_id, "Inactivity warning sent for modmail ticket #" + ticket.id + ".");
+    } else if (action === "close") {
+      closeTicket(ticket.id);
+      const user = await client.users.fetch(ticket.user_id).catch(() => null);
+      if (user) await user.send("Your modmail ticket #" + ticket.id + " was closed after four days without activity. You can open a new ticket at any time.").catch(() => undefined);
+      await sendModmailLog(client, ticket.guild_id, "Modmail ticket #" + ticket.id + " auto-closed after four days without activity.");
+    }
   }
 }
 
