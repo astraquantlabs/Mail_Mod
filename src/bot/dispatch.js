@@ -21,7 +21,8 @@ export function createCommandDispatcher({ registry, prefix = '!', authorize, log
   }
 
   async function execute(command, context) {
-    const decision = await authorize({ command, ...context });\n    if (decision !== true && decision?.allowed !== true) return false;
+    const decision = await authorize({ command, ...context });
+    if (decision !== true && decision?.allowed !== true) return false;
     try {
       await command.execute(context);
       return true;
@@ -46,6 +47,8 @@ export function createCommandDispatcher({ registry, prefix = '!', authorize, log
         source: 'prefix',
         message,
         guildId: message.guild.id,
+        guild: message.guild,
+        member: message.member,
         channelId: message.channel.id,
         userId: message.author.id,
         args: parsed.args,
@@ -67,6 +70,8 @@ export function createCommandDispatcher({ registry, prefix = '!', authorize, log
         source: 'slash',
         interaction,
         guildId: interaction.guildId,
+        guild: interaction.guild,
+        member: interaction.member,
         channelId: interaction.channelId,
         userId: interaction.user.id,
         args,
