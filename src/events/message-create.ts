@@ -8,7 +8,8 @@ export function registerMessageCreate(client:Client,dispatcher:CommandDispatcher
   if(message.author.bot||!message.guild||!client.user)return;
   const mention=parseMention(message.content,client.user.id),parsed=mention.kind!=="none"?mention:parsePrefix(message.content,getGuildSettings(message.guild.id).prefix);
   if(parsed.kind==="none")return;
-  const context:CommandContext={client,guildId:message.guild.id,userId:message.author.id,member:message.member,args:parsed.kind==="command"?parsed.args:[],channelId:message.channelId,
+  const member=message.member??await message.guild.members.fetch(message.author.id).catch(()=>null);
+  const context:CommandContext={client,guildId:message.guild.id,userId:message.author.id,member,args:parsed.kind==="command"?parsed.args:[],channelId:message.channelId,
    reply:async(content)=>message.reply(content),replyEmbed:async(embed,components)=>message.reply({embeds:[embed],components}),
    replyFile:async(filename,content)=>message.reply({files:[new AttachmentBuilder(Buffer.from(content,"utf8"),{name:filename})]})};
   try{await dispatcher.dispatch(parsed.kind==="help"?"help":parsed.name,context);}

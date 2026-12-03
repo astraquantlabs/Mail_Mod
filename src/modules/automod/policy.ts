@@ -11,7 +11,8 @@ export async function evaluateAutomod(message:Message):Promise<void>{
  if(!message.guild||message.author.bot||message.webhookId)return;
  const settings=getGuildSettings(message.guild.id);if(!settings.automodEnabled||settings.honeypotChannelId===message.channelId||isAllowlisted(message.guild.id,"automod_user",message.author.id))return;
  const member=message.member??await message.guild.members.fetch(message.author.id).catch(()=>null);
- if(member&&hasAccess("staff",member))return;
+ if(!member){logger.warn({guildId:message.guild.id,userId:message.author.id},"Automod skipped because member permissions could not be verified");return;}
+ if(hasAccess("staff",member))return;
  const blockedTerms=Array.isArray(settings.config.blockedTerms)?settings.config.blockedTerms.filter((x):x is string=>typeof x==="string"):[];
  const findings=detectMessage({content:message.content,userId:message.author.id,guildId:message.guild.id,mentionCount:message.mentions.users.size+message.mentions.roles.size+(message.mentions.everyone?10:0),config:{blockedTerms}});
  const dangerous=message.attachments.some(file=>DANGEROUS_EXTENSIONS.has(file.name.slice(file.name.lastIndexOf(".")).toLowerCase()));
