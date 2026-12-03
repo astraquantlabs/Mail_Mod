@@ -1,5 +1,5 @@
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { URL, pathToFileURL } from 'node:url';
 import { ShardingManager } from 'discord.js';
 import { loadConfig } from '../utils/config.js';
 import { createLogger } from '../utils/logger.js';
