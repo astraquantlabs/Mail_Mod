@@ -9,6 +9,7 @@ function setup() {
   registry.register({
     name: 'echo',
     description: 'Echo input',
+    access: 'member',
     execute: async (context) => calls.push(context),
   });
   const dispatcher = createCommandDispatcher({
@@ -63,6 +64,7 @@ test('denies commands when authorization fails', async () => {
   registry.register({
     name: 'restricted',
     description: 'Restricted',
+    access: 'member',
     execute: async () => {
       invoked = true;
     },
