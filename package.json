@@ -5,11 +5,11 @@
   "type": "module",
   "description": "Private centrally operated Discord programming bot",
   "engines": {
-    "node": ">=24.0.0",
-    "npm": ">=11.0.0"
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test $(find src -name '*.test.ts' -print)",
+    "test": "node --test $(find src -name '*.test.js' -print)",
     "test:watch": "node --watch --experimental-strip-types --test $(find src -name '*.test.ts' -print)",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src scripts",
@@ -17,14 +17,19 @@
     "format:check": "prettier --check \"src/**/*.{ts,js,json}\" \"scripts/**/*.{mjs,json}\"",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "dev": "node --experimental-strip-types src/main.ts"
+    "dev": "node --experimental-strip-types src/main.ts",
+    "test:legacy": "node --experimental-strip-types --test $(find src -name '*.test.ts' -print)",
+    "test:all": "npm run test && npm run test:legacy"
   },
   "dependencies": {
     "discord.js": "14.27.0",
     "fastify": "5.12.7",
     "pg": "8.23.0",
     "redis": "6.3.1",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.6.1",
+    "pino": "^9.6.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
