@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCommandRegistry } from './command-registry.js';
+import { createCommandDispatcher } from './dispatch.js';
+
+function setup() {
+  const registry = createCommandRegistry();
+  const calls = [];
+  registry.register({
+    name: 'echo',
+    description: 'Echo input',
+    execute: async (context) => calls.push(context),
+  });
+  const dispatcher = createCommandDispatcher({
+    registry,
+    prefix: '!',
+    authorize: async () => true,
+    logger: { error() {} },
+  });
+  return { dispatcher, calls };
+}
+
+test('routes prefix and slash invocations to the same command handler', async () => {
+  const { dispatcher, calls } = setup();
+  await dispatcher.handleMessage({
+    content: '!echo hello world',
+    author: { bot: false, id: '123' },
+    guild: { id: '456' },
+    channel: { id: '789' },
+  });
+  await dispatcher.handleInteraction({
+    commandName: 'echo',
+    guildId: '456',
+    user: { id: '123' },
+    channelId: '789',
+    isChatInputCommand: () => true,
+    options: { getString: () => 'hello world' },
+    reply: async () => {},
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].args.join(' '), 'hello world');
+  assert.equal(calls[1].args[0], 'hello world');
+});
+
+test('denies commands when authorization fails', async () => {
+  const registry = createCommandRegistry();
+  let invoked = false;
+  registry.register({ name: 'restricted', description: 'Restricted', execute: async () => { invoked = true; } });
+  const dispatcher = createCommandDispatcher({
+    registry, prefix: '!', authorize: async () => false, logger: { error() {} },
+  });
+  await dispatcher.handleMessage({
+    content: '!restricted', author: { bot: false, id: '123' }, guild: { id: '456' },
+    channel: { id: '789' }, reply: async () => {},
+  });
+  assert.equal(invoked, false);
+});
+
+test('requires an explicit authorization function', () => {
+  assert.throws(() => createCommandDispatcher({
+    registry: createCommandRegistry(), prefix: '!', logger: { error() {} },
+  }), /authorize/);
+});
