@@ -2,7 +2,7 @@ import { SlashCommandBuilder,ChannelType,PermissionFlagsBits } from "discord.js"
 import type { BotCommand } from "../core/command-types";
 import { UNAUTHORIZED_SETUP_MESSAGE } from "../core/command-dispatcher";
 import { hasAccess } from "../core/permission-guard";
-import { findTicketByChannel,setTicketClaim,closeTicket,reopenTicket,setTicketPriority,ticketTranscript,storeTicketMessage,blockModmailUser,unblockModmailUser,searchTickets } from "../modules/modmail/repository";
+import { findTicketByChannel,setTicketClaim,closeTicket,reopenTicket,setTicketPriority,setTicketCategory,ticketTranscript,storeTicketMessage,blockModmailUser,unblockModmailUser,searchTickets } from "../modules/modmail/repository";
 import { setModmailCategory } from "../database/repositories/guild-settings";
 import { sendModmailLog } from "../modules/modmail/logging";
 import { buildHtmlTranscript } from "../modules/modmail/transcript";
