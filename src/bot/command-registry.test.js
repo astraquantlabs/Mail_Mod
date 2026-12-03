@@ -38,7 +38,7 @@ test('rejects malformed command definitions', () => {
     /name/,
   );
   assert.throws(
-    () => registry.register({ name: 'missing-handler', description: 'Bad' }),
+    () => registry.register({ name: 'missing-handler', description: 'Bad', access: 'member' }),
     /execute/,
   );
 });
