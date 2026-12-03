@@ -1,5 +1,6 @@
 import { ChannelType,SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../core/command-types";
+import { validateStaffRoleSelection } from "../modules/modmail/access-policy";
 import { setPrefix,setStaffRole,setModLogChannel,setModmailLogChannel,setAutomodEnabled,updateGuildConfig,getGuildSettings } from "../database/repositories/guild-settings";
 const slash=new SlashCommandBuilder().setName("setup").setDescription("Configure server features (admin only).")
  .addSubcommand(s=>s.setName("prefix").setDescription("Set the prefix.").addStringOption(o=>o.setName("value").setDescription("1–3 characters").setMinLength(1).setMaxLength(3).setRequired(true)))
@@ -16,7 +17,15 @@ export const setupCommand:BotCommand={name:"setup",description:"Configure prefix
   if(!ctx.guildId){await ctx.reply("Use this in a server.");return;}
   const[sub,...args]=ctx.args;
   if(sub==="prefix"){const value=args.join("");if(!/^[!?.$-]{1,3}$/u.test(value)){await ctx.reply("Prefix must be 1–3 safe punctuation characters.");return;}setPrefix(ctx.guildId,value);await ctx.reply("Prefix set to "+value);return;}
-  if(sub==="staff-role"){const id=args[0]?.match(/\d{17,20}/u)?.[0];if(!id){await ctx.reply("Select a role.");return;}setStaffRole(ctx.guildId,id);await ctx.reply("Staff role configured.");return;}
+  if(sub==="staff-role"){
+   const id=args[0]?.match(/\d{17,20}/u)?.[0];if(!id){await ctx.reply("Select a role.");return;}
+   const guild=ctx.client.guilds.cache.get(ctx.guildId);const role=guild?await guild.roles.fetch(id).catch(()=>null):null;
+   const issue=validateStaffRoleSelection(role?{id:role.id,managed:role.managed}:null,guild?.roles.everyone.id??"");
+   if(issue==="missing"){await ctx.reply("That role does not exist in this server.");return;}
+   if(issue==="everyone"){await ctx.reply("The @everyone role cannot be used as the staff role. This would expose private modmail tickets.");return;}
+   if(issue==="managed"){await ctx.reply("Managed integration roles cannot be selected as the staff role.");return;}
+   setStaffRole(ctx.guildId,id);await ctx.reply("Staff role configured.");return;
+  }
   if(sub==="mod-log"){const id=args[0]?.match(/\d{17,20}/u)?.[0];if(!id){await ctx.reply("Select a text channel.");return;}setModLogChannel(ctx.guildId,id);await ctx.reply("Moderation log configured.");return;}
   if(sub==="modmail-log"){const id=args[0]?.match(/\d{17,20}/u)?.[0];if(!id){await ctx.reply("Select a text channel.");return;}setModmailLogChannel(ctx.guildId,id);await ctx.reply("Modmail audit channel configured.");return;}
   if(sub==="automod"){const enabled=args[0]==="true";setAutomodEnabled(ctx.guildId,enabled);await ctx.reply("Automod "+(enabled?"enabled":"disabled")+".");return;}

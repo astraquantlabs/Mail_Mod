@@ -1,4 +1,4 @@
-import { ChannelType, SlashCommandBuilder } from "discord.js";
+import { ChannelType, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../core/command-types";
 import { getGuildSettings, setHoneypotChannel } from "../database/repositories/guild-settings";
 import { addAllowlistEntry, countAllowlistEntries, removeAllowlistEntry } from "../database/repositories/security";
@@ -38,11 +38,22 @@ export const honeypotCommand: BotCommand = {
       if (!channel || channel.type !== ChannelType.GuildText) {
         await context.reply("Choose a text channel in this server."); return;
       }
+      const botMember = await guild.members.fetchMe().catch(() => null);
+      const channelPermissions = botMember ? channel.permissionsFor(botMember) : null;
+      if (!botMember?.permissions.has(PermissionFlagsBits.BanMembers)) {
+        await context.reply("I need the Ban Members permission before this channel can be activated."); return;
+      }
+      if (!channelPermissions?.has(PermissionFlagsBits.ViewChannel) ||
+          !channelPermissions.has(PermissionFlagsBits.SendMessages) ||
+          !channelPermissions.has(PermissionFlagsBits.EmbedLinks) ||
+          !channelPermissions.has(PermissionFlagsBits.ManageMessages)) {
+        await context.reply("I need View Channel, Send Messages, Embed Links, and Manage Messages in the selected channel."); return;
+      }
       const payload = translatableEmbed("HONEY 🍯POT", "# Don't Message 🔴\nIt is for automation bots,\nMessages here trigger immediate enforcement.");
       try {
         await channel.send({ embeds: [payload.embed], components: payload.components });
         setHoneypotChannel(guild.id, channel.id);
-        await context.reply("HONEY 🍯POT is now configured in " + channel.toString() + ". Human messages are not exempt for staff or administrators.");
+        await context.reply("HONEY 🍯POT is now configured in " + channel.toString() + ". Human messages are not exempt for staff or administrators. Keep my highest role above every member you expect me to ban; Discord does not allow bots to ban the server owner.");
       } catch {
         await context.reply("I could not configure that channel. Check my View Channel, Send Messages, and Embed Links permissions.");
       }

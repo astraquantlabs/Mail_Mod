@@ -1,14 +1,13 @@
-import { Events,type Client,type Message } from "discord.js";
+import { EmbedBuilder,Events,type Client,type Message } from "discord.js";
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 import { isAllowlisted,recordSecurityEvent } from "../../database/repositories/security";
-import { translatableEmbed } from "../../utils/translatable-embed";
 import { logger } from "../../core/logger";
 async function notifyStaff(client:Client,message:Message,outcome:string,deleted:boolean,details:string):Promise<void>{
  const guild=message.guild;if(!guild)return;const settings=getGuildSettings(guild.id);
  const content=["# Don't Message 🔴","It is for automation bots,","Account: "+message.author.tag+" ("+message.author.id+")","Message: "+(message.content.slice(0,700)||"[no text]"),"Delete: "+(deleted?"success":"failed"),"Ban: "+outcome,details?"Details: "+details.slice(0,250):""].filter(Boolean).join("\n");
- const payload=translatableEmbed("HONEY 🍯POT",content);
+ const embed=new EmbedBuilder().setTitle("HONEY 🍯POT").setDescription(content.slice(0,4096)).setColor(0xD97706).setTimestamp();
  const channel=settings.modLogChannelId?await guild.channels.fetch(settings.modLogChannelId).catch(()=>null):null;
- if(channel?.isTextBased()&&"send" in channel){await channel.send({embeds:[payload.embed],components:payload.components,allowedMentions:{parse:[]}}).catch(error=>logger.warn({err:error,guildId:guild.id},"Could not send honeypot log"));return;}
+ if(channel?.isTextBased()&&"send" in channel){await channel.send({embeds:[embed],allowedMentions:{parse:[]}}).catch(error=>logger.warn({err:error,guildId:guild.id},"Could not send honeypot log"));return;}
  const owner=await client.users.fetch(guild.ownerId).catch(()=>null);
  if(owner)await owner.send({embeds:[payload.embed],components:payload.components,allowedMentions:{parse:[]}}).catch(error=>logger.warn({err:error,guildId:guild.id},"Could not DM owner"));
 }

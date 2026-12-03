@@ -8,6 +8,7 @@ import { logger } from "../../core/logger";
 import { createTicket, findOpenTicket, findTicketByChannel, storeTicketMessage, isModmailBlocked, closeTicket } from "./repository";
 import { sendModmailLog } from "./logging";
 import { isBotCommandMessage } from "./message-filter";
+import { validateStaffRoleSelection } from "./access-policy";
 
 type Pending = { userId: string; guildIds: string[]; content: string; attachments: string[]; expiresAt: number };
 const pending = new Map<string, Pending>();
@@ -63,6 +64,8 @@ async function openTicketForGuild(
   if (settings.staffRoleId) {
     const staffRole = await guild.roles.fetch(settings.staffRoleId).catch(() => null);
     if (!staffRole) { await message.reply("The configured staff role no longer exists. Ask an administrator to update modmail settings."); return; }
+    const roleIssue = validateStaffRoleSelection({ id: staffRole.id, managed: staffRole.managed }, guild.roles.everyone.id);
+    if (roleIssue) { await message.reply("Modmail is disabled for this server until an administrator selects a valid, non-public staff role."); return; }
     staffRoleId = staffRole.id;
   }
 
