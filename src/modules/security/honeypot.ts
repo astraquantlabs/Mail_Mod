@@ -9,7 +9,7 @@ async function notifyStaff(client:Client,message:Message,outcome:string,deleted:
  const channel=settings.modLogChannelId?await guild.channels.fetch(settings.modLogChannelId).catch(()=>null):null;
  if(channel?.isTextBased()&&"send" in channel){await channel.send({embeds:[embed],allowedMentions:{parse:[]}}).catch(error=>logger.warn({err:error,guildId:guild.id},"Could not send honeypot log"));return;}
  const owner=await client.users.fetch(guild.ownerId).catch(()=>null);
- if(owner)await owner.send({embeds:[payload.embed],components:payload.components,allowedMentions:{parse:[]}}).catch(error=>logger.warn({err:error,guildId:guild.id},"Could not DM owner"));
+ if(owner)await owner.send({embeds:[embed],allowedMentions:{parse:[]}}).catch(error=>logger.warn({err:error,guildId:guild.id},"Could not DM owner"));
 }
 async function handleHoneypot(client:Client,message:Message):Promise<void>{
  if(!message.guild||!client.user||message.author.id===client.user.id)return;
