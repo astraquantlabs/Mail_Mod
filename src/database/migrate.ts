@@ -4,6 +4,7 @@ const migrations=[
  {version:1,file:"./migrations/001_core.sql"},
  {version:2,file:"./migrations/002_translation_usage.sql"},
  {version:3,file:"./migrations/003_feature_state.sql"},
+ {version:4,file:"./migrations/004_modmail_workflows.sql"},
 ];
 for(const migration of migrations){
  const applied=db.query("SELECT version FROM schema_migrations WHERE version=?").get(migration.version);

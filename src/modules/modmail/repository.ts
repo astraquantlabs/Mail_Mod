@@ -1,16 +1,16 @@
 import { db } from "../../database/connection";
 import { ensureGuild } from "../../database/repositories/guild-settings";
-export type Ticket={id:number;guild_id:string;user_id:string;channel_id:string|null;status:string;category:string;claimed_by:string|null};
+export type Ticket={id:number;guild_id:string;user_id:string;channel_id:string|null;status:string;category:string;claimed_by:string|null;priority:number};
 export function findOpenTicket(guildId:string,userId:string):Ticket|null{return db.query("SELECT * FROM modmail_tickets WHERE guild_id=? AND user_id=? AND status='open' ORDER BY id DESC LIMIT 1").get(guildId,userId) as Ticket|null;}
-export function findTicketByChannel(channelId:string):Ticket|null{return db.query("SELECT * FROM modmail_tickets WHERE channel_id=? AND status='open' ORDER BY id DESC LIMIT 1").get(channelId) as Ticket|null;}
-export function createTicket(guildId:string,userId:string,channelId:string):number{
- ensureGuild(guildId);const result=db.query("INSERT INTO modmail_tickets(guild_id,user_id,channel_id) VALUES (?,?,?)").run(guildId,userId,channelId);return Number(result.lastInsertRowid);
-}
-export function storeTicketMessage(ticketId:number,authorId:string,direction:"inbound"|"outbound"|"note",content:string):void{
- db.query("INSERT INTO modmail_messages(ticket_id,author_id,direction,content) VALUES (?,?,?,?)").run(ticketId,authorId,direction,content.slice(0,4000));
-}
+export function findTicketByChannel(channelId:string):Ticket|null{return db.query("SELECT * FROM modmail_tickets WHERE channel_id=? ORDER BY id DESC LIMIT 1").get(channelId) as Ticket|null;}
+export function createTicket(guildId:string,userId:string,channelId:string):number{ensureGuild(guildId);const result=db.query("INSERT INTO modmail_tickets(guild_id,user_id,channel_id) VALUES (?,?,?)").run(guildId,userId,channelId);return Number(result.lastInsertRowid);}
+export function storeTicketMessage(ticketId:number,authorId:string,direction:"inbound"|"outbound"|"note",content:string):void{db.query("INSERT INTO modmail_messages(ticket_id,author_id,direction,content) VALUES (?,?,?,?)").run(ticketId,authorId,direction,content.slice(0,4000));}
 export function setTicketClaim(ticketId:number,staffId:string):void{db.query("UPDATE modmail_tickets SET claimed_by=? WHERE id=? AND status='open'").run(staffId,ticketId);}
 export function closeTicket(ticketId:number):void{db.query("UPDATE modmail_tickets SET status='closed',closed_at=CURRENT_TIMESTAMP WHERE id=? AND status='open'").run(ticketId);}
-export function ticketTranscript(ticketId:number):Array<{author_id:string;direction:string;content:string;created_at:string}>{
- return db.query("SELECT author_id,direction,content,created_at FROM modmail_messages WHERE ticket_id=? ORDER BY id ASC").all(ticketId) as Array<{author_id:string;direction:string;content:string;created_at:string}>;
-}
+export function reopenTicket(ticketId:number):void{db.query("UPDATE modmail_tickets SET status='open',closed_at=NULL WHERE id=? AND status='closed'").run(ticketId);}
+export function setTicketPriority(ticketId:number,priority:number):void{db.query("UPDATE modmail_tickets SET priority=? WHERE id=? AND status='open'").run(Math.max(0,Math.min(2,priority)),ticketId);}
+export function ticketTranscript(ticketId:number):Array<{author_id:string;direction:string;content:string;created_at:string}>{return db.query("SELECT author_id,direction,content,created_at FROM modmail_messages WHERE ticket_id=? ORDER BY id ASC").all(ticketId) as Array<{author_id:string;direction:string;content:string;created_at:string}>;}
+export function blockModmailUser(guildId:string,userId:string,createdBy:string,reason:string):void{ensureGuild(guildId);db.query("INSERT INTO modmail_blocks(guild_id,user_id,created_by,reason) VALUES (?,?,?,?) ON CONFLICT(guild_id,user_id) DO UPDATE SET created_by=excluded.created_by,reason=excluded.reason,created_at=CURRENT_TIMESTAMP").run(guildId,userId,createdBy,reason.slice(0,500));}
+export function unblockModmailUser(guildId:string,userId:string):void{db.query("DELETE FROM modmail_blocks WHERE guild_id=? AND user_id=?").run(guildId,userId);}
+export function isModmailBlocked(guildId:string,userId:string):boolean{return Boolean(db.query("SELECT 1 FROM modmail_blocks WHERE guild_id=? AND user_id=?").get(guildId,userId));}
+export function searchTickets(guildId:string,userId:string,limit=10):Array<{id:number;status:string;priority:number;created_at:string}>{return db.query("SELECT id,status,priority,created_at FROM modmail_tickets WHERE guild_id=? AND user_id=? ORDER BY id DESC LIMIT ?").all(guildId,userId,Math.min(20,Math.max(1,limit))) as Array<{id:number;status:string;priority:number;created_at:string}>;}
