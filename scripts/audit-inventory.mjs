@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import process from 'node:process';
 
 /** Return source paths that have no matching feature-parity inventory entry. */
 export function findMissingEntries(sourcePaths, inventoryPaths) {
