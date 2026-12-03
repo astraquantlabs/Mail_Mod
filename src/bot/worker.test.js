@@ -35,7 +35,7 @@ class FakeClient extends EventEmitter {
 
 test('client requests only the gateway intents needed for guild prefix commands', () => {
   const client = createBotClient();
-  const intents = client.options.intents.bitfield;
+  const intents = client.options.intents;
   assert.equal(intents.has(GatewayIntentBits.Guilds), true);
   assert.equal(intents.has(GatewayIntentBits.GuildMessages), true);
   assert.equal(intents.has(GatewayIntentBits.MessageContent), true);
