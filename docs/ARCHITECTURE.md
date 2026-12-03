@@ -1,26 +1,28 @@
 # Architecture
 
 ## Runtime constraints
-Single Bun process, discord.js v14, SQLite WAL. Target a 356 MB memory ceiling. Keep caches, rate-limit buckets, game sessions, and event queues bounded. No dashboard, Redis, PostgreSQL, or sharding.
+One Bun process, discord.js v14, SQLite WAL. Keep memory bounded. There is no dashboard, Redis, PostgreSQL, or sharding. Game sessions and recent-message state are in memory and reset on restart.
 
-## Core flow
-Discord gateway events enter event adapters. Prefix, mention, and slash input resolve through one command registry and dispatcher. The dispatcher enforces cooldowns and permissions before invoking handlers. Component callbacks must repeat authorization checks; hidden buttons are not an access-control boundary.
+## Command flow
+Message and interaction adapters parse input into a shared command registry. A central dispatcher applies cooldown and permission checks before handlers run. Component interactions must repeat authorization; hidden buttons are not an access-control boundary.
 
 ## Access levels
-- Public: ordinary members.
-- Staff: configured staff role plus server owner/administrators; public commands and moderation tools only.
-- Admin: server owner, Administrator, or Manage Server; setup and security configuration.
+- Public: any member.
+- Staff: configured staff role, server owner, Administrator, or Manage Server.
+- Admin: server owner, Administrator, or Manage Server.
+All configuration/security commands use admin access.
 
 ## Storage
-SQLite WAL with numbered migrations, prepared statements, foreign keys, and repository boundaries. Guild settings are isolated by guild ID. User language preference is global by Discord user ID. Modmail data is never passed to translation services.
+SQLite WAL, numbered migrations, prepared statements, foreign keys, and repository boundaries. Guild settings and moderation records are isolated by guild ID. Language preference is global by Discord user ID. Modmail messages are excluded from translation.
 
 ## Security boundaries
-- Never fetch arbitrary user-provided URLs. Reputation checks must reject private, loopback, link-local, and non-HTTP(S) destinations.
-- External APIs have strict timeouts, bounded response sizes, rate limits, and bounded caches.
-- Automod uses multiple signals and confidence thresholds; uncertain content is logged/reviewed rather than automatically punished.
-- Anti-nuke correlates events with audit-log attribution and deduplicates audit entries. Missing audit-log access means degraded protection, not a claim of safety.
-- HONEY 🍯POT is opt-in and channel-ID scoped; it must never default to an ordinary channel.
-- Discord cannot ban the guild owner. Role hierarchy and missing permissions can block enforcement; report actual API outcomes.
+- Never fetch arbitrary user URLs. Any future reputation integration must reject private, loopback, link-local, and non-HTTP(S) destinations.
+- External APIs require timeouts and bounded response sizes. Translation has bounded caches and usage quotas.
+- Automod currently combines normalization, custom terms, invite detection, message-rate signals, mention/caps checks, and attachment-extension checks. It does not yet include AI/image moderation or a seeded multilingual wordlist.
+- Anti-nuke correlates monitored events with recent audit-log attribution, de-duplicates audit entries, and uses allowlisted administrators plus configurable thresholds. Missing View Audit Log access means degraded protection.
+- HONEY 🍯POT is opt-in and channel-ID scoped. Only explicitly allowlisted bots are exempt; staff/admin humans are not exempt. Permanent-ban failures must be reported truthfully.
+- Discord cannot ban the guild owner. Role hierarchy and missing permissions can block enforcement.
+- Modmail is private, server-scoped, and never translated. Attachments are forwarded as links, not downloaded and re-uploaded.
 
 ## Translation privacy
-Only eligible bot embeds and HONEY 🍯POT messages expose translation controls. Modmail is categorically excluded. MyMemory receives selected text; never send private modmail, secrets, credentials, or content beyond configured limits. Anonymous usage is subject to provider quotas.
+Translation controls are limited to eligible bot embeds and HONEY 🍯POT notices; modmail is categorically excluded. MyMemory receives selected text. Never send secrets, credentials, private modmail, or data beyond configured limits.
