@@ -15,7 +15,9 @@
     "lint": "eslint src scripts",
     "format": "prettier --write \"src/**/*.{ts,js,json}\" \"scripts/**/*.{mjs,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,js,json}\" \"scripts/**/*.{mjs,json}\"",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "dev": "node --experimental-strip-types src/main.ts"
   },
   "dependencies": {
     "discord.js": "14.27.0",
