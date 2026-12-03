@@ -5,6 +5,7 @@ import { hasAccess } from "../core/permission-guard";
 import { findTicketByChannel,setTicketClaim,closeTicket,reopenTicket,setTicketPriority,ticketTranscript,storeTicketMessage,blockModmailUser,unblockModmailUser,searchTickets } from "../modules/modmail/repository";
 import { setModmailCategory } from "../database/repositories/guild-settings";
 import { sendModmailLog } from "../modules/modmail/logging";
+import { buildHtmlTranscript } from "../modules/modmail/transcript";
 const slash=new SlashCommandBuilder().setName("modmail").setDescription("Configure or manage modmail tickets.")
  .addSubcommand(s=>s.setName("setup").setDescription("Set the private ticket category.").addChannelOption(o=>o.setName("category").setDescription("Private category").addChannelTypes(ChannelType.GuildCategory).setRequired(true)))
  .addSubcommand(s=>s.setName("claim").setDescription("Claim the current ticket."))
@@ -14,6 +15,7 @@ const slash=new SlashCommandBuilder().setName("modmail").setDescription("Configu
  .addSubcommand(s=>s.setName("reply").setDescription("Reply to the ticket user.").addStringOption(o=>o.setName("message").setDescription("Reply text").setRequired(true)))
  .addSubcommand(s=>s.setName("note").setDescription("Add an internal ticket note.").addStringOption(o=>o.setName("message").setDescription("Internal note").setRequired(true)))
  .addSubcommand(s=>s.setName("transcript").setDescription("Export the ticket transcript as a text file."))
+ .addSubcommand(s=>s.setName("transcript-html").setDescription("Export a safe HTML transcript."))
  .addSubcommand(s=>s.setName("block").setDescription("Block the current ticket user from modmail.").addStringOption(o=>o.setName("reason").setDescription("Reason").setRequired(true)))
  .addSubcommand(s=>s.setName("unblock").setDescription("Unblock a user.").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)))
  .addSubcommand(s=>s.setName("search").setDescription("Find a user's tickets.").addUserOption(o=>o.setName("user").setDescription("User").setRequired(true)));
@@ -33,15 +35,25 @@ export const modmailCommand:BotCommand={name:"modmail",description:"Configure an
    const rows=searchTickets(ctx.guildId,userId);await ctx.reply(rows.length?rows.map(t=>"#"+t.id+" "+t.status+" priority "+t.priority+" — "+t.created_at).join("\n"):"No tickets found.");return;
   }
   const channel=await ctx.client.channels.fetch(ctx.channelId).catch(()=>null),ticket=channel?findTicketByChannel(channel.id):null;
-  if(["claim","close","reopen","priority","reply","note","transcript","block"].includes(sub??"")&&!ticket){await ctx.reply("Use this command inside a modmail ticket channel.");return;}
+  if(["claim","close","reopen","priority","reply","note","transcript","transcript-html","block"].includes(sub??"")&&!ticket){await ctx.reply("Use this command inside a modmail ticket channel.");return;}
   if(sub==="claim"){setTicketClaim(ticket!.id,ctx.userId);await ctx.reply("Ticket #"+ticket!.id+" claimed.");return;}
   if(sub==="close"){const user=await ctx.client.users.fetch(ticket!.user_id).catch(()=>null);await user?.send("Your modmail ticket #"+ticket!.id+" has been closed.").catch(()=>undefined);closeTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" closed by "+ctx.userId+".");await ctx.reply("Ticket #"+ticket!.id+" closed.");return;}
   if(sub==="reopen"){reopenTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" reopened by "+ctx.userId+".");await ctx.reply("Ticket #"+ticket!.id+" reopened.");return;}
   if(sub==="priority"){const level=Number(args[0]);if(!Number.isInteger(level)||level<0||level>2){await ctx.reply("Choose normal, high, or urgent.");return;}setTicketPriority(ticket!.id,level);await ctx.reply("Ticket priority updated.");return;}
   if(sub==="reply"){const text=args.join(" ");if(!text){await ctx.reply("Provide a reply.");return;}const user=await ctx.client.users.fetch(ticket!.user_id).catch(()=>null);if(!user){await ctx.reply("User unavailable.");return;}await user.send("**Staff reply — Ticket #"+ticket!.id+"**\n"+text);storeTicketMessage(ticket!.id,ctx.userId,"outbound",text);await ctx.reply("Reply sent.");return;}
   if(sub==="note"){const text=args.join(" ");if(!text){await ctx.reply("Provide a note.");return;}storeTicketMessage(ticket!.id,ctx.userId,"note",text);await ctx.reply("Internal note saved.");return;}
-  if(sub==="transcript"){const rows=ticketTranscript(ticket!.id),output=rows.map(r=>"["+r.created_at+"] "+r.direction+" "+r.author_id+": "+r.content).join("\n");if(output.length>1_000_000){await ctx.reply("Transcript exceeds the 1 MB export limit.");return;}await ctx.replyFile("ticket-"+ticket!.id+"-transcript.txt",output||"No messages stored.");return;}
+  if(sub==="transcript"||sub==="transcript-html"){
+   const rows=ticketTranscript(ticket!.id);
+   if(sub==="transcript"){
+    const output=rows.map(r=>"["+r.created_at+"] "+r.direction+" "+r.author_id+": "+r.content).join("\n");
+    if(output.length>1_000_000){await ctx.reply("Transcript exceeds the 1 MB export limit.");return;}
+    await ctx.replyFile("ticket-"+ticket!.id+"-transcript.txt",output||"No messages stored.");return;
+   }
+   const html=buildHtmlTranscript(ticket!.id,rows);
+   if(html.length>1_000_000){await ctx.reply("Transcript exceeds the 1 MB export limit.");return;}
+   await ctx.replyFile("ticket-"+ticket!.id+"-transcript.html",html);return;
+  }
   if(sub==="block"){const reason=args.join(" ");blockModmailUser(ctx.guildId,ticket!.user_id,ctx.userId,reason);closeTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" blocked by "+ctx.userId+".");await ctx.reply("User blocked from modmail and current ticket closed.");return;}
-  await ctx.reply("Use modmail setup, claim, close, reopen, priority, reply, note, transcript, block, unblock, or search.");
+  await ctx.reply("Use modmail setup, claim, close, reopen, priority, reply, note, transcript, transcript-html, block, unblock, or search.");
  }
 };
