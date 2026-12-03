@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import process from 'node:process';
 
 import { resolve } from 'node:path';
 import { loadConfig } from '../src/utils/config.js';
