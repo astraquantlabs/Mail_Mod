@@ -1,6 +1,6 @@
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,type Client} from "discord.js";
 import {getModmailTicketById,saveModmailFeedback} from "./repository";
-export function isValidFeedbackRating(value:number):boolean{return Number.isInteger(value)&&value>=1&&value<=5;}
+import {isValidFeedbackRating} from "./feedback-policy";
 export async function sendModmailFeedbackPrompt(client:Client,ticketId:number,userId:string,notice:string):Promise<void>{
  const user=await client.users.fetch(userId).catch(()=>null);if(!user)return;
  const row=new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -14,6 +14,7 @@ export async function handleModmailFeedback(interaction:{isButton:()=>boolean;cu
  if(!Number.isSafeInteger(ticketId)||!isValidFeedbackRating(rating)){await interaction.reply({content:"Invalid feedback control.",ephemeral:true});return;}
  const ticket=getModmailTicketById(ticketId);
  if(!ticket||ticket.user_id!==interaction.user.id){await interaction.reply({content:"This feedback form does not belong to your account.",ephemeral:true});return;}
- saveModmailFeedback(ticketId,ticket.guild_id,interaction.user.id,rating);
+ try{saveModmailFeedback(ticketId,ticket.guild_id,interaction.user.id,rating);}
+ catch{await interaction.reply({content:"Feedback could not be saved right now. Please try again later.",ephemeral:true});return;}
  await interaction.reply({content:"Thank you. Your feedback has been recorded.",ephemeral:true});
 }
