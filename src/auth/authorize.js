@@ -37,8 +37,15 @@ export function createCommandAuthorizer({ policyStore, memberResolver, logger })
 
   const resolveMember =
     memberResolver ??
-    (async ({ guild, member, userId }) => {
-      if (\n        member?.user?.id === userId &&\n        member.guild?.id === guildId &&\n        typeof member.roles?.cache?.has === 'function' &&\n        typeof member.permissions?.has === 'function'\n      ) return member;
+    (async ({ guild, member, userId, guildId }) => {
+      if (
+        member?.user?.id === userId &&
+        member.guild?.id === guildId &&
+        typeof member.roles?.cache?.has === 'function' &&
+        typeof member.permissions?.has === 'function'
+      ) {
+        return member;
+      }
       if (typeof guild?.members?.fetch === 'function') return guild.members.fetch(userId);
       return null;
     });
@@ -75,7 +82,9 @@ export function createCommandAuthorizer({ policyStore, memberResolver, logger })
       if (
         !resolvedMember ||
         resolvedMember.user?.id !== userId ||
-        resolvedMember.guild?.id !== guildId ||\n        typeof resolvedMember.roles?.cache?.has !== 'function' ||\n        typeof resolvedMember.permissions?.has !== 'function'
+        resolvedMember.guild?.id !== guildId ||
+        typeof resolvedMember.roles?.cache?.has !== 'function' ||
+        typeof resolvedMember.permissions?.has !== 'function'
       ) {
         return denied('member_mismatch');
       }
@@ -84,7 +93,9 @@ export function createCommandAuthorizer({ policyStore, memberResolver, logger })
 
       const isGuildOwner = guild.ownerId === userId;
       const canManageGuild = hasManageGuild(resolvedMember);
-      if (isGuildOwner || canManageGuild) return allowed(isGuildOwner ? 'guild_owner' : 'manage_guild');
+      if (isGuildOwner || canManageGuild) {
+        return allowed(isGuildOwner ? 'guild_owner' : 'manage_guild');
+      }
 
       if (command.access === 'manager') return denied('insufficient_permissions');
 
