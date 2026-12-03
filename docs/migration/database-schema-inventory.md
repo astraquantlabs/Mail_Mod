@@ -54,3 +54,8 @@ The migration chain contains overlapping initial schemas:
 - [ ] Test upgrade from a sanitized snapshot of the actual existing project.
 - [ ] Verify rollback/recovery from backup.
 - [ ] Do not apply migrations to production without separate explicit approval.
+
+
+## Reconciliation decision (2026-12-03)
+
+The detailed decision and verification checklist are maintained in [database-reconciliation.md](./database-reconciliation.md). In short: `bot_guilds` is the authoritative installation registry for new control-plane code; `guilds` remains a compatibility registry because existing AutoMod and Modmail tables reference it. Neither registry nor any migration is removed or rewritten. The Node adapter has separate trusted-service and user-scoped transaction paths. Supabase role/JWT claim propagation remains unverified until a disposable-project, two-user/two-guild integration test passes.
