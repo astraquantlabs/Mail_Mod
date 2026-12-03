@@ -43,9 +43,8 @@ export async function closePostgres(pool) {
   if (pool) await pool.end();
 }
 
-
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SNOWFLAKE_PATTERN = /^\\d{17,20}$/;
+const SNOWFLAKE_PATTERN = /^\d{17,20}$/;
 
 async function runTransaction(pool, operation) {
   if (!pool || typeof pool.connect !== 'function') {
