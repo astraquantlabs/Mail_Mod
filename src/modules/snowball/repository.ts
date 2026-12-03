@@ -1,7 +1,7 @@
 import { db } from "../../database/connection";
 import { ensureGuild } from "../../database/repositories/guild-settings";
 export type SnowballStats={coins:number;collected:number;hits:number;misses:number;snowballs:number;lastCollectAt:number;optedOut:boolean;upgrades:Record<string,number>};
-export type CollectResult={ok:boolean;reason:"cooldown"|"capacity"|"opted_out"|null;amount:number;snowballs:number;nextAvailableAt:number};
+export type CollectResult={ok:boolean;reason:"cooldown" as const|"capacity"|"opted_out"|null;amount:number;snowballs:number;nextAvailableAt:number};
 function ensurePlayer(guildId:string,userId:string):void{ensureGuild(guildId);db.query("INSERT INTO snowball_stats(guild_id,user_id) VALUES (?,?) ON CONFLICT(guild_id,user_id) DO NOTHING").run(guildId,userId);}
 export function getSnowballStats(guildId:string,userId:string):SnowballStats{
  ensurePlayer(guildId,userId);
@@ -13,10 +13,10 @@ export function collectSnowballs(guildId:string,userId:string,now=Date.now()):Co
  ensurePlayer(guildId,userId);
  return db.transaction(()=>{
   const row=db.query<{snowballs:number;last_collect_at:number;opted_out:number;upgrades_json:string},[string,string]>("SELECT snowballs,last_collect_at,opted_out,upgrades_json FROM snowball_stats WHERE guild_id=? AND user_id=?").get(guildId,userId)!;
-  if(row.opted_out)return {ok:false,reason:"opted_out",amount:0,snowballs:row.snowballs,nextAvailableAt:0};
+  if(row.opted_out)return {ok:false,reason:"opted_out" as const,amount:0,snowballs:row.snowballs,nextAvailableAt:0};
   const nextAvailableAt=row.last_collect_at+60_000;if(now<nextAvailableAt)return {ok:false,reason:"cooldown",amount:0,snowballs:row.snowballs,nextAvailableAt};
   const upgrades=JSON.parse(row.upgrades_json) as Record<string,number>,capacity=20+(upgrades.pockets??0)*10;
-  if(row.snowballs>=capacity)return {ok:false,reason:"capacity",amount:0,snowballs:row.snowballs,nextAvailableAt:now+60_000};
+  if(row.snowballs>=capacity)return {ok:false,reason:"capacity" as const,amount:0,snowballs:row.snowballs,nextAvailableAt:now+60_000};
   const amount=Math.min(3,capacity-row.snowballs);
   db.query("UPDATE snowball_stats SET snowballs=snowballs+?,collected=collected+?,last_collect_at=? WHERE guild_id=? AND user_id=?").run(amount,amount,now,guildId,userId);
   return {ok:true,reason:null,amount,snowballs:row.snowballs+amount,nextAvailableAt:now+60_000};
