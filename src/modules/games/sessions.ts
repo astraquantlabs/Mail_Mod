@@ -34,7 +34,7 @@ export function moveSession(guildId:string,userId:string,action:string,random:()
  }
  if(session.kind==="wordle"&&action.startsWith("guess ")){
   const guess=action.slice(6).trim().toLowerCase();if(!/^[a-z]{5}$/u.test(guess))return "Enter exactly five letters.";
-  session.guesses.push(guess);const feedback=[...guess].map((char,index)=>char===session.word[index]?"🟩":session.word.includes(char)?"🟨":"⬛").join("");
+  session.guesses.push(guess);const feedback=wordleFeedback(session.word,guess).join("");
   if(guess===session.word){sessions.delete(id);return feedback+"\nSolved in "+session.guesses.length+" guesses!";}
   if(session.guesses.length>=6){sessions.delete(id);return feedback+"\nOut of guesses. The word was "+session.word+".";}
   return feedback+"\nAttempt "+session.guesses.length+"/6.";
