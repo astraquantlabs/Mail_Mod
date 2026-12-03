@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PermissionFlagsBits } from 'discord.js';
 import { createCommandAuthorizer } from './authorize.js';
 
 const GUILD_ID = '12345678901234567';
@@ -69,7 +70,7 @@ test('allows guild owner and Manage Server members to use staff commands', async
     guild: { id: GUILD_ID, ownerId: USER_ID },
   });
   const manager = makeContext();
-  manager.member.permissions.has = (permission) => permission === 'ManageGuild';
+  manager.member.permissions.has = (permission) => permission === PermissionFlagsBits.ManageGuild;
 
   const authorize = authorizer();
   assert.equal((await authorize({ command: { access: 'staff' }, ...owner })).allowed, true);
