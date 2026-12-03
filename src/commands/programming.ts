@@ -19,7 +19,16 @@ function decodeSnowflake(value:string):string{
  const worker=Number((id&0x3E0000n)>>17n),processId=Number((id&0x1F000n)>>12n),increment=Number(id&0xFFFn);
  return "Created: "+new Date(timestamp).toISOString()+"\nWorker: "+worker+" | Process: "+processId+" | Increment: "+increment;
 }
-function parseRepo(value:string):string{if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(value))throw new Error("Use owner/repository.");return value;}
+export function parseRepo(value:string):string{
+ const parts=value.split("/");
+ if(parts.length!==2)throw new Error("Use owner/repository.");
+ const[owner,repository]=parts;
+ if(!owner||!repository||owner==="."||owner===".."||repository==="."||repository===".."||
+   !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/u.test(owner)||
+   !/^[A-Za-z0-9_.-]{1,100}$/u.test(repository))throw new Error("Use a valid owner/repository slug.");
+ return owner+"/"+repository;
+}
+
 export const programmingCommand:BotCommand={
  name:"programming",description:"PyPI, GitHub, Stack Overflow, Unicode, and Discord snowflake tools.",aliases:["dev"],access:"public",slash,
  async execute(ctx){
