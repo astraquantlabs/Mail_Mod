@@ -1,10 +1,10 @@
-import { Events,type Client,type Interaction } from "discord.js";
+import { Events,type Client,type ButtonInteraction,type StringSelectMenuInteraction } from "discord.js";
 import { getLanguage,setLanguage } from "../../database/repositories/user-preferences";
 import { isLanguageCode } from "./languages";
 import { getTranslationSource } from "./components";
 import { translateText,TranslationError } from "./service";
 import { logger } from "../../core/logger";
-async function handleTranslation(interaction:Interaction):Promise<void>{
+async function handleTranslation(interaction:ButtonInteraction|StringSelectMenuInteraction):Promise<void>{
  const isLanguageSelect=interaction.isStringSelectMenu()&&interaction.customId.startsWith("tr:language:");
  const isPreferredButton=interaction.isButton()&&interaction.customId.startsWith("tr:preferred:");
  if(!isLanguageSelect&&!isPreferredButton)return;
@@ -27,6 +27,7 @@ async function handleTranslation(interaction:Interaction):Promise<void>{
 }
 export function registerTranslationInteractions(client:Client):void{
  client.on(Events.InteractionCreate,interaction=>{
+  if(!interaction.isButton()&&!interaction.isStringSelectMenu())return;
   void handleTranslation(interaction).catch(error=>logger.error({err:error,userId:interaction.user.id},"Translation interaction failed"));
  });
 }
