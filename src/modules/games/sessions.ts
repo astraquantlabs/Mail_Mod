@@ -1,3 +1,4 @@
+import { wordleFeedback } from "./engine";
 type Session=
  |{kind:"trivia";question:string;answer:string;expiresAt:number}
  |{kind:"hangman";word:string;guessed:string[];wrong:number;expiresAt:number}
