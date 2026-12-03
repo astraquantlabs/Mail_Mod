@@ -146,5 +146,6 @@ test('releases the database connection even if advisory unlock fails', async () 
     const { state, pool } = fakePool({ failOnUnlock: true });
     await assert.rejects(() => runMigrations(pool, directory), /unlock failed/);
     assert.equal(state.released, true);
+    assert.match(state.releaseError.message, /unlock failed/);
   });
 });
