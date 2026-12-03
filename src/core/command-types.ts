@@ -1,4 +1,4 @@
-import type { Client, GuildMember, EmbedBuilder, ActionRowBuilder, AnyComponentBuilder, SlashCommandBuilder } from "discord.js";
+import type { Client, GuildMember, EmbedBuilder, MessageCreateOptions, SlashCommandBuilder } from "discord.js";
 export type AccessLevel = "public" | "staff" | "admin";
 export interface CommandContext {
   client: Client;
@@ -7,7 +7,7 @@ export interface CommandContext {
   member: GuildMember | null;
   args: string[];
   reply(content: string): Promise<unknown>;
-  replyEmbed(embed: EmbedBuilder, components: ActionRowBuilder<AnyComponentBuilder>[]): Promise<unknown>;
+  replyEmbed(embed: EmbedBuilder, components: NonNullable<MessageCreateOptions["components"]>): Promise<unknown>;
 }
 export interface BotCommand {
   name: string;
