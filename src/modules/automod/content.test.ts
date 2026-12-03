@@ -5,7 +5,7 @@ import {
   detectContent,
   normalizeForModeration,
   type ContentConfig,
-} from './content.js';
+} from './content.ts';
 
 const emptyConfig: ContentConfig = {
   profanityEnabled: false,
