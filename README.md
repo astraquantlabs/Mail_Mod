@@ -30,11 +30,11 @@ The shared command registry supports slash commands, the configured prefix (defa
 
 ### Available baseline functionality
 
-- **Moderation:** warn, timeout, kick, ban, and member case history. Staff role and bot role hierarchy are checked.
-- **Automod:** Unicode NFKC normalization, zero-width removal, common leetspeak normalization, separator and short-fragment evasion checks, configurable blocked terms, invite protection, mention limits, caps detection, duplicate/burst detection, and executable-file extension checks.
-- **Anti-nuke:** audit-log monitoring for channel/role create/delete, dangerous role permission grants, member role escalation, kicks, bans, bot additions, and webhook changes. Balanced/strict/off modes, trusted-admin allowlist, event de-duplication, and threshold-based actor ban attempts.
-- **Modmail:** DM ticket creation, multi-server selection, staff-channel replies, attachments forwarded as links, claim, internal notes, close, and text transcript display. Modmail content is not sent to the translation provider.
-- **Programming:** PyPI package details, GitHub repository/issue/PR lookup, Stack Overflow search, Unicode character inspection, and Discord snowflake decoding.
+- **Moderation:** warn, timeout, kick, ban, unban, purge, slowmode, channel lock/unlock, and member case history. Staff permissions and both moderator/bot role hierarchy are checked.
+- **Automod:** Unicode NFKC and common Cyrillic/Greek lookalike normalization, zero-width removal, leetspeak normalization, separator and short-fragment evasion checks, configurable blocked terms with add/remove/list controls, invite protection, mention limits, caps detection, duplicate/burst detection, executable-file extension checks, and 24-hour strike escalation to guarded timeouts.
+- **Anti-nuke/anti-raid:** audit-log monitoring for channel/role create/delete, dangerous role permission grants, member role escalation, kicks, bans, bot additions, and webhook changes. Join-burst detection alerts in balanced mode and applies short verification timeouts to recent accounts in strict mode. Both use balanced/strict/off modes; anti-nuke includes a trusted-admin allowlist, event de-duplication, and threshold-based actor ban attempts.
+- **Modmail:** DM ticket creation, multi-server selection, staff-channel replies, attachments forwarded as links, claim, internal notes, close/reopen, priority, block/unblock, ticket search, audit-channel logging, and staff-only text transcript export. Modmail content is not sent to the translation provider.
+- **Programming:** PyPI package details, GitHub repository/issue/PR lookup, Stack Overflow search, Unicode character inspection, and Discord snowflake decoding. External JSON lookups use bounded caching, strict timeouts, response limits, and optional GitHub token authentication.
 - **Games:** Rock-paper-scissors, Tic-Tac-Toe, Connect Four, programming trivia, Hangman, Wordle-style word guessing, Minesweeper, and non-monetary Blackjack.
 - **Snowball:** collection cooldown, inventory cap, shovel/pocket/warm-mitten/aim upgrades, throws, coins, accuracy, leaderboard, and opt-out.
 - **HONEY 🍯POT:** explicitly configured channel; every human message and every non-allowlisted bot message triggers delete and permanent-ban attempts, followed by security logging and staff notification. Only explicitly allowlisted bots are exempt.
@@ -54,7 +54,7 @@ This repository is an actively developed baseline, not a fully hardened, product
 
 ## Configuration commands
 
-- `/setup`: prefix, staff role, mod-log channel, automod toggle, custom blocked terms, status.
+- `/setup`: prefix, staff role, mod-log and modmail-log channels, automod toggle, custom blocked-term add/remove/list, status.
 - `/security`: anti-nuke mode, trusted administrators, automod exemptions.
 - `/honeypot`: set channel, manage explicit bot allowlist, status.
 - `/modmail setup`: configure the private ticket category.

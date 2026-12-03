@@ -18,8 +18,8 @@ SQLite WAL, numbered migrations, prepared statements, foreign keys, and reposito
 ## Security boundaries
 - Never fetch arbitrary user URLs. Any future reputation integration must reject private, loopback, link-local, and non-HTTP(S) destinations.
 - External APIs require timeouts and bounded response sizes. Translation has bounded caches and usage quotas.
-- Automod currently combines normalization, custom terms, invite detection, message-rate signals, mention/caps checks, and attachment-extension checks. It does not yet include AI/image moderation or a seeded multilingual wordlist.
-- Anti-nuke correlates monitored events with recent audit-log attribution, de-duplicates audit entries, and uses allowlisted administrators plus configurable thresholds. Missing View Audit Log access means degraded protection.
+- Automod currently combines Unicode normalization, custom terms, invite detection, message-rate signals, mention/caps checks, dangerous attachment extension checks, and strike-based timeout escalation. It does not yet include AI/image moderation, URL reputation, or a seeded 500+ multilingual wordlist.
+- Anti-nuke correlates monitored events with recent audit-log attribution, de-duplicates audit entries, and uses allowlisted administrators plus balanced/strict thresholds. Anti-raid detects rolling join bursts; balanced mode alerts, while strict mode applies a short timeout to new accounts during an active burst. Missing View Audit Log access means degraded anti-nuke protection.
 - HONEY 🍯POT is opt-in and channel-ID scoped. Only explicitly allowlisted bots are exempt; staff/admin humans are not exempt. Permanent-ban failures must be reported truthfully.
 - Discord cannot ban the guild owner. Role hierarchy and missing permissions can block enforcement.
 - Modmail is private, server-scoped, and never translated. Attachments are forwarded as links, not downloaded and re-uploaded.
