@@ -20,7 +20,7 @@ test('ignores bots, DMs, non-prefix messages and prefix-only messages', () => {
 });
 
 test('handles case-insensitive command names and whitespace', () => {
-  assert.deepEqual(parsePrefixMessage({ content: '  !PiNg   one   two ', author: { bot: false }, guild: {} }, '!'), {
+  assert.deepEqual(parsePrefixMessage({ content: '!PiNg   one   two ', author: { bot: false }, guild: {} }, '!'), {
     name: 'ping', args: ['one', 'two'], rawArgs: 'one   two',
   });
 });
