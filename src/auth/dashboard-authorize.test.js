@@ -102,6 +102,6 @@ test('rejects malformed policy records', async () => {
     await createAuthorizer({
       policy: { approved: true, installed: true, staffRoleIds: ['bad-role'] },
     })(context()),
-    { allowed: false, reason: 'authorization_unavailable' },
+    { allowed: false, reason: 'guild_not_authorized' },
   );
 });
