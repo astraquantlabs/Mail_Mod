@@ -20,7 +20,7 @@ export async function evaluateAutomod(message:Message):Promise<void>{
  if(isAutomodExempt({channelId:message.channelId,roleIds:[...member.roles.cache.keys()],allowedChannels,allowedRoles}))return;
  const blockedTerms=getStringConfigList(settings.config,"blockedTerms");
  const findings=detectMessage({content:message.content,userId:message.author.id,guildId:message.guild.id,mentionCount:message.mentions.users.size+message.mentions.roles.size+(message.mentions.everyone?10:0),channelId:message.channelId,config:{blockedTerms}});
- for(const attachment of message.attachments){
+ for(const attachment of message.attachments.values()){
   const risk=detectAttachmentRisk(attachment.name);
   if(risk)findings.push(risk);
  }
