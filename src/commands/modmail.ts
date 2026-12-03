@@ -3,7 +3,7 @@ import type { BotCommand } from "../core/command-types";
 import { UNAUTHORIZED_SETUP_MESSAGE } from "../core/command-dispatcher";
 import { hasAccess } from "../core/permission-guard";
 import { findTicketByChannel,setTicketClaim,closeTicket,reopenTicket,setTicketPriority,setTicketCategory,ticketTranscript,storeTicketMessage,blockModmailUser,unblockModmailUser,searchTickets } from "../modules/modmail/repository";
-import { setModmailCategory } from "../database/repositories/guild-settings";
+import { setModmailCategory,setModmailRetentionDays } from "../database/repositories/guild-settings";
 import { sendModmailLog } from "../modules/modmail/logging";
 import { buildHtmlTranscript } from "../modules/modmail/transcript";
 import { normalizeSnippetName } from "../modules/modmail/snippets";
@@ -28,7 +28,8 @@ const slash=new SlashCommandBuilder().setName("modmail").setDescription("Configu
  .addSubcommand(s=>s.setName("snippet-add").setDescription("Create or update a shared reply snippet.").addStringOption(o=>o.setName("name").setDescription("Snippet name").setMaxLength(32).setRequired(true)).addStringOption(o=>o.setName("content").setDescription("Reply text").setMaxLength(1000).setRequired(true)))
  .addSubcommand(s=>s.setName("snippet-remove").setDescription("Delete a shared reply snippet.").addStringOption(o=>o.setName("name").setDescription("Snippet name").setRequired(true)))
  .addSubcommand(s=>s.setName("snippet-list").setDescription("List shared reply snippets."))
- .addSubcommand(s=>s.setName("snippet-use").setDescription("Send a shared reply snippet to the ticket user.").addStringOption(o=>o.setName("name").setDescription("Snippet name").setRequired(true)));
+ .addSubcommand(s=>s.setName("snippet-use").setDescription("Send a shared reply snippet to the ticket user.").addStringOption(o=>o.setName("name").setDescription("Snippet name").setRequired(true)))
+ .addSubcommand(s=>s.setName("retention").setDescription("Set closed-ticket retention in days.").addIntegerOption(o=>o.setName("days").setDescription("30–365 days; default 90").setMinValue(30).setMaxValue(365).setRequired(true)));
 export const modmailCommand:BotCommand={name:"modmail",description:"Configure and manage private support tickets.",access:"staff",slash,
  async execute(ctx){
   if(!ctx.guildId||!ctx.member){await ctx.reply("Use this command in a server.");return;}
@@ -38,6 +39,11 @@ export const modmailCommand:BotCommand={name:"modmail",description:"Configure an
    const id=args[0]?.match(/\d{17,20}/u)?.[0];if(!id){await ctx.reply("Select a category.");return;}
    const channel=await ctx.client.channels.fetch(id).catch(()=>null);if(!channel||channel.type!==ChannelType.GuildCategory||channel.guildId!==ctx.guildId){await ctx.reply("Invalid category.");return;}
    setModmailCategory(ctx.guildId,id);await ctx.reply("Modmail category configured: "+channel.name);return;
+  }
+  if(sub==="retention"){
+   if(!hasAccess("admin",ctx.member)){await ctx.reply(UNAUTHORIZED_SETUP_MESSAGE);return;}
+   const days=Number(args[0]);if(!Number.isInteger(days)||days<30||days>365){await ctx.reply("Retention must be 30–365 days.");return;}
+   setModmailRetentionDays(ctx.guildId,days);await ctx.reply("Closed modmail tickets and their transcripts will be pruned after "+days+" days.");return;
   }
   if(sub==="snippet-add"||sub==="snippet-remove"){
    if(!hasAccess("admin",ctx.member)){await ctx.reply(UNAUTHORIZED_SETUP_MESSAGE);return;}
@@ -99,6 +105,6 @@ export const modmailCommand:BotCommand={name:"modmail",description:"Configure an
    await ctx.replyFile("ticket-"+ticket!.id+"-transcript.html",html);return;
   }
   if(sub==="block"){const reason=args.join(" ");blockModmailUser(ctx.guildId,ticket!.user_id,ctx.userId,reason);closeTicket(ticket!.id);await sendModmailLog(ctx.client,ctx.guildId,"Modmail ticket #"+ticket!.id+" blocked by "+ctx.userId+".");await ctx.reply("User blocked from modmail and current ticket closed.");return;}
-  await ctx.reply("Use modmail setup, claim, close, reopen, priority, category, reply, note, transcript, transcript-html, add-staff, remove-staff, snippet-add, snippet-remove, snippet-list, snippet-use, block, unblock, or search.");
+  await ctx.reply("Use modmail setup, claim, close, reopen, priority, category, reply, note, transcript, transcript-html, add-staff, remove-staff, snippet-add, snippet-remove, snippet-list, snippet-use, retention, block, unblock, or search.");
  }
 };

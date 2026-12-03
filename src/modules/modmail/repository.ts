@@ -44,3 +44,11 @@ export function saveModmailFeedback(ticketId:number,guildId:string,userId:string
  if(!Number.isInteger(rating)||rating<1||rating>5)throw new Error("Feedback rating must be between 1 and 5.");
  db.query("INSERT INTO modmail_feedback(ticket_id,guild_id,user_id,rating) VALUES (?,?,?,?) ON CONFLICT(ticket_id) DO UPDATE SET rating=excluded.rating,created_at=CURRENT_TIMESTAMP WHERE user_id=excluded.user_id").run(ticketId,guildId,userId,rating);
 }
+
+export type ExpiredModmailTicket={id:number;guild_id:string;channel_id:string;retention_days:number};
+export function listExpiredClosedTickets(limit=100):ExpiredModmailTicket[]{
+ return db.query("SELECT t.id,t.guild_id,t.channel_id,s.modmail_retention_days AS retention_days FROM modmail_tickets t JOIN guild_settings s ON s.guild_id=t.guild_id WHERE t.status='closed' AND t.closed_at IS NOT NULL AND t.closed_at<=datetime('now','-'||s.modmail_retention_days||' days') ORDER BY t.closed_at ASC LIMIT ?").all(Math.min(500,Math.max(1,limit))) as ExpiredModmailTicket[];
+}
+export function deleteExpiredTicketRecord(ticketId:number):boolean{
+ return db.query("DELETE FROM modmail_tickets WHERE id=? AND status='closed'").run(ticketId).changes>0;
+}

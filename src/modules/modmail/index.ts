@@ -5,7 +5,7 @@ import {
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 import { hasAccess } from "../../core/permission-guard";
 import { logger } from "../../core/logger";
-import { createTicket, findOpenTicket, findTicketByChannel, storeTicketMessage, isModmailBlocked, closeTicket, listTicketsForInactivityReview, markTicketInactivityWarned } from "./repository";
+import { createTicket, findOpenTicket, findTicketByChannel, storeTicketMessage, isModmailBlocked, closeTicket, listTicketsForInactivityReview, markTicketInactivityWarned, listExpiredClosedTickets, deleteExpiredTicketRecord } from "./repository";
 import { getInactivityAction } from "./inactivity-policy";
 import { handleModmailFeedback, sendModmailFeedbackPrompt } from "./feedback";
 import { sendModmailLog } from "./logging";
@@ -226,6 +226,26 @@ async function runInactivitySweep(client: Client): Promise<void> {
   }
 }
 
+async function pruneExpiredModmailTickets(client: Client): Promise<void> {
+  for (const ticket of listExpiredClosedTickets()) {
+    const channel = await client.channels.fetch(ticket.channel_id).catch(() => null);
+    if (channel) {
+      if (channel.type !== ChannelType.GuildText || channel.guildId !== ticket.guild_id) {
+        logger.warn({ ticketId: ticket.id, channelId: ticket.channel_id }, "Skipped modmail retention cleanup for an unexpected channel");
+        continue;
+      }
+      try { await channel.delete("Modmail retention policy: " + ticket.retention_days + " days"); }
+      catch (error) {
+        logger.warn({ err: error, ticketId: ticket.id }, "Could not delete expired modmail channel; transcript retained");
+        continue;
+      }
+    }
+    if (deleteExpiredTicketRecord(ticket.id)) {
+      await sendModmailLog(client, ticket.guild_id, "Closed modmail ticket #" + ticket.id + " and its transcript were removed after " + ticket.retention_days + " days.");
+    }
+  }
+}
+
 export function registerModmail(client: Client): void {
   client.on(Events.InteractionCreate, (interaction) => {
     if (!interaction.isButton() || !interaction.customId.startsWith("modmail:feedback:")) return;
@@ -233,8 +253,10 @@ export function registerModmail(client: Client): void {
   });
   client.once(Events.ClientReady, () => {
     void runInactivitySweep(client).catch((error: unknown) => logger.error({ err: error }, "Initial modmail inactivity sweep failed"));
+    void pruneExpiredModmailTickets(client).catch((error: unknown) => logger.error({ err: error }, "Initial modmail retention cleanup failed"));
     const timer = setInterval(() => {
       void runInactivitySweep(client).catch((error: unknown) => logger.error({ err: error }, "Modmail inactivity sweep failed"));
+      void pruneExpiredModmailTickets(client).catch((error: unknown) => logger.error({ err: error }, "Modmail retention cleanup failed"));
     }, 60 * 60_000);
     timer.unref();
   });
