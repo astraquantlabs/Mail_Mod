@@ -1,0 +1,103 @@
+import { connectFourWinner, dropConnectFour, ticTacToeWinner, type ConnectCell } from "./engine";
+
+type BoardSession =
+  | { kind: "tictactoe"; board: (string | null)[]; expiresAt: number }
+  | { kind: "connect4"; board: ConnectCell[][]; expiresAt: number };
+
+const sessions = new Map<string, BoardSession>();
+const SESSION_TTL = 10 * 60_000;
+const MAX_SESSIONS = 1_000;
+
+function key(guildId: string, userId: string): string {
+  return guildId + ":" + userId;
+}
+function prune(now: number): void {
+  for (const [id, session] of sessions) if (session.expiresAt <= now) sessions.delete(id);
+  while (sessions.size >= MAX_SESSIONS) {
+    const oldest = sessions.keys().next().value as string | undefined;
+    if (!oldest) break;
+    sessions.delete(oldest);
+  }
+}
+function pickIndex(length: number, random: () => number): number {
+  return Math.min(length - 1, Math.max(0, Math.floor(random() * length)));
+}
+function renderTicTacToe(board: (string | null)[]): string {
+  return board.map((cell, index) => cell ?? String(index + 1))
+    .reduce((output, cell, index) => output + (index % 3 === 0 ? "\n" : " | ") + cell, "");
+}
+function renderConnectFour(board: ConnectCell[][]): string {
+  return board.map((row) => row.map((cell) => cell === "R" ? "🔴" : cell === "Y" ? "🟡" : "⚪").join("")).join("\n") +
+    "\n1️⃣ 2️⃣ 3️⃣ 4️⃣ 5️⃣ 6️⃣ 7️⃣";
+}
+function finish(result: string): string {
+  return result + "\nStart another with !game tictactoe or !game connect4.";
+}
+
+export function startBoardGame(
+  guildId: string, userId: string, kind: "tictactoe" | "connect4", now = Date.now(),
+): string {
+  prune(now);
+  if (kind === "tictactoe") {
+    sessions.set(key(guildId, userId), { kind, board: Array(9).fill(null), expiresAt: now + SESSION_TTL });
+    return "Tic-Tac-Toe started. You are X; the bot is O. Make a move with !game move <1-9>." + renderTicTacToe(Array(9).fill(null));
+  }
+  const board: ConnectCell[][] = Array.from({ length: 6 }, () => Array<ConnectCell>(7).fill(null));
+  sessions.set(key(guildId, userId), { kind, board, expiresAt: now + SESSION_TTL });
+  return "Connect Four started. You are 🔴; the bot is 🟡. Choose a column with !game move <1-7>.\n" + renderConnectFour(board);
+}
+
+export function moveBoardGame(
+  guildId: string, userId: string, action: string, random: () => number = Math.random, now = Date.now(),
+): string | null {
+  prune(now);
+  const id = key(guildId, userId);
+  const session = sessions.get(id);
+  if (!session) return null;
+
+  if (session.kind === "tictactoe") {
+    const position = Number(action.trim());
+    if (!Number.isInteger(position) || position < 1 || position > 9) return "Choose a Tic-Tac-Toe position from 1 to 9.";
+    const index = position - 1;
+    if (session.board[index] !== null) return "That position is already occupied.";
+    session.board[index] = "X";
+    if (ticTacToeWinner(session.board) === "X") {
+      sessions.delete(id);
+      return finish("You win!\n" + renderTicTacToe(session.board));
+    }
+    const empty = session.board.map((cell, cellIndex) => cell === null ? cellIndex : -1).filter((cellIndex) => cellIndex >= 0);
+    if (empty.length === 0) {
+      sessions.delete(id);
+      return finish("Draw!\n" + renderTicTacToe(session.board));
+    }
+    session.board[empty[pickIndex(empty.length, random)]!] = "O";
+    if (ticTacToeWinner(session.board) === "O") {
+      sessions.delete(id);
+      return finish("The bot wins.\n" + renderTicTacToe(session.board));
+    }
+    return "Your turn.\n" + renderTicTacToe(session.board);
+  }
+
+  const column = Number(action.trim());
+  if (!Number.isInteger(column) || column < 1 || column > 7) return "Choose a Connect Four column from 1 to 7.";
+  if (!dropConnectFour(session.board, column - 1, "R")) return "That column is full.";
+  if (connectFourWinner(session.board) === "R") {
+    sessions.delete(id);
+    return finish("You win!\n" + renderConnectFour(session.board));
+  }
+  const available = Array.from({ length: 7 }, (_, index) => index).filter((index) => session.board[0]![index] === null);
+  if (available.length === 0) {
+    sessions.delete(id);
+    return finish("Draw!\n" + renderConnectFour(session.board));
+  }
+  dropConnectFour(session.board, available[pickIndex(available.length, random)]!, "Y");
+  if (connectFourWinner(session.board) === "Y") {
+    sessions.delete(id);
+    return finish("The bot wins.\n" + renderConnectFour(session.board));
+  }
+  return "Your turn.\n" + renderConnectFour(session.board);
+}
+
+export function clearBoardSessions(): void {
+  sessions.clear();
+}

@@ -1,0 +1,31 @@
+import { describe, expect, test } from "bun:test";
+import { clearBoardSessions, moveBoardGame, startBoardGame } from "../src/modules/games/board-sessions";
+
+describe("interactive board games", () => {
+  test("Tic-Tac-Toe keeps state between moves and detects a player win", () => {
+    clearBoardSessions();
+    expect(startBoardGame("g", "u", "tictactoe", 100)).toContain("You are X");
+    expect(moveBoardGame("g", "u", "1", () => 0, 101)).toContain("Your turn");
+    expect(moveBoardGame("g", "u", "4", () => 0, 102)).toContain("Your turn");
+    expect(moveBoardGame("g", "u", "7", () => 0, 103)).toContain("You win");
+    expect(moveBoardGame("g", "u", "2", () => 0, 104)).toBeNull();
+  });
+  test("rejects invalid and occupied Tic-Tac-Toe positions", () => {
+    clearBoardSessions();
+    startBoardGame("g", "u", "tictactoe", 100);
+    expect(moveBoardGame("g", "u", "0", () => 0, 101)).toContain("1 to 9");
+    moveBoardGame("g", "u", "1", () => 0, 102);
+    expect(moveBoardGame("g", "u", "1", () => 0, 103)).toContain("already occupied");
+  });
+  test("Connect Four validates columns and persists the board", () => {
+    clearBoardSessions();
+    expect(startBoardGame("g", "u", "connect4", 100)).toContain("Connect Four");
+    expect(moveBoardGame("g", "u", "8", () => 0, 101)).toContain("1 to 7");
+    expect(moveBoardGame("g", "u", "1", () => 0, 102)).toContain("Your turn");
+  });
+  test("board sessions expire", () => {
+    clearBoardSessions();
+    startBoardGame("g", "u", "tictactoe", 100);
+    expect(moveBoardGame("g", "u", "1", () => 0, 100 + 10 * 60_000 + 1)).toBeNull();
+  });
+});
