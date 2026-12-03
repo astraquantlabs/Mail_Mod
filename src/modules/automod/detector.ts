@@ -1,4 +1,5 @@
 import { normalizeForModeration } from "./normalize";
+import { detectSuspiciousLinks } from "./links";
 export type Detection={rule:string;score:number;reason:string};
 export type AutomodConfig={blockedTerms:string[];inviteProtection:boolean;mentionLimit:number;capsRatio:number;duplicateWindowMs:number;burstLimit:number;burstWindowMs:number};
 const recent=new Map<string,{text:string;at:number}>(),bursts=new Map<string,number[]>();
