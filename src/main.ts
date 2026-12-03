@@ -83,7 +83,7 @@ async function start(): Promise<void> {
     },
     closeHttp: async () => { await http.close(); },
     closeDiscord: async () => {
-      if (discord.isReady() || discord.isConnected()) discord.destroy();
+      discord.destroy();
     },
     closeRedis: async () => { await closeRedis(redis); },
     closeDatabase: async () => { await postgres.end(); },
