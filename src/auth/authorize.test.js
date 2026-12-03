@@ -78,7 +78,7 @@ test('allows guild owner and Manage Server members to use staff commands', async
   assert.equal((await authorize({ command: { access: 'staff' }, ...manager })).allowed, true);
 });
 
-test('requires owner or Manage Server for manager-level access', async () => {
+test('rejects unrecognized manager-level command policies', async () => {
   const result = await authorizer()({
     command: { name: 'dashboard-config', access: 'manager' },
     ...makeContext(),
@@ -137,11 +137,37 @@ test('does not trust a member object for a different user or guild', async () =>
   assert.deepEqual(result, { allowed: false, reason: 'member_mismatch' });
 });
 
-test('staff roles cannot use manager-level commands', async () => {
+test('staff roles cannot gain dashboard configuration access', async () => {
   const context = makeContext();
   context.member.roles.cache.set(ROLE_ID, { id: ROLE_ID });
   const result = await authorizer({
     policy: { approved: true, installed: true, staffRoleIds: [ROLE_ID] },
   })({ command: { name: 'staff-settings', access: 'manager' }, ...context });
   assert.deepEqual(result, { allowed: false, reason: 'invalid_command_policy' });
+});
+
+test('does not carry staff roles across guild boundaries', async () => {
+  const otherGuildId = '52345678901234567';
+  const context = makeContext({
+    guildId: otherGuildId,
+    guild: { id: otherGuildId, ownerId: '42345678901234567' },
+  });
+  context.member.guild = { id: otherGuildId };
+  context.member.roles.cache.set(ROLE_ID, { id: ROLE_ID });
+
+  const authorize = createCommandAuthorizer({
+    policyStore: {
+      getGuildPolicy: async (guildId) => ({
+        approved: true,
+        installed: true,
+        staffRoleIds: guildId === GUILD_ID ? [ROLE_ID] : [],
+      }),
+    },
+    memberResolver: async ({ member }) => member,
+  });
+  const result = await authorize({
+    command: { name: 'poll', access: 'staff' },
+    ...context,
+  });
+  assert.deepEqual(result, { allowed: false, reason: 'insufficient_permissions' });
 });
