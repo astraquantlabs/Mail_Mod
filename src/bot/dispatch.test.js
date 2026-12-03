@@ -96,3 +96,35 @@ test('requires an explicit authorization function', () => {
     /authorization/,
   );
 });
+
+test('passes the authoritative Discord guild and member context to authorization', async () => {
+  const registry = createCommandRegistry();
+  registry.register({
+    name: 'staff-action',
+    description: 'Staff action',
+    access: 'staff',
+    execute: async () => {},
+  });
+  let authorizationContext;
+  const dispatcher = createCommandDispatcher({
+    registry,
+    prefix: '!',
+    authorize: async (context) => {
+      authorizationContext = context;
+      return { allowed: true, reason: 'staff_role' };
+    },
+    logger: { error() {} },
+  });
+  const guild = { id: '456' };
+  const member = { user: { id: '123' } };
+  await dispatcher.handleMessage({
+    content: '!staff-action',
+    author: { bot: false, id: '123' },
+    guild,
+    member,
+    channel: { id: '789' },
+  });
+  assert.equal(authorizationContext.guild, guild);
+  assert.equal(authorizationContext.member, member);
+  assert.equal(authorizationContext.guildId, guild.id);
+});
