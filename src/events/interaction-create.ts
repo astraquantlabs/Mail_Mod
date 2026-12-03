@@ -6,9 +6,10 @@ export function registerInteractionCreate(client: Client, dispatcher: CommandDis
     if (!interaction.isChatInputCommand()) return;
     await interaction.deferReply();
     const member = interaction.guild ? await interaction.guild.members.fetch(interaction.user.id).catch(() => null) : null;
+    const args = interaction.options.data.flatMap((option) =>
+      option.options ? [option.name, ...option.options.map((child) => String(child.value ?? ""))] : [String(option.value ?? "")]);
     const context: CommandContext = {
-      client, guildId: interaction.guildId, userId: interaction.user.id, member,
-      args: interaction.options.data.map((option) => String(option.value ?? "")),
+      client, guildId: interaction.guildId, userId: interaction.user.id, member, args,
       reply: async (content) => interaction.editReply(content),
       replyEmbed: async (embed, components) => interaction.editReply({ embeds: [embed], components }),
     };

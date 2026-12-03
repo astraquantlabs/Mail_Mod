@@ -8,6 +8,7 @@ import { buildRegistry } from "./core/build-registry";
 import { registerMessageCreate } from "./events/message-create";
 import { registerInteractionCreate } from "./events/interaction-create";
 import { registerTranslationInteractions } from "./modules/translation/interactions";
+import { registerHoneypot } from "./modules/security/honeypot";
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent,
@@ -20,6 +21,7 @@ const dispatcher = new CommandDispatcher(registry);
 registerMessageCreate(client, dispatcher);
 registerInteractionCreate(client, dispatcher);
 registerTranslationInteractions(client);
+registerHoneypot(client);
 client.once(Events.ClientReady, (ready) => logger.info({ user: ready.user.tag, guilds: ready.guilds.cache.size }, "Bot ready"));
 
 let stopping = false;
