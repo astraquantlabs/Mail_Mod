@@ -1,0 +1,20 @@
+import { ChannelType, SlashCommandBuilder } from "discord.js";
+import type { BotCommand } from "../core/command-types";
+import { setPrefix,setStaffRole,setModLogChannel,setAutomodEnabled,updateGuildConfig,getGuildSettings } from "../database/repositories/guild-settings";
+const slash=new SlashCommandBuilder().setName("setup").setDescription("Configure server features (admin only).")
+ .addSubcommand(s=>s.setName("prefix").setDescription("Set the prefix.").addStringOption(o=>o.setName("value").setDescription("1–3 characters").setMinLength(1).setMaxLength(3).setRequired(true)))
+ .addSubcommand(s=>s.setName("staff-role").setDescription("Set staff role.").addRoleOption(o=>o.setName("role").setDescription("Staff role").setRequired(true)))
+ .addSubcommand(s=>s.setName("mod-log").setDescription("Set moderation log channel.").addChannelOption(o=>o.setName("channel").setDescription("Text channel").addChannelTypes(ChannelType.GuildText).setRequired(true)))
+ .addSubcommand(s=>s.setName("automod").setDescription("Enable or disable automod.").addBooleanOption(o=>o.setName("enabled").setDescription("Enabled").setRequired(true)))
+ .addSubcommand(s=>s.setName("blocked-term").setDescription("Add a blocked term.").addStringOption(o=>o.setName("term").setDescription("Term").setMinLength(3).setMaxLength(64).setRequired(true)))
+ .addSubcommand(s=>s.setName("status").setDescription("Show configuration."));
+export const setupCommand:BotCommand={name:"setup",description:"Configure prefix, staff role, automod, and logging.",access:"admin",slash,
+ async execute(ctx){if(!ctx.guildId){await ctx.reply("Use this in a server.");return;}const [sub,...args]=ctx.args;
+ if(sub==="prefix"){const value=args.join("");if(!/^[!?.$-]{1,3}$/u.test(value)){await ctx.reply("Prefix must be 1–3 safe punctuation characters.");return;}setPrefix(ctx.guildId,value);await ctx.reply("Prefix set to "+value);return;}
+ if(sub==="staff-role"){const id=args[0]?.match(/\d{17,20}/u)?.[0];if(!id){await ctx.reply("Select a role.");return;}setStaffRole(ctx.guildId,id);await ctx.reply("Staff role configured.");return;}
+ if(sub==="mod-log"){const id=args[0]?.match(/\d{17,20}/u)?.[0];if(!id){await ctx.reply("Select a text channel.");return;}setModLogChannel(ctx.guildId,id);await ctx.reply("Moderation log configured.");return;}
+ if(sub==="automod"){const enabled=args[0]==="true";setAutomodEnabled(ctx.guildId,enabled);await ctx.reply("Automod "+(enabled?"enabled":"disabled")+".");return;}
+ if(sub==="blocked-term"){const term=args.join(" ").trim();if(term.length<3||term.length>64){await ctx.reply("Blocked terms must be 3–64 characters.");return;}const old=Array.isArray(getGuildSettings(ctx.guildId).config.blockedTerms)?getGuildSettings(ctx.guildId).config.blockedTerms as string[]:[];updateGuildConfig(ctx.guildId,{blockedTerms:[...new Set([...old,term])]});await ctx.reply("Blocked term added. Review false-positive risk before enabling broadly.");return;}
+ const settings=getGuildSettings(ctx.guildId);await ctx.reply("Prefix: "+settings.prefix+"\nAutomod: "+settings.automodEnabled+"\nStaff role: "+(settings.staffRoleId??"not set")+"\nMod log: "+(settings.modLogChannelId??"not set")+"\nModmail category: "+(settings.modmailCategoryId??"not set"));
+ }
+};
