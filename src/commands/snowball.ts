@@ -2,6 +2,7 @@ import { SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../core/command-types";
 import { collectSnowballs, getSnowballStats, recordThrow, purchaseUpgrade, setSnowballOptOut, snowballLeaderboard } from "../modules/snowball/repository";
 import { calculateHitChance, rollSnowballHit, SNOWBALL_UPGRADES } from "../modules/snowball/engine";
+import { pickSnowballMessage } from "../modules/snowball/messages";
 
 const slash = new SlashCommandBuilder().setName("snowball").setDescription("Collect, throw, and upgrade snowballs.")
   .addSubcommand(s => s.setName("collect").setDescription("Collect snowballs."))
@@ -26,7 +27,7 @@ export const snowballCommand: BotCommand = {
           result.reason === "capacity" ? "Your snowball pockets are full." : "You opted out of Snowball.");
         return;
       }
-      await ctx.reply("Collected " + result.amount + " snowballs. Inventory: " + result.snowballs + ".");
+      await ctx.reply(pickSnowballMessage("collect") + " Collected " + result.amount + " snowballs. Inventory: " + result.snowballs + ".");
       return;
     }
     if (sub === "stats") {
@@ -52,7 +53,7 @@ export const snowballCommand: BotCommand = {
           result === "attacker_opted_out" ? "You opted out of Snowball." : "You need at least one snowball.");
         return;
       }
-      await ctx.reply(hit ? "Direct hit! You earned one coin." : "The snowball missed.");
+      await ctx.reply(pickSnowballMessage(hit ? "hit" : "miss") + (hit ? " You earned one coin." : ""));
       return;
     }
     if (sub === "upgrade" && arg && Object.hasOwn(SNOWBALL_UPGRADES, arg)) {
