@@ -61,6 +61,7 @@ async function openTicketForGuild(
     await message.reply("The configured modmail category is unavailable. Contact server staff."); return;
   }
   let staffRoleId: string | null = null;
+  if (!settings.staffRoleId) { await message.reply("Modmail is not ready. An administrator must configure a staff role with !setup staff-role first."); return; }
   if (settings.staffRoleId) {
     const staffRole = await guild.roles.fetch(settings.staffRoleId).catch(() => null);
     if (!staffRole) { await message.reply("The configured staff role no longer exists. Ask an administrator to update modmail settings."); return; }
@@ -98,6 +99,10 @@ async function openTicketForGuild(
       { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
       { id: me.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
       ...(staffRoleId ? [{ id: staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }] : []),
+      ...guild.roles.cache
+        .filter((role) => role.id !== guild.roles.everyone.id && role.id !== staffRoleId &&
+          (role.permissions.has(PermissionFlagsBits.Administrator) || role.permissions.has(PermissionFlagsBits.ManageGuild)))
+        .map((role) => ({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
     ],
   }).catch((error: unknown) => {
     logger.error({ err: error, guildId, userId: message.author.id }, "Could not create modmail channel");
