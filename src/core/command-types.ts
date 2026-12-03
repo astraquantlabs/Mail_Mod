@@ -1,11 +1,20 @@
-import type { Client, GuildMember } from "discord.js";
-import type { SlashCommandBuilder } from "discord.js";
+import type { Client, GuildMember, EmbedBuilder, ActionRowBuilder, AnyComponentBuilder, SlashCommandBuilder } from "discord.js";
 export type AccessLevel = "public" | "staff" | "admin";
 export interface CommandContext {
-  client: Client; guildId: string | null; userId: string; member: GuildMember | null;
-  args: string[]; reply(content: string): Promise<unknown>;
+  client: Client;
+  guildId: string | null;
+  userId: string;
+  member: GuildMember | null;
+  args: string[];
+  reply(content: string): Promise<unknown>;
+  replyEmbed(embed: EmbedBuilder, components: ActionRowBuilder<AnyComponentBuilder>[]): Promise<unknown>;
 }
 export interface BotCommand {
-  name: string; description: string; aliases?: string[]; access: AccessLevel;
-  cooldownMs?: number; slash: SlashCommandBuilder; execute(context: CommandContext): Promise<void>;
+  name: string;
+  description: string;
+  aliases?: string[];
+  access: AccessLevel;
+  cooldownMs?: number;
+  slash: SlashCommandBuilder;
+  execute(context: CommandContext): Promise<void>;
 }
