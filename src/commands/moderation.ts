@@ -43,7 +43,9 @@ export const moderationCommand:BotCommand={name:"mod",description:"Warn, timeout
    const userId=parseTarget(targetValue);if(!userId){await ctx.reply("Provide a valid user ID.");return;}
    if(!ctx.member.permissions.has(PermissionFlagsBits.BanMembers)||!me.permissions.has(PermissionFlagsBits.BanMembers)){await ctx.reply("You and the bot both need Ban Members.");return;}
    const reason=(ctx.args.slice(2).join(" ")||"No reason provided").slice(0,500);
-   try{await guild.bans.remove(userId,reason);const caseId=createCase(guild.id,userId,ctx.userId,"unban",reason);await logModerationAction(ctx.client,guild.id,{action:"unban",moderatorId:ctx.userId,targetId:userId,reason,caseId});await ctx.reply("Unbanned user "+userId+". Case #"+caseId+".");}catch{await ctx.reply("Could not unban that user. Check the ID and permissions.");}return;
+   try{await guild.bans.remove(userId,reason);}catch{await ctx.reply("Could not unban that user. Check the ID and permissions.");return;}
+   try{const caseId=createCase(guild.id,userId,ctx.userId,"unban",reason);await logModerationAction(ctx.client,guild.id,{action:"unban",moderatorId:ctx.userId,targetId:userId,reason,caseId});await ctx.reply("Unbanned user "+userId+". Case #"+caseId+".");}
+   catch{await ctx.reply("The unban succeeded, but its case record could not be saved. Contact an administrator.");}return;
   }
   const targetId=parseTarget(targetValue);
   if(!targetId){await ctx.reply("Mention a valid member. Usage: !mod warn|timeout|kick|ban|cases <member> [reason]");return;}
@@ -59,7 +61,8 @@ export const moderationCommand:BotCommand={name:"mod",description:"Warn, timeout
    else if(sub==="kick"){if(!ctx.member.permissions.has(PermissionFlagsBits.KickMembers)||!me.permissions.has(PermissionFlagsBits.KickMembers)){await ctx.reply("You and the bot both need Kick Members.");return;}await target.kick(reason);}
    else if(sub==="ban"){if(!ctx.member.permissions.has(PermissionFlagsBits.BanMembers)||!me.permissions.has(PermissionFlagsBits.BanMembers)){await ctx.reply("You and the bot both need Ban Members.");return;}await guild.members.ban(targetId,{reason});}
    else{await ctx.reply("Unknown moderation action.");return;}
-   const caseId=createCase(guild.id,targetId,ctx.userId,sub,reason);await logModerationAction(ctx.client,guild.id,{action:sub,moderatorId:ctx.userId,targetId,reason,caseId});await ctx.reply("Completed "+sub+" for <@"+targetId+">. Case #"+caseId+".");
-  }catch{await ctx.reply("Discord rejected the action. Check bot permissions and role hierarchy.");}
+  }catch{await ctx.reply("Discord rejected the action. Check bot permissions and role hierarchy.");return;}
+  try{const caseId=createCase(guild.id,targetId,ctx.userId,sub,reason);await logModerationAction(ctx.client,guild.id,{action:sub,moderatorId:ctx.userId,targetId,reason,caseId});await ctx.reply("Completed "+sub+" for <@"+targetId+">. Case #"+caseId+".");}
+  catch{await ctx.reply("The moderation action succeeded, but its case record could not be saved. Contact an administrator.");}
  }
 };

@@ -2,7 +2,9 @@ import { EmbedBuilder,type Client } from "discord.js";
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 export type ModerationLogInput={action:string;moderatorId:string;targetId?:string;reason?:string;details?:string;caseId?:number};
 export async function logModerationAction(client:Client,guildId:string,input:ModerationLogInput):Promise<void>{
- const channelId=getGuildSettings(guildId).modLogChannelId;if(!channelId)return;
+ let channelId:string|null;
+ try{channelId=getGuildSettings(guildId).modLogChannelId;}catch{return;}
+ if(!channelId)return;
  const channel=await client.channels.fetch(channelId).catch(()=>null);
  if(!channel?.isTextBased()||!("send" in channel))return;
  const embed=new EmbedBuilder().setColor(0x2563EB).setTitle("Moderation: "+input.action)
