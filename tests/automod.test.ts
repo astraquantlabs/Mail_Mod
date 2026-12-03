@@ -4,8 +4,11 @@ import {detectMessage,resetDetectionState} from "../src/modules/automod/detector
 describe("automod normalization",()=>{
  test("normalizes Unicode compatibility and zero-width characters",()=>expect(normalizeForModeration("ＦＵＣＫ\u200b")).toBe("fuck"));
  test("normalizes separator evasion",()=>expect(normalizeForModeration("f#u-c_k")).toBe("f u c k"));
- test("does not match a blocked substring inside a longer innocent word",()=>{
-  resetDetectionState();const result=detectMessage({content:"classical assessment",userId:"u",guildId:"g",mentionCount:0,config:{blockedTerms:["ass"]}});
+ test("detects common separator and prefix evasion",()=>{
+  for(const content of ["hifuck","f#ck","f u c k"]){resetDetectionState();expect(detectMessage({content,userId:"u",guildId:"g",mentionCount:0,config:{blockedTerms:["fuck"]}}).some(x=>x.rule==="blocked_term")).toBe(true);}
+ });
+ test("does not match innocent words containing a configured substring",()=>{
+  resetDetectionState();const result=detectMessage({content:"class assessment Scunthorpe cocktail",userId:"u",guildId:"g",mentionCount:0,config:{blockedTerms:["ass"]}});
   expect(result.some(x=>x.rule==="blocked_term")).toBe(false);
  });
  test("detects configured exact term after obfuscation",()=>{

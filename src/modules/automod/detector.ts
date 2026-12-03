@@ -8,11 +8,19 @@ function compactRuns(normalized:string):string[]{
  for(const token of tokens){if([...token].length===1){singles+=token;}else{if(singles){runs.push(singles);singles="";}runs.push(token);}}
  if(singles)runs.push(singles);return runs;
 }
+function withinOneEdit(a:string,b:string):boolean{
+ if(Math.abs(a.length-b.length)>1)return false;
+ let i=0,j=0,diff=0;
+ while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}if(++diff>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}
+ return diff+(i<a.length?1:0)+(j<b.length?1:0)<=1;
+}
 function matchesBlockedTerm(content:string,term:string):boolean{
  const needle=normalizeForModeration(term);if(!needle)return false;
  if((" "+content+" ").includes(" "+needle+" "))return true;
  const compactNeedle=needle.replace(/\s+/gu,"");
- return compactRuns(content).some(token=>token===compactNeedle);
+ return compactRuns(content).some(token=>token===compactNeedle||
+  (compactNeedle.length>=4&&token.startsWith("hi"+compactNeedle))||
+  (compactNeedle.length>=4&&withinOneEdit(token,compactNeedle)));
 }
 export function detectMessage(input:{content:string;userId:string;guildId:string;mentionCount:number;now?:number;config?:Partial<AutomodConfig>}):Detection[]{
  const config={...DEFAULTS,...input.config},now=input.now??Date.now(),content=input.content,normalized=normalizeForModeration(content);

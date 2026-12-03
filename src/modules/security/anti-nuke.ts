@@ -18,11 +18,15 @@ async function inspect(guild:Guild,type:AuditLogEvent,targetId?:string):Promise<
  try{await guild.members.ban(actorId,{reason:"Anti-nuke: repeated destructive actions detected in a short window."});windows.delete(key);}
  catch(error){logger.warn({err:error,guildId:guild.id,actorId},"Anti-nuke could not ban suspected actor");}
  const log=settings.modLogChannelId?await guild.channels.fetch(settings.modLogChannelId).catch(()=>null):null;
- if(log?.isTextBased()&&"send" in log)await log.send({content:"Anti-nuke detected repeated destructive actions by <@"+actorId+">. Ban attempt completed; inspect audit logs.",allowedMentions:{parse:[]}}).catch(()=>undefined);
+ if(log?.isTextBased()&&"send" in log)await log.send({content:"Anti-nuke detected repeated destructive actions by <@"+actorId+">. Discord ban request succeeded; inspect audit logs.",allowedMentions:{parse:[]}}).catch(()=>undefined);
 }
 export function registerAntiNuke(client:Client):void{
  client.on(Events.ChannelDelete,channel=>{if("guild" in channel)void inspect(channel.guild,AuditLogEvent.ChannelDelete,channel.id);});
  client.on(Events.GuildRoleDelete,role=>void inspect(role.guild,AuditLogEvent.RoleDelete,role.id));
  client.on(Events.GuildBanAdd,ban=>void inspect(ban.guild,AuditLogEvent.MemberBanAdd,ban.user.id));
- client.on(Events.WebhooksUpdate,channel=>{if("guild" in channel)void inspect(channel.guild,AuditLogEvent.WebhookCreate);});
+ client.on(Events.WebhooksUpdate,channel=>{
+  if(!("guild" in channel))return;
+  void inspect(channel.guild,AuditLogEvent.WebhookCreate);
+  void inspect(channel.guild,AuditLogEvent.WebhookDelete);
+ });
 }
