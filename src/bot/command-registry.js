@@ -1,4 +1,4 @@
-const COMMAND_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/u;\nconst COMMAND_ACCESS = new Set(['member', 'staff', 'manager', 'dashboard_only']);
+const COMMAND_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/u;\nconst COMMAND_ACCESS = new Set(['member', 'staff', 'manager']);
 
 export function createCommandRegistry() {
   const commands = new Map();
@@ -15,7 +15,7 @@ export function createCommandRegistry() {
     if (typeof definition.description !== 'string' || !definition.description.trim()) {
       throw new TypeError('Command description is required');
     }
-    if (!COMMAND_ACCESS.has(definition.access)) {\n      throw new TypeError('Command access must be member, staff, manager or dashboard_only');\n    }\n    if (typeof definition.execute !== 'function') {
+    if (!COMMAND_ACCESS.has(definition.access)) {\n      throw new TypeError('Command access must be member, staff or manager');\n    }\n    if (typeof definition.execute !== 'function') {
       throw new TypeError('Command execute handler is required');
     }
     const aliases = definition.aliases ?? [];
