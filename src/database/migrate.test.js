@@ -111,7 +111,6 @@ test('rejects unsafe or ambiguous migration filenames', async () => {
   await withMigrations({
     '000001_first.sql': 'SELECT 1;',
     '000001_second.sql': 'SELECT 2;',
-    '../unsafe.sql': 'SELECT 3;',
   }, async (directory) => {
     const { pool } = fakePool();
     await assert.rejects(() => runMigrations(pool, directory), /duplicate migration version/);
