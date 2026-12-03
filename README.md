@@ -44,13 +44,13 @@ The shared command registry supports slash commands, the configured prefix (defa
 
 This repository is an actively developed baseline, not a fully hardened, production-certified moderation suite.
 
-- Automod currently uses configurable blocked terms and local heuristics. It does **not** ship a 500+ multilingual wordlist, AI moderation, image moderation, or external URL reputation integration. Test custom rules in a staging server first.
+- Automod currently uses configurable blocked terms, Unicode/evasion normalization, behaviour heuristics, invite checks, and local URL-risk heuristics (lookalike domains, IP literals, URL credentials, punycode, and shorteners). It does **not** ship a 500+ multilingual wordlist, AI moderation, image moderation, or an external URL reputation provider. Test custom rules in a staging server first.
 - Anti-nuke can attribute and respond to monitored audit-log events, but it cannot restore deleted channels/roles or guarantee prevention. Without View Audit Log, protection is degraded. Trusted-admin configuration is critical to reduce false positives.
 - Games use bounded in-memory sessions. Active games are lost on restart; PvP challenges, interactive game buttons, and persistent game leaderboards are not implemented yet.
-- Modmail currently forwards attachment URLs and displays text transcripts; ticket reopen/block workflows, inactivity automation, snippets, search, HTML transcript export, and retention pruning are not implemented yet.
+- Modmail currently supports ticket reopen/close, block/unblock, search, priority, claim, internal notes, attachment URL forwarding, and text transcript export. Inactivity warnings/auto-close, saved snippets, feedback collection, HTML transcript export, and retention pruning are not implemented yet.
 - Snowball data is persistent, but its game economy still needs balancing and concurrency/staging load tests.
 - MyMemory is a third-party service. Selected eligible embed text is sent to it; provider quotas and availability are outside this bot's control.
-- HONEY 🍯POT permanent bans are intentionally strict and irreversible through the bot. Do not configure it in an ordinary channel. Discord cannot ban the guild owner; hierarchy and missing permissions can also block a ban.
+- HONEY 🍯POT bans are intentionally strict and are not automatically reversible; authorized staff can still use the moderation unban command. Do not configure it in an ordinary channel. Discord cannot ban the guild owner; hierarchy and missing permissions can also block a ban.
 
 ## Configuration commands
 
