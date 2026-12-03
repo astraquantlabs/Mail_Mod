@@ -38,7 +38,7 @@ export function createCommandAuthorizer({ policyStore, memberResolver, logger })
   const resolveMember =
     memberResolver ??
     (async ({ guild, member, userId }) => {
-      if (member?.user?.id === userId) return member;
+      if (\n        member?.user?.id === userId &&\n        member.guild?.id === guildId &&\n        typeof member.roles?.cache?.has === 'function' &&\n        typeof member.permissions?.has === 'function'\n      ) return member;
       if (typeof guild?.members?.fetch === 'function') return guild.members.fetch(userId);
       return null;
     });
@@ -75,7 +75,7 @@ export function createCommandAuthorizer({ policyStore, memberResolver, logger })
       if (
         !resolvedMember ||
         resolvedMember.user?.id !== userId ||
-        (resolvedMember.guild?.id && resolvedMember.guild.id !== guildId)
+        resolvedMember.guild?.id !== guildId ||\n        typeof resolvedMember.roles?.cache?.has !== 'function' ||\n        typeof resolvedMember.permissions?.has !== 'function'
       ) {
         return denied('member_mismatch');
       }
