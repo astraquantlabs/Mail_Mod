@@ -16,7 +16,7 @@
     "format": "prettier --write \"src/**/*.{ts,js,json}\" \"scripts/**/*.{js,mjs,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,js,json}\" \"scripts/**/*.{js,mjs,json}\"",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
+    "start": "node src/bot/shard-manager.js",
     "dev": "tsx watch src/main.ts",
     "test:legacy": "tsx --test $(find src -name '*.test.ts' -print)",
     "test:all": "npm run test && npm run test:legacy",
