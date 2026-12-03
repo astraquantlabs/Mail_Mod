@@ -3,6 +3,7 @@ import { reserveTranslationUsage,releaseTranslationUsage } from "../../database/
 import type { LanguageCode } from "../../database/repositories/user-preferences";
 type CacheEntry={value:string;expiresAt:number};
 type ProviderResponse={responseStatus?:number;responseData?:{translatedText?:string}};
+type FetchLike=(input:RequestInfo|URL,init?:RequestInit)=>Promise<Response>;
 const cache=new Map<string,CacheEntry>();
 const CACHE_LIMIT=500,CACHE_TTL_MS=60*60*1000,MAX_TEXT_LENGTH=800,PROVIDER_INTERVAL_MS=1_000;
 let nextProviderRequestAt=0;
@@ -14,7 +15,7 @@ function readCache(key:string):string|undefined{
 function writeCache(key:string,value:string):void{
  cache.delete(key);if(cache.size>=CACHE_LIMIT){const oldest=cache.keys().next().value as string|undefined;if(oldest)cache.delete(oldest);}cache.set(key,{value,expiresAt:Date.now()+CACHE_TTL_MS});
 }
-export async function translateText(userId:string,input:string,target:LanguageCode,request:typeof fetch=fetch):Promise<string>{
+export async function translateText(userId:string,input:string,target:LanguageCode,request:FetchLike=fetch):Promise<string>{
  const text=input.trim();if(!text)throw new TranslationError("There is no text to translate.");
  if(text.length>MAX_TEXT_LENGTH)throw new TranslationError("This text is too long to translate (800 characters maximum).");
  if(target==="en")return text;
