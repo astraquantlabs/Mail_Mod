@@ -1,11 +1,11 @@
-import { Events, type Client } from "discord.js";
+import { Events,type Client } from "discord.js";\nimport { logger } from "../../core/logger";
 import { getLanguage, setLanguage } from "../../database/repositories/user-preferences";
 import { isLanguageCode } from "./languages";
 import { getTranslationSource } from "./components";
 import { translateText, TranslationError } from "./service";
 
 export function registerTranslationInteractions(client: Client): void {
-  client.on(Events.InteractionCreate, async (interaction) => {
+  client.on(Events.InteractionCreate,interaction=>{\n    void (async()=>{
     const isLanguageSelect = interaction.isStringSelectMenu() && interaction.customId.startsWith("tr:language:");
     const isPreferredButton = interaction.isButton() && interaction.customId.startsWith("tr:preferred:");
     if (!isLanguageSelect && !isPreferredButton) return;

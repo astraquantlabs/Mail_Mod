@@ -22,7 +22,7 @@ async function openTicketForGuild(client:Client,message:Message,guildId:string,c
  storeTicketMessage(ticketId,message.author.id,"inbound",[content,...attachments].join("\n"));await sendModmailLog(client,guild.id,"Modmail ticket #"+ticketId+" opened for user "+message.author.id+" in <#"+channel.id+">.");await message.reply("Your modmail ticket #"+ticketId+" has been opened. Staff will reply here.");
 }
 export function registerModmail(client:Client):void{
- client.on(Events.MessageCreate,async(message:Message)=>{
+ client.on(Events.MessageCreate,async(message:Message)=>{\n  try{
   if(message.author.bot)return;
   if(!message.guild){
    try{const available=client.guilds.cache.filter(guild=>Boolean(getGuildSettings(guild.id).modmailCategoryId)&&!isModmailBlocked(guild.id,message.author.id));if(available.size===0){await message.reply("Modmail is not configured or available to you in any server.");return;}
