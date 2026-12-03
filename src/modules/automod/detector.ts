@@ -49,8 +49,13 @@ export function detectMessage(input:{
  // Require a long consecutive mark run so ordinary diacritics in multilingual text are not punished.
  if(combiningMarks>config.combiningMarkLimit&&maxMarkRun>=6)
   findings.push({rule:"zalgo_text",score:60,reason:"Excessive consecutive combining marks may be used to disrupt readability."});
- const invisibleCount=(content.match(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/gu)??[]).length;
- if(invisibleCount>config.invisibleCharLimit)findings.push({rule:"invisible_text",score:55,reason:"Excessive invisible or directional control characters."});
+ let invisibleCount=0,currentInvisibleRun=0,maxInvisibleRun=0;
+ for(const char of content){
+  if(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/u.test(char)){invisibleCount++;currentInvisibleRun++;maxInvisibleRun=Math.max(maxInvisibleRun,currentInvisibleRun);}
+  else currentInvisibleRun=0;
+ }
+ if(invisibleCount>config.invisibleCharLimit&&(maxInvisibleRun>=3||invisibleCount>=8))
+  findings.push({rule:"invisible_text",score:55,reason:"Excessive invisible or directional control characters."});
  const key=input.guildId+":"+input.userId,previous=recent.get(key);
  if(previous&&now-previous.at<=config.duplicateWindowMs&&previous.text===normalized&&normalized.length>=8){
   if(input.channelId&&previous.channelId&&input.channelId!==previous.channelId&&now-previous.at<=config.crossChannelWindowMs)
