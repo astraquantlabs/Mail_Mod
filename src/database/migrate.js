@@ -137,7 +137,7 @@ export async function runMigrations(pool, directory) {
         cleanupError = unlockError;
       }
     }
-    client.release();
+    client.release(cleanupError);
     if (!primaryError && cleanupError) throw cleanupError;
   }
 }
