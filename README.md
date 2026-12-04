@@ -62,7 +62,7 @@ For hosts that support Docker but do not expose startup-command settings:
 
 1. Copy `.env.example` to `.env` and set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID`.
 2. Run `docker compose up -d --build` from the repository root.
-3. Keep the `data/` directory on persistent storage.
+3. Keep the Docker volume `bot-data` persistent; for direct panel deployments, preserve the `data/` directory.
 
 Docker installs production dependencies during image build and starts the bot with the correct entry point. Do not commit `.env`.
 
