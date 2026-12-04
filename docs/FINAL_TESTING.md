@@ -75,7 +75,7 @@ bun run start
 
 - Test PyPI, Stack Overflow, GitHub repository/issue/PR, Unicode character, and Discord snowflake commands.
 - Test translation buttons and each supported language. Confirm English remains the default and modmail is excluded.
-- Test RPS, Tic-Tac-Toe, Connect Four, trivia, Hangman, Wordle, Minesweeper, and non-monetary Blackjack. Confirm expired sessions are cleaned up.
+- Test RPS, Tic-Tac-Toe, Connect Four, trivia, Hangman, Wordle, Minesweeper, and non-monetary Blackjack.\n- Use two test accounts to challenge/accept/decline Tic-Tac-Toe PvP; verify only the challenged account can accept, only the active player can move, and results appear in `!game leaderboard` / `/game leaderboard`.\n- Confirm expired sessions are cleaned up and remember active games are lost on restart.
 - Test Snowball collection cooldown, capacity, throws, opt-out, upgrades, stats, and leaderboard. Do not treat unit tests as proof of concurrency/load safety.
 
 ## 8. Current implementation limits
@@ -84,8 +84,8 @@ The repository is **not yet production-certified**. The following requested capa
 
 - A vetted 500+ multilingual blocked-term seed list. OpenAI text/image moderation and Google Safe Browsing URL reputation are now optional integrations; they require API keys and must be tested with provider credentials.
 - Automatic restoration of deleted channels and roles.
-- PvP challenges, interactive game buttons, and persistent game leaderboards.
-- Snowball concurrency/load testing and economy balancing.
+- Button-driven PvP currently supports Tic-Tac-Toe only; Connect Four PvP and buttons for the single-player board games are not implemented. Game sessions remain memory-only and reset on restart. Persistent aggregate server results are implemented.
+- Multi-process Snowball contention tests, live staging load tests, and economy balancing. CI includes a 1,000-operation single-process transaction stress test; it is not a multi-process concurrency certification.
 - Live Discord end-to-end tests for permission and event behavior.
 
 GitHub Actions currently verifies TypeScript typechecking, the automated unit suite, and Biome lint. Those checks do not replace this live staging checklist.
