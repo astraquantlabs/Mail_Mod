@@ -22,3 +22,23 @@ describe("automod normalization",()=>{
  test("does not flag ordinary spaced RTL direction marks as invisible spam",()=>{resetDetectionState();const text="a\u200fb\u200fc\u200fd\u200fe";expect(detectMessage({content:text,userId:"u",guildId:"g",mentionCount:0}).some(x=>x.rule==="invisible_text")).toBe(false);});
  test("detects repeated content across channels separately from same-channel duplicates",()=>{resetDetectionState();detectMessage({content:"same useful message",userId:"u",guildId:"g",channelId:"one",mentionCount:0,now:1000});const finding=detectMessage({content:"same useful message",userId:"u",guildId:"g",channelId:"two",mentionCount:0,now:2000}).find(x=>x.rule==="cross_channel_duplicate");expect(finding).toBeDefined();expect(finding!.score).toBeLessThan(50);});
 });
+import { BUILT_IN_REVIEW_TERMS, matchesBuiltInReviewTerm } from "../src/modules/automod/wordlist";
+
+describe("multilingual candidate wordlist", () => {
+ test("ships 500+ sourced candidates across the six selected languages", () => {
+  expect(Object.keys(BUILT_IN_REVIEW_TERMS).sort()).toEqual(["en", "es", "fr", "hi", "pt", "ru"]);
+  expect(Object.values(BUILT_IN_REVIEW_TERMS).reduce((total, terms) => total + terms.length, 0)).toBeGreaterThanOrEqual(500);
+  for (const terms of Object.values(BUILT_IN_REVIEW_TERMS)) expect(terms.length).toBeGreaterThan(0);
+ });
+ test("matches exact normalized words and phrases without substring collisions", () => {
+  expect(matchesBuiltInReviewTerm(normalizeForModeration("mierda"))).toBe(true);
+  expect(matchesBuiltInReviewTerm(normalizeForModeration("va te faire foutre"))).toBe(true);
+  expect(matchesBuiltInReviewTerm(normalizeForModeration("analysis of a class project"))).toBe(false);
+ });
+ test("candidate terms are review-only and do not cross the automatic deletion threshold", () => {
+  resetDetectionState();
+  const result = detectMessage({content:"mierda",userId:"wordlist-user",guildId:"wordlist-guild",mentionCount:0});
+  const finding = result.find(item => item.rule === "candidate_profanity_review");
+  expect(finding?.score).toBeLessThan(50);
+ });
+});

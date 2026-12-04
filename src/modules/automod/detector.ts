@@ -1,4 +1,5 @@
 import { normalizeForModeration } from "./normalize";
+import { matchesBuiltInReviewTerm } from "./wordlist";
 import { detectSuspiciousLinks } from "./links";
 export type Detection={rule:string;score:number;reason:string};
 export type AutomodConfig={
@@ -35,6 +36,7 @@ export function detectMessage(input:{
  const config={...DEFAULTS,...input.config},now=input.now??Date.now(),content=input.content;
  const normalized=normalizeForModeration(content),findings:Detection[]=[];
  if(config.blockedTerms.some(term=>matchesBlockedTerm(normalized,term)))findings.push({rule:"blocked_term",score:90,reason:"A configured blocked term matched."});
+ if(matchesBuiltInReviewTerm(normalized))findings.push({rule:"candidate_profanity_review",score:35,reason:"A community-sourced candidate term matched; review only, never auto-punish."});
  findings.push(...detectSuspiciousLinks(content,config.inviteProtection));
  if(input.mentionCount>config.mentionLimit)findings.push({rule:"mass_mentions",score:80,reason:"Mention limit exceeded."});
  const letters=[...content].filter(char=>/\p{L}/u.test(char)),upper=letters.filter(char=>char===char.toUpperCase()&&char!==char.toLowerCase()).length;
