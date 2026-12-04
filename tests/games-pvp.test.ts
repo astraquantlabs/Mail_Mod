@@ -31,7 +31,12 @@ describe("Tic-Tac-Toe PvP challenge state", () => {
   const declined = applyPvpAction(challenge.id, "guild", "bob", { type: "decline" }, 102);
   expect(declined.view?.status).toBe("declined");
  });
- test("rejects buttons copied into a different server", () => {\n  clearPvpSessions();\n  const challenge = createPvpChallenge("guild-a", "alice", "bob", 100);\n  expect(applyPvpAction(challenge.id, "guild-b", "bob", { type: "accept" }, 101).ok).toBe(false);\n });\n test("challenge expires and cannot be accepted later", () => {
+ test("rejects buttons copied into a different server", () => {
+  clearPvpSessions();
+  const challenge = createPvpChallenge("guild-a", "alice", "bob", 100);
+  expect(applyPvpAction(challenge.id, "guild-b", "bob", { type: "accept" }, 101).ok).toBe(false);
+ });
+ test("challenge expires and cannot be accepted later", () => {
   clearPvpSessions();
   const challenge = createPvpChallenge("guild", "alice", "bob", 100);
   expect(applyPvpAction(challenge.id, "guild", "bob", { type: "accept" }, 100 + 2 * 60_000 + 1).ok).toBe(false);

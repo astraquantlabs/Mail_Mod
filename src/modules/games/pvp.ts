@@ -47,7 +47,8 @@ export function createPvpChallenge(guildId: string, challengerId: string, oppone
 export function applyPvpAction(id: string, guildId: string, userId: string, action: PvpAction, now = Date.now()): PvpActionResult {
  prune(now);
  const session = sessions.get(id);
- if (!session) return { ok: false, message: "This challenge or game has expired." };\n if (session.guildId !== guildId) return { ok: false, message: "This game belongs to another server." };
+ if (!session) return { ok: false, message: "This challenge or game has expired." };
+ if (session.guildId !== guildId) return { ok: false, message: "This game belongs to another server." };
  if (session.status === "pending") {
   if (action.type === "move") return { ok: false, message: "Accept the challenge before moving." };
   if (userId !== session.opponentId) return { ok: false, message: "Only the challenged member can respond." };
