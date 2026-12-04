@@ -17,8 +17,8 @@ function isBoardSession(value: unknown): value is BoardSession {
     session.board.every(row => Array.isArray(row) && row.length === 7 && row.every(cell => cell === null || cell === "R" || cell === "Y"));
   return false;
 }
-function persistSession(id: string, guildId: string, userId: string, session: BoardSession): void {
-  saveGameSession({ sessionId:id, guildId, userId, kind:session.kind, state:session, expiresAt:session.expiresAt });
+function persistSession(id: string, guildId: string, userId: string, session: BoardSession, now: number): void {
+  saveGameSession({ sessionId:id, guildId, userId, kind:session.kind, state:session, expiresAt:session.expiresAt }, now);
 }
 function removeSession(id: string): void { sessions.delete(id); deleteGameSession(id); }
 for (const stored of listGameSessions(SESSION_KINDS)) {
@@ -64,7 +64,7 @@ export function startBoardGame(
   if (kind === "tictactoe") {
     const board = Array<string | null>(9).fill(null);
     sessions.set(key(guildId, userId), { kind, board, expiresAt: now + SESSION_TTL });
-  persistSession(key(guildId, userId), guildId, userId, sessions.get(key(guildId, userId))!);
+  persistSession(key(guildId, userId), guildId, userId, sessions.get(key(guildId, userId))!, now);
     persistSession(key(guildId, userId), guildId, userId, sessions.get(key(guildId, userId))!);
     return "Tic-Tac-Toe started. You are X; the bot is O. Make a move with !game move <1-9>." + renderTicTacToe(board);
   }
@@ -112,7 +112,7 @@ export function moveBoardGame(
       removeSession(id);
       return finish("Draw!\n" + renderTicTacToe(session.board));
     }
-    persistSession(id, guildId, userId, session);
+    persistSession(id, guildId, userId, session, now);
     return "Your turn.\n" + renderTicTacToe(session.board);
   }
 
