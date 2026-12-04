@@ -26,7 +26,7 @@ export function createGameSessionRepository(database: Database) {
   })();
  }
  function get(sessionId: string, now = Date.now()): StoredGameSession | null {
-  const row = database.query<SessionRow,"[string]">("SELECT * FROM game_sessions WHERE session_id=?").get(sessionId);
+  const row = database.query<SessionRow,[string]>("SELECT * FROM game_sessions WHERE session_id=?").get(sessionId);
   if (!row) return null;
   if (row.expires_at <= now) { remove(sessionId); return null; }
   const decoded = decode(row);
@@ -35,11 +35,13 @@ export function createGameSessionRepository(database: Database) {
  }
  function list(kinds?: readonly GameSessionKind[], now = Date.now()): StoredGameSession[] {
   database.query("DELETE FROM game_sessions WHERE expires_at<=?").run(now);
-  const rows = kinds?.length
-   ? database.query<SessionRow,"string[]">("SELECT * FROM game_sessions WHERE kind IN ("+kinds.map(()=>"?").join(",")+") AND expires_at>?").all(...kinds,now)
-   : database.query<SessionRow,"[number]">("SELECT * FROM game_sessions WHERE expires_at>?").all(now);
+  const rows = database.query<SessionRow,[number]>("SELECT * FROM game_sessions WHERE expires_at>?").all(now);
   const valid: StoredGameSession[] = [];
-  for (const row of rows) { const decoded=decode(row); if (decoded) valid.push(decoded); else remove(row.session_id); }
+  for (const row of rows) {
+   const decoded=decode(row);
+   if (decoded && (!kinds?.length || kinds.includes(decoded.kind))) valid.push(decoded);
+   else if (!decoded) remove(row.session_id);
+  }
   return valid;
  }
  function remove(sessionId: string): void { database.query("DELETE FROM game_sessions WHERE session_id=?").run(sessionId); }
