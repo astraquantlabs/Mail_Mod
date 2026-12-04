@@ -68,13 +68,13 @@ Recommended panel values when the fields are available:
 - Main file: `src/index.ts`
 - Working directory: `/home/container`
 - Install/dependency command: `bash scripts/install.sh`
-- Startup command (if editable): `bash scripts/start.sh`
+- Startup script (only if the host allows it): `bash scripts/start.sh`
 
 ### When the startup command cannot be edited
 
-A locked startup command is not inherently a problem. The host must still install dependencies before starting the application, either through its built-in install/build step or through a fixed command that already runs `bun install`.
+A locked startup command works only if the host's existing command already installs dependencies, or the host provides a separate install/build step. The repository cannot override an immutable host command.
 
-For example, this fixed command works without editing it, provided the repository root is `/home/container`:
+For example, the following fixed command works without editing it when the project root and current working directory are both `/home/container`:
 
 ~~~bash
 if [[ -d .git ]] && [[ 1 == "1" ]]; then git pull; fi
@@ -82,11 +82,11 @@ if [ -f /home/container/package.json ]; then bun install; fi
 bun run src/index.ts
 ~~~
 
-The `package.json` check is absolute, but `bun install` runs in the current working directory. Therefore the panel's working directory must also be `/home/container`. Both conditions matter.
+The package check uses an absolute path, but `bun install` and `bun run` use the current working directory. Set the panel's working directory to the folder containing `package.json`. Keep `package.json`, `src/index.ts`, and `node_modules/` in that same project root.
 
-If the host's immutable command is only `bun run src/index.ts`, and the host has no separate install/build step or automatic dependency installation, the bot cannot repair missing dependencies from inside `src/index.ts`: Bun resolves static imports before executing that file. Choose a host/runtime with a dependency-install step or use Docker where supported. Do not work around this by installing packages globally.
+If the host's fixed command only runs `bun run src/index.ts`, with no install/build step and no automatic dependency installation, this repository cannot install missing dependencies from inside `src/index.ts`. Bun resolves its static imports before executing the entry point. Use a host that provides dependency installation or supports the Docker deployment below.
 
-Avoid blindly running `git pull` on every restart in production. Pin a reviewed release/commit where the host allows it; automatic pulls can introduce unreviewed changes during a restart.
+Do not blindly run `git pull` on every production restart if the host allows you to change that behavior. Automatic pulls can introduce unreviewed code during a restart.
 
 ## 5. Docker deployment (no panel startup command required)
 
