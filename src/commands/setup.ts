@@ -1,77 +1,158 @@
-import { ChannelType,SlashCommandBuilder } from "discord.js";
+import {
+  ActionRowBuilder, ChannelSelectMenuBuilder, ChannelType, ComponentType,
+  ButtonBuilder, ButtonStyle, RoleSelectMenuBuilder, SlashCommandBuilder,
+  type ButtonInteraction, type Message, type RoleSelectMenuInteraction, type ChannelSelectMenuInteraction,
+} from "discord.js";
 import type { BotCommand } from "../core/command-types";
 import { validateStaffRoleSelection } from "../modules/modmail/access-policy";
-import { setPrefix,setStaffRole,setModLogChannel,setModmailLogChannel,setAutomodEnabled,updateGuildConfig,getGuildSettings } from "../database/repositories/guild-settings";
-import { getStringConfigList } from "../modules/automod/exemptions";
-import { normalizeForModeration } from "../modules/automod/normalize";
-function extractId(value:string|undefined):string|null{return value?.match(/\d{17,20}/u)?.[0]??null;}
-function updateConfigList(guildId:string,key:string,value:string,add:boolean):void{
- const current=getStringConfigList(getGuildSettings(guildId).config,key);
- const next=add?[...new Set([...current,value])]:current.filter(item=>item!==value);
- updateGuildConfig(guildId,{[key]:next});
+import {
+  getGuildSettings, setStaffRole, setModmailCategory, setModmailLogChannel,
+  setModLogChannel, setHoneypotChannel, updateGuildConfig,
+} from "../database/repositories/guild-settings";
+import { infoEmbed, successEmbed, errorEmbed } from "../embeds";
+
+type Setting = "staff-role" | "modmail-category" | "transcripts" | "subscribable-roles" |
+  "mod-log" | "message-log" | "bait-channel" | "trusted-role" | "welcome-channel";
+
+const labels: Array<{ id: Setting; label: string; kind: "role" | "channel" | "roles" | "category" }> = [
+  { id: "staff-role", label: "Staff role", kind: "role" },
+  { id: "modmail-category", label: "Modmail category", kind: "category" },
+  { id: "transcripts", label: "Modmail transcripts", kind: "channel" },
+  { id: "subscribable-roles", label: "Subscribable roles", kind: "roles" },
+  { id: "mod-log", label: "Mod-log", kind: "channel" },
+  { id: "message-log", label: "Message log", kind: "channel" },
+  { id: "bait-channel", label: "Bait channel", kind: "channel" },
+  { id: "trusted-role", label: "Trusted role", kind: "role" },
+  { id: "welcome-channel", label: "Welcome channel", kind: "channel" },
+];
+
+function configuredValue(id: Setting, guildId: string): string {
+  const settings = getGuildSettings(guildId);
+  const config = settings.config;
+  const value = id === "staff-role" ? settings.staffRoleId :
+    id === "modmail-category" ? settings.modmailCategoryId :
+    id === "transcripts" ? settings.modmailLogChannelId :
+    id === "mod-log" ? settings.modLogChannelId :
+    id === "bait-channel" ? settings.honeypotChannelId :
+    id === "subscribable-roles" ? config.subscribableRoleIds :
+    id === "message-log" ? config.messageLogChannelId :
+    id === "trusted-role" ? config.trustedRoleId : config.welcomeChannelId;
+  if (Array.isArray(value)) return value.length ? value.map(item => "<@&" + String(item) + ">").join(" ") : "not set";
+  if (typeof value !== "string" || !value) return "not set";
+  return id === "staff-role" || id === "subscribable-roles" || id === "trusted-role"
+    ? "<@&" + value + ">" : (id === "modmail-category" ? "<#" + value + ">" : "<#" + value + ">");
 }
-const slash=new SlashCommandBuilder().setName("setup").setDescription("Configure server features (admin only).")
- .addSubcommand(s=>s.setName("prefix").setDescription("Set the prefix.").addStringOption(o=>o.setName("value").setDescription("1–3 characters").setMinLength(1).setMaxLength(3).setRequired(true)))
- .addSubcommand(s=>s.setName("staff-role").setDescription("Set staff role.").addRoleOption(o=>o.setName("role").setDescription("Staff role").setRequired(true)))
- .addSubcommand(s=>s.setName("mod-log").setDescription("Set moderation log channel.").addChannelOption(o=>o.setName("channel").setDescription("Text channel").addChannelTypes(ChannelType.GuildText).setRequired(true)))
- .addSubcommand(s=>s.setName("modmail-log").setDescription("Set the modmail audit channel.").addChannelOption(o=>o.setName("channel").setDescription("Text channel").addChannelTypes(ChannelType.GuildText).setRequired(true)))
- .addSubcommand(s=>s.setName("automod").setDescription("Enable or disable automod.").addBooleanOption(o=>o.setName("enabled").setDescription("Enabled").setRequired(true)))
- .addSubcommand(s=>s.setName("blocked-term").setDescription("Add a blocked term.").addStringOption(o=>o.setName("term").setDescription("Term").setMinLength(3).setMaxLength(64).setRequired(true)))
- .addSubcommand(s=>s.setName("remove-blocked-term").setDescription("Remove a blocked term.").addStringOption(o=>o.setName("term").setDescription("Term").setMinLength(3).setMaxLength(64).setRequired(true)))
- .addSubcommand(s=>s.setName("list-blocked-terms").setDescription("List configured blocked terms."))
- .addSubcommand(s=>s.setName("automod-allow-channel").setDescription("Exempt a channel from automod.").addChannelOption(o=>o.setName("channel").setDescription("Exempt channel").addChannelTypes(ChannelType.GuildText).setRequired(true)))
- .addSubcommand(s=>s.setName("automod-remove-channel").setDescription("Remove a channel automod exemption.").addChannelOption(o=>o.setName("channel").setDescription("Channel").addChannelTypes(ChannelType.GuildText).setRequired(true)))
- .addSubcommand(s=>s.setName("automod-allow-role").setDescription("Exempt a role from automod.").addRoleOption(o=>o.setName("role").setDescription("Exempt role").setRequired(true)))
- .addSubcommand(s=>s.setName("automod-remove-role").setDescription("Remove a role automod exemption.").addRoleOption(o=>o.setName("role").setDescription("Role").setRequired(true)))
- .addSubcommand(s=>s.setName("status").setDescription("Show configuration."));
-export const setupCommand:BotCommand={name:"setup",description:"Configure prefix, staff role, automod, exemptions, blocked terms, and logging.",access:"admin",slash,
- async execute(ctx){
-  if(!ctx.guildId){await ctx.reply("Use this in a server.");return;}
-  const[sub,...args]=ctx.args;
-  const guild=ctx.client.guilds.cache.get(ctx.guildId);
-  if(sub==="automod-allow-channel"||sub==="automod-remove-channel"){
-   const id=extractId(args[0]);if(!id){await ctx.reply("Choose a text channel in this server.");return;}
-   if(sub==="automod-allow-channel"){
-    const channel=guild?await guild.channels.fetch(id).catch(()=>null):null;
-    if(!channel||channel.type!==ChannelType.GuildText){await ctx.reply("Choose a text channel in this server.");return;}
-    updateConfigList(ctx.guildId,"automodAllowedChannels",id,true);await ctx.reply("Automod exemption added for "+channel.toString()+".");return;
-   }
-   updateConfigList(ctx.guildId,"automodAllowedChannels",id,false);await ctx.reply("Automod channel exemption removed for <#"+id+">.");return;
+
+function setupEmbed(guildId: string) {
+  const settings = labels.map(item => ({ name: item.label, value: configuredValue(item.id, guildId), inline: false }));
+  return infoEmbed("Set up Python D.S staff access for Modmail")
+    .addFields(settings);
+}
+
+function settingButtons(): ActionRowBuilder<ButtonBuilder>[] {
+  const rows: ActionRowBuilder<ButtonBuilder>[] = [];
+  for (let i = 0; i < labels.length; i += 5) {
+    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(labels.slice(i, i + 5).map(item =>
+      new ButtonBuilder().setCustomId("setup:" + item.id).setLabel(item.label).setStyle(ButtonStyle.Secondary))));
   }
-  if(sub==="automod-allow-role"||sub==="automod-remove-role"){
-   const id=extractId(args[0]);if(!id){await ctx.reply("Choose a valid role in this server.");return;}
-   if(sub==="automod-allow-role"){
-    const role=guild?await guild.roles.fetch(id).catch(()=>null):null;
-    if(!role||role.id===guild?.roles.everyone.id){await ctx.reply("Choose a valid non-everyone role in this server.");return;}
-    updateConfigList(ctx.guildId,"automodAllowedRoles",id,true);await ctx.reply("Automod exemption added for @"+role.name+".");return;
-   }
-   updateConfigList(ctx.guildId,"automodAllowedRoles",id,false);await ctx.reply("Automod role exemption removed for <@&"+id+">.");return;
+  return rows;
+}
+
+function selector(setting: typeof labels[number]) {
+  if (setting.kind === "role" || setting.kind === "roles") {
+    const menu = new RoleSelectMenuBuilder().setCustomId("setup-select:" + setting.id)
+      .setPlaceholder("Select " + setting.label.toLowerCase())
+      .setMinValues(setting.kind === "roles" ? 0 : 1)
+      .setMaxValues(setting.kind === "roles" ? 10 : 1);
+    return new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(menu);
   }
-  if(sub==="prefix"){const value=args.join("");if(!/^[!?.$-]{1,3}$/u.test(value)){await ctx.reply("Prefix must be 1–3 safe punctuation characters.");return;}setPrefix(ctx.guildId,value);await ctx.reply("Prefix set to "+value);return;}
-  if(sub==="staff-role"){
-   const id=extractId(args[0]);if(!id){await ctx.reply("Select a role.");return;}
-   const role=guild?await guild.roles.fetch(id).catch(()=>null):null;
-   const issue=validateStaffRoleSelection(role?{id:role.id,managed:role.managed}:null,guild?.roles.everyone.id??"");
-   if(issue==="missing"){await ctx.reply("That role does not exist in this server.");return;}
-   if(issue==="everyone"){await ctx.reply("The @everyone role cannot be used as the staff role. This would expose private modmail tickets.");return;}
-   if(issue==="managed"){await ctx.reply("Managed integration roles cannot be selected as the staff role.");return;}
-   setStaffRole(ctx.guildId,id);await ctx.reply("Staff role configured.");return;
+  const menu = new ChannelSelectMenuBuilder().setCustomId("setup-select:" + setting.id)
+    .setPlaceholder("Select " + setting.label.toLowerCase())
+    .setMinValues(1).setMaxValues(1);
+  if (setting.kind === "category") menu.setChannelTypes(ChannelType.GuildCategory);
+  else menu.setChannelTypes(ChannelType.GuildText);
+  return new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(menu);
+}
+
+function saveSetting(guildId: string, setting: Setting, values: string[]): void {
+  const value = values[0] ?? null;
+  if (setting === "staff-role") setStaffRole(guildId, value);
+  else if (setting === "modmail-category") setModmailCategory(guildId, value);
+  else if (setting === "transcripts") setModmailLogChannel(guildId, value);
+  else if (setting === "mod-log") setModLogChannel(guildId, value);
+  else if (setting === "bait-channel") setHoneypotChannel(guildId, value);
+  else {
+    const key = setting === "subscribable-roles" ? "subscribableRoleIds" :
+      setting === "message-log" ? "messageLogChannelId" :
+      setting === "trusted-role" ? "trustedRoleId" : "welcomeChannelId";
+    updateGuildConfig(guildId, { [key]: setting === "subscribable-roles" ? values : value });
   }
-  if(sub==="mod-log"||sub==="modmail-log"){const id=extractId(args[0]);if(!id){await ctx.reply("Select a text channel.");return;}if(sub==="mod-log")setModLogChannel(ctx.guildId,id);else setModmailLogChannel(ctx.guildId,id);await ctx.reply(sub==="mod-log"?"Moderation log configured.":"Modmail audit channel configured.");return;}
-  if(sub==="automod"){
-   if(args[0]!=="true"&&args[0]!=="false"){await ctx.reply("Usage: !setup automod true|false");return;}
-   const enabled=args[0]==="true";setAutomodEnabled(ctx.guildId,enabled);await ctx.reply("Automod "+(enabled?"enabled":"disabled")+".");return;
-  }
-  if(sub==="blocked-term"||sub==="remove-blocked-term"){
-   const term=args.join(" ").trim();if(term.length<3||term.length>64){await ctx.reply("Blocked terms must be 3–64 characters.");return;}
-   const current=getStringConfigList(getGuildSettings(ctx.guildId).config,"blockedTerms"),normalized=normalizeForModeration(term);
-   const next=sub==="blocked-term"
-    ?(current.some(item=>normalizeForModeration(item)===normalized)?current:[...current,term])
-    :current.filter(item=>normalizeForModeration(item)!==normalized);
-   updateGuildConfig(ctx.guildId,{blockedTerms:next});await ctx.reply(sub==="blocked-term"?"Blocked term added. Review false-positive risk before enabling broadly.":"Blocked term removed.");return;
-  }
-  if(sub==="list-blocked-terms"){const terms=getStringConfigList(getGuildSettings(ctx.guildId).config,"blockedTerms");await ctx.reply(terms.length?terms.slice(0,50).map((term,i)=>(i+1)+". "+term).join("\n"):"No custom blocked terms configured.");return;}
-  const settings=getGuildSettings(ctx.guildId);
-  await ctx.reply("Prefix: "+settings.prefix+"\nAutomod: "+settings.automodEnabled+"\nStaff role: "+(settings.staffRoleId??"not set")+"\nMod log: "+(settings.modLogChannelId??"not set")+"\nModmail category: "+(settings.modmailCategoryId??"not set")+"\nModmail log: "+(settings.modmailLogChannelId??"not set")+"\nAutomod channel exemptions: "+getStringConfigList(settings.config,"automodAllowedChannels").length+"\nAutomod role exemptions: "+getStringConfigList(settings.config,"automodAllowedRoles").length);
- }
+}
+
+export const setupCommand: BotCommand = {
+  name: "setup",
+  description: "Configure staff access and server channels using the interactive setup panel.",
+  category: "ServerAdmin",
+  usage: "/setup",
+  access: "admin",
+  slash: new SlashCommandBuilder().setName("setup").setDescription("Open the server setup panel."),
+  async execute(ctx) {
+    if (!ctx.guildId) {
+      await ctx.replyEmbed(errorEmbed("Server only", "Use setup inside a server."));
+      return;
+    }
+    const guild = await ctx.client.guilds.fetch(ctx.guildId);
+    const sent = await ctx.replyEmbed(setupEmbed(ctx.guildId), settingButtons()) as Message;
+    const collector = sent.createMessageComponentCollector({ time: 600_000 });
+    collector.on("collect", async interaction => {
+      if (interaction.user.id !== ctx.userId) {
+        await interaction.reply({ embeds: [errorEmbed("Not your setup panel", "Only the person who opened this panel can change these settings.")], ephemeral: true });
+        return;
+      }
+      if (interaction.isButton()) {
+        const setting = labels.find(item => interaction.customId === "setup:" + item.id);
+        if (!setting) return;
+        await interaction.reply({ embeds: [infoEmbed("Configure " + setting.label, "Choose the value using the selector below.")], components: [selector(setting)], ephemeral: true });
+        const selectionMessage = await interaction.fetchReply();
+        const selectionCollector = selectionMessage.createMessageComponentCollector({ time: 120_000, max: 1 });
+        selectionCollector.on("collect", async selection => {
+          if (selection.user.id !== ctx.userId) {
+            await selection.reply({ embeds: [errorEmbed("Not your selector", "Only the setup owner can use this selector.")], ephemeral: true });
+            return;
+          }
+          const selectedSetting = labels.find(item => selection.customId === "setup-select:" + item.id);
+          if (!selectedSetting) return;
+          let values: string[] = [];
+          if (selection.isRoleSelectMenu()) {
+            values = selection.values;
+            if (selectedSetting.id === "staff-role") {
+              const role = await guild.roles.fetch(values[0] ?? "").catch(() => null);
+              const issue = validateStaffRoleSelection(role ? { id: role.id, managed: role.managed } : null, guild.roles.everyone.id);
+              if (issue) {
+                await selection.update({ embeds: [errorEmbed("Invalid staff role", issue === "everyone" ? "@everyone cannot be used as the staff role." : issue === "managed" ? "Managed integration roles cannot be selected." : "That role no longer exists.")], components: [] });
+                return;
+              }
+            }
+          } else if (selection.isChannelSelectMenu()) {
+            values = selection.values;
+            const channel = await guild.channels.fetch(values[0] ?? "").catch(() => null);
+            if (!channel) {
+              await selection.update({ embeds: [errorEmbed("Invalid channel", "That channel is no longer available.")], components: [] });
+              return;
+            }
+          }
+          saveSetting(ctx.guildId!, selectedSetting.id, values);
+          await selection.update({ embeds: [successEmbed("Setting saved", selectedSetting.label + " updated successfully.")], components: [] });
+          await sent.edit({ embeds: [setupEmbed(ctx.guildId!)], components: settingButtons() }).catch(() => undefined);
+        });
+        selectionCollector.on("end", async (_collected, reason) => {
+          if (reason === "time") await selectionMessage.edit({ components: [] }).catch(() => undefined);
+        });
+        return;
+      }
+    });
+    collector.on("end", () => {
+      void sent.edit({ components: [] }).catch(() => undefined);
+    });
+  },
 };

@@ -9,8 +9,21 @@ import { snowballCommand } from "../commands/snowball";
 import { setupCommand } from "../commands/setup";
 import { modmailCommand } from "../commands/modmail";
 import { securityCommand } from "../commands/security";
-export function buildRegistry():CommandRegistry{
- const registry=new CommandRegistry();
- for(const command of [pingCommand,honeypotCommand,moderationCommand,programmingCommand,gamesCommand,snowballCommand,setupCommand,modmailCommand,securityCommand])registry.register(command);
- registry.register(createHelpCommand(registry));return registry;
+
+export function buildRegistry(): CommandRegistry {
+  const registry = new CommandRegistry();
+  const commands = [
+    { command: pingCommand, category: "Basic" },
+    { command: honeypotCommand, category: "AntiRaid" },
+    { command: moderationCommand, category: "Moderation" },
+    { command: programmingCommand, category: "Basic" },
+    { command: gamesCommand, category: "Fun" },
+    { command: snowballCommand, category: "Fun" },
+    { command: setupCommand, category: "ServerAdmin" },
+    { command: modmailCommand, category: "Moderation" },
+    { command: securityCommand, category: "AntiRaid" },
+  ] as const;
+  for (const item of commands) registry.register({ ...item.command, category: item.category });
+  registry.register(createHelpCommand(registry));
+  return registry;
 }
