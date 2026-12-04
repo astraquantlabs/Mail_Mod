@@ -15,10 +15,9 @@ A standalone, self-hosted Discord bot built with Bun, TypeScript, discord.js v14
 Run these commands from the repository root (the directory containing `package.json`):
 
 ~~~sh
-bun install
+bash scripts/install.sh
 cp .env.example .env
 # Edit .env and set DISCORD_TOKEN and DISCORD_APPLICATION_ID
-bun run migrate
 bun run register-commands
 bun run start
 ~~~
@@ -30,19 +29,16 @@ Database migrations also run automatically at bot startup. Run `bun run register
 Extract or clone the repository so that `package.json` and the `src/` directory are directly inside the server's working directory. Do not leave the project nested in an extra `Mail_Mod-main/` folder unless you configure that folder as the working directory.
 
 - **Main file / entry point:** `src/index.ts`
-- **Install command:** `bun install --production`
-- **Startup command:** `bun run src/index.ts`
+- **Install command:** `bash scripts/install.sh`
+- **Startup command:** `bash scripts/start.sh`
+- **Main file field (if required by the panel):** `src/index.ts`
 - **Working directory:** the repository root (often `/home/container`)
 
 If the panel provides only a combined startup command, use the equivalent below, replacing `/home/container` if the panel uses a different root:
 
 ~~~sh
 cd /home/container || exit 1
-if [ -d .git ]; then git pull --ff-only || exit 1; fi
-test -f package.json || { echo 'ERROR: package.json is missing from the project root'; exit 1; }
-test -f src/index.ts || { echo 'ERROR: src/index.ts is missing'; exit 1; }
-bun install --production || exit 1
-exec bun run src/index.ts
+bash scripts/start.sh
 ~~~
 
 Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` as panel environment variables (or provide a private `.env` in the project root). Preserve the `data/` directory and the configured SQLite database between restarts/redeployments. See [the deployment guide](docs/DEPLOYMENT.md) for troubleshooting.
