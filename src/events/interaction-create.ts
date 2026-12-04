@@ -3,10 +3,12 @@ import type { CommandContext } from "../core/command-types";
 import type { CommandDispatcher } from "../core/command-dispatcher";
 import { logger } from "../core/logger";
 import { applyPvpAction, type PvpView } from "../modules/games/pvp";
+import { recordGameResult } from "../modules/games/leaderboard";
 
 function renderPvp(view: PvpView): { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } {
  const description = view.status === "pending"
   ? "Waiting for <@" + view.opponentId + "> to accept the challenge."
+  : view.status === "declined" ? "Challenge declined."
   : view.status === "finished"
    ? (view.winner ? "Winner: <@" + view.winner + ">." : "Game ended in a draw.")
    : "Turn: <@" + view.turn + ">\nX: <@" + view.challengerId + "> | O: <@" + view.opponentId + ">";
@@ -43,6 +45,16 @@ async function handlePvpButton(interaction: import("discord.js").ButtonInteracti
  if (!result) { await interaction.reply({ content: "Unknown game action.", ephemeral: true }); return; }
  if (!result.ok) { await interaction.reply({ content: result.message, ephemeral: true }); return; }
  if (!result.view) { await interaction.update({ content: result.message, embeds: [], components: [] }); return; }
+ if (result.view.status === "finished" && interaction.guildId) {
+  if (result.view.winner) {
+   recordGameResult(interaction.guildId, result.view.winner, "all", "win");
+   const loser = result.view.winner === result.view.challengerId ? result.view.opponentId : result.view.challengerId;
+   recordGameResult(interaction.guildId, loser, "all", "loss");
+  } else {
+   recordGameResult(interaction.guildId, result.view.challengerId, "all", "draw");
+   recordGameResult(interaction.guildId, result.view.opponentId, "all", "draw");
+  }
+ }
  const rendered = renderPvp(result.view);
  await interaction.update({ content: result.message, ...rendered });
 }

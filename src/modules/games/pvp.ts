@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-export type PvpStatus = "pending" | "active" | "finished";
+export type PvpStatus = "pending" | "active" | "finished" | "declined";
 export type PvpView = {
  id: string; status: PvpStatus; challengerId: string; opponentId: string;
  board: Array<"X" | "O" | null>; turn: string | null; winner: string | null; expiresAt: number;
@@ -52,7 +52,7 @@ export function applyPvpAction(id: string, userId: string, action: PvpAction, no
   if (action.type === "move") return { ok: false, message: "Accept the challenge before moving." };
   if (userId !== session.opponentId) return { ok: false, message: "Only the challenged member can respond." };
   if (action.type === "decline") {
-   session.status = "finished"; session.expiresAt = now + 30_000;
+   session.status = "declined"; session.expiresAt = now + 30_000;
    return { ok: true, message: "Challenge declined.", view: viewOf(session) };
   }
   session.status = "active"; session.turn = session.challengerId; session.expiresAt = now + ACTIVE_TTL;
