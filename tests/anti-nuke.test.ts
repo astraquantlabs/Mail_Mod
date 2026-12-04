@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isEscalationEvent, shouldEscalate, thresholdForEvent } from "../src/modules/security/risk-policy";
+import { isEscalationEvent, riskBucketForEvent, shouldEscalate, thresholdForEvent } from "../src/modules/security/risk-policy";
 
 describe("anti-nuke risk policy", () => {
   test("monitors channel and role creation bursts", () => {
@@ -14,7 +14,7 @@ describe("anti-nuke risk policy", () => {
     expect(shouldEscalate("channel_create", 4, thresholdForEvent("channel_create", "balanced"))).toBe(false);
     expect(shouldEscalate("channel_create", 7, thresholdForEvent("channel_create", "balanced"))).toBe(true);
   });
-  test("counts destructive actions toward escalation", () => {
+  test("keeps independent event families in separate escalation buckets", () => {\n    expect(riskBucketForEvent("channel_create")).toBe("creation");\n    expect(riskBucketForEvent("role_delete")).toBe("deletion");\n    expect(riskBucketForEvent("member_ban")).toBe("member_enforcement");\n    expect(riskBucketForEvent("webhook_update")).toBe("webhooks");\n    expect(riskBucketForEvent("dangerous_role_update")).toBe("permissions");\n  });\n  test("counts destructive actions toward escalation", () => {
     expect(isEscalationEvent("channel_delete")).toBe(true);
     expect(isEscalationEvent("member_ban")).toBe(true);
     expect(isEscalationEvent("webhook_delete")).toBe(true);

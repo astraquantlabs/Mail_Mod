@@ -10,7 +10,7 @@ import {
 import { isAllowlisted, recordSecurityEvent } from "../../database/repositories/security";
 import { getGuildSettings } from "../../database/repositories/guild-settings";
 import { logger } from "../../core/logger";
-import { isEscalationEvent, shouldEscalate, thresholdForEvent, type AntiNukeRiskEvent } from "./risk-policy";
+import { isEscalationEvent, riskBucketForEvent, shouldEscalate, thresholdForEvent, type AntiNukeRiskEvent } from "./risk-policy";
 
 const windows = new Map<string, number[]>();
 const seenEntries = new Map<string, number>();
@@ -98,7 +98,7 @@ async function inspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: st
   const mode = settings.securityMode === "strict" ? "strict" : "balanced";
   const threshold = thresholdForEvent(eventType, mode);
   const windowMs = mode === "strict" ? 8_000 : 12_000;
-  const key = guild.id + ":" + actorId;
+  const bucket = riskBucketForEvent(eventType);\n  const key = guild.id + ":" + actorId + ":" + bucket;
   const recent = (windows.get(key) ?? []).filter((time) => now - time < windowMs);
   recent.push(now);
   windows.set(key, recent);
@@ -133,7 +133,7 @@ async function inspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: st
   }
 
   record(guild.id, actorId, targetId ?? "", eventType, outcome, detail);
-  await notify(guild, "Anti-nuke threshold reached for <@" + actorId + "> (" + recent.length + " destructive actions). Ban outcome: " + outcome + ". " + detail);
+  await notify(guild, "Anti-nuke threshold reached for <@" + actorId + "> (" + recent.length + " " + bucket + " events). Ban outcome: " + outcome + ". " + detail);
 }
 
 async function inspectWebhookChanges(guild: Guild): Promise<void> {
