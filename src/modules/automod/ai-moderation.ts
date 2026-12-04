@@ -14,6 +14,6 @@ export async function moderateWithOpenAI(input:{apiKey:string;text:string;images
   const payload=await response.json() as {results?:Array<{flagged?:boolean;categories?:Record<string,boolean>}>};
   const result=payload.results?.[0];if(!result?.flagged)return [];
   const categories=Object.entries(result.categories??{}).filter(([,flagged])=>flagged).map(([name])=>name).slice(0,8);
-  return [{rule:"ai_moderation",score:85,reason:"External moderation flagged: "+(categories.join(", ")||"policy category")}];
+  return [{rule:"ai_moderation",score:45,reason:"External moderation flagged: "+(categories.join(", ")||"policy category")}];
  }finally{clearTimeout(timer);}
 }
