@@ -46,16 +46,16 @@ export function createSnowballRepository(database: Database) {
     "SELECT snowballs,last_collect_at,opted_out,upgrades_json FROM snowball_stats WHERE guild_id=? AND user_id=?",
    ).get(guildId, userId);
    if (!row) throw new Error("Snowball player row disappeared during collection.");
-   if (row.opted_out) return {ok:false,reason:"opted_out",amount:0,snowballs:row.snowballs,nextAvailableAt:0};
+   if (row.opted_out) return {ok:false,reason:"opted_out",amount:0,snowballs:row.snowballs,nextAvailableAt:0} satisfies CollectResult;
    const upgrades = parseUpgrades(row.upgrades_json);
    const nextAvailableAt = row.last_collect_at + snowballCollectCooldown(upgrades.warmth ?? 0);
-   if (now < nextAvailableAt) return {ok:false,reason:"cooldown",amount:0,snowballs:row.snowballs,nextAvailableAt};
+   if (now < nextAvailableAt) return {ok:false,reason:"cooldown",amount:0,snowballs:row.snowballs,nextAvailableAt} satisfies CollectResult;
    const capacity = snowballCapacity(upgrades.pockets ?? 0);
-   if (row.snowballs >= capacity) return {ok:false,reason:"capacity",amount:0,snowballs:row.snowballs,nextAvailableAt:now+60_000};
+   if (row.snowballs >= capacity) return {ok:false,reason:"capacity",amount:0,snowballs:row.snowballs,nextAvailableAt:now+60_000} satisfies CollectResult;
    const amount = snowballCollectAmount(upgrades.shovel ?? 0, capacity - row.snowballs);
    database.query("UPDATE snowball_stats SET snowballs=snowballs+?,collected=collected+?,last_collect_at=? WHERE guild_id=? AND user_id=?")
     .run(amount, amount, now, guildId, userId);
-   return {ok:true,reason:null,amount,snowballs:row.snowballs+amount,nextAvailableAt:now+snowballCollectCooldown(upgrades.warmth ?? 0)};
+   return {ok:true,reason:null,amount,snowballs:row.snowballs+amount,nextAvailableAt:now+snowballCollectCooldown(upgrades.warmth ?? 0)} satisfies CollectResult;
   })();
  }
  function recordThrow(guildId: string, fromId: string, toId: string, hit: boolean): ThrowResult {
