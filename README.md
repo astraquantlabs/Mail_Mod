@@ -26,7 +26,7 @@ Database migrations also run automatically at bot startup. Run `bun run register
 
 ### Hosting panels, including panels with a locked startup command
 
-The repository must be deployed with its root files directly in the server working directory:
+Deploy the repository contents directly into the server working directory:
 
 ~~~text
 server-root/
@@ -37,14 +37,14 @@ server-root/
 └── data/
 ~~~
 
-Do not leave the project nested inside `Mail_Mod-main/` unless the panel's working directory is set to that nested folder. Do not upload only `src/`; `package.json` is required to install `discord.js`, `pino`, and `zod`.
+Do not leave the project nested inside `Mail_Mod-main/` unless the panel's working directory points to that nested folder. Do not upload only `src/`; `package.json` is required for the local dependencies.
 
 - **Main file / entry point:** `src/index.ts`
 - **Working directory:** the repository root (commonly `/home/container`)
 - **Separate install step, when available:** `bash scripts/install.sh`
-- **Startup script, when editable:** `bash scripts/start.sh`
+- **Startup script, only if editable:** `bash scripts/start.sh`
 
-Some hosts do not let users edit the startup command. That is supported when the host's fixed command already runs `bun install` in the project root before `bun run src/index.ts`, or when the panel has a separate dependency-install/build step. For example, this fixed command works without modification when the repository root is `/home/container`:
+A host with a locked startup command is supported when its existing command already runs `bun install` before `bun run src/index.ts`, or when the panel provides a separate dependency-install/build step. For example, this fixed command works when the project root and current working directory are both `/home/container`:
 
 ~~~sh
 if [[ -d .git ]] && [[ 1 == "1" ]]; then git pull; fi
@@ -52,9 +52,9 @@ if [ -f /home/container/package.json ]; then bun install; fi
 bun run src/index.ts
 ~~~
 
-The important condition is that `/home/container/package.json`, `/home/container/src/index.ts`, and the `node_modules/` created by `bun install` all belong to the same project root. If a host runs only `bun run src/index.ts` and provides neither a dependency-install step nor automatic dependency installation, it cannot install missing packages; that host must expose an install/build setting or support the Docker deployment below. Application code cannot fix this before imports are resolved.
+The absolute `package.json` check does not change the current working directory. The host must start in the project root so that `bun install` installs dependencies beside the same `src/` directory. If the host runs only `bun run src/index.ts` and provides neither an install/build step nor automatic dependency installation, the repository cannot install missing packages before static imports load. Use a host with a dependency-install step or Docker support instead.
 
-Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` as panel environment variables (or provide a private `.env` in the project root). Preserve the `data/` directory and the configured SQLite database between restarts/redeployments. See [the deployment guide](docs/DEPLOYMENT.md) for troubleshooting.
+Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` as panel environment variables (or provide a private `.env` file). Preserve the `data/` directory and configured SQLite database between restarts/redeployments. See [the deployment guide](docs/DEPLOYMENT.md) for troubleshooting.
 
 ### Docker deployment
 
