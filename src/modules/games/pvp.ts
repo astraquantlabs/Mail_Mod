@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 export type PvpStatus = "pending" | "active" | "finished" | "declined";
 export type PvpView = {
- id: string; status: PvpStatus; challengerId: string; opponentId: string;
+ id: string; guildId: string; status: PvpStatus; challengerId: string; opponentId: string;
  board: Array<"X" | "O" | null>; turn: string | null; winner: string | null; expiresAt: number;
 };
 type Session = PvpView;
@@ -37,17 +37,17 @@ function winner(board: PvpView["board"]): "X" | "O" | null {
 export function createPvpChallenge(guildId: string, challengerId: string, opponentId: string, now = Date.now()): PvpView {
  if (!guildId || !challengerId || !opponentId || challengerId === opponentId) throw new TypeError("A challenge needs two different server members.");
  prune(now);
- const session: Session = { id: randomUUID().replaceAll("-", "").slice(0, 16), status: "pending", challengerId, opponentId,
+ const session: Session = { id: randomUUID().replaceAll("-", "").slice(0, 16), guildId, status: "pending", challengerId, opponentId,
   board: Array(9).fill(null), turn: null, winner: null, expiresAt: now + PENDING_TTL };
  while (sessions.has(session.id)) session.id = randomUUID().replaceAll("-", "").slice(0, 16);
  sessions.set(session.id, session);
  return viewOf(session);
 }
 
-export function applyPvpAction(id: string, userId: string, action: PvpAction, now = Date.now()): PvpActionResult {
+export function applyPvpAction(id: string, guildId: string, userId: string, action: PvpAction, now = Date.now()): PvpActionResult {
  prune(now);
  const session = sessions.get(id);
- if (!session) return { ok: false, message: "This challenge or game has expired." };
+ if (!session) return { ok: false, message: "This challenge or game has expired." };\n if (session.guildId !== guildId) return { ok: false, message: "This game belongs to another server." };
  if (session.status === "pending") {
   if (action.type === "move") return { ok: false, message: "Accept the challenge before moving." };
   if (userId !== session.opponentId) return { ok: false, message: "Only the challenged member can respond." };

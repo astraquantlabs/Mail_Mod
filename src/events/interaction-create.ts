@@ -39,8 +39,8 @@ async function handlePvpButton(interaction: import("discord.js").ButtonInteracti
  if (parts[0] !== "pvp" || !parts[2]) return;
  const action = parts[1];
  const result = action === "accept" || action === "decline"
-  ? applyPvpAction(parts[2], interaction.user.id, { type: action })
-  : action === "move" ? applyPvpAction(parts[2], interaction.user.id, { type: "move", position: Number(parts[3]) })
+  ? applyPvpAction(parts[2], interaction.guildId ?? "", interaction.user.id, { type: action })
+  : action === "move" ? applyPvpAction(parts[2], interaction.guildId ?? "", interaction.user.id, { type: "move", position: Number(parts[3]) })
   : null;
  if (!result) { await interaction.reply({ content: "Unknown game action.", ephemeral: true }); return; }
  if (!result.ok) { await interaction.reply({ content: result.message, ephemeral: true }); return; }
