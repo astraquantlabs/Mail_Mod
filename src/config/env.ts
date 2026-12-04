@@ -3,6 +3,8 @@ const schema=z.object({
  DISCORD_TOKEN:z.string().min(1),
  DISCORD_APPLICATION_ID:z.string().regex(new RegExp("^\\d{17,20}$")),
  GITHUB_TOKEN:z.string().optional(),
+ OPENAI_API_KEY:z.string().optional(),
+ GOOGLE_SAFE_BROWSING_API_KEY:z.string().optional(),
  NODE_ENV:z.enum(["development","test","production"]).default("production"),
  LOG_LEVEL:z.enum(["fatal","error","warn","info","debug","trace"]).default("info"),
  DATABASE_PATH:z.string().min(1).default("./data/programming-bot.sqlite"),

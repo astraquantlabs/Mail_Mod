@@ -10,7 +10,7 @@ function distance(left:string,right:string):number{
  }
  return previous[right.length]!;
 }
-function urlsFrom(content:string):string[]{
+export function extractUrls(content:string):string[]{
  return (content.match(/(?:https?:\/\/|www\.)[^\s<>{}]+/giu)??[]).map(value=>value.replace(/[.,!?;:)\]]+$/u,""));
 }
 function isTrustedHost(host:string,domains:string[]):boolean{return domains.some(domain=>host===domain||host.endsWith("."+domain));}
@@ -18,7 +18,7 @@ export function detectSuspiciousLinks(content:string,blockInvites=true):LinkFind
  const findings:LinkFinding[]=[];
  const compact=content.toLowerCase().replace(/[\s()[\].]/gu,"");
  if(blockInvites&&/(?:discordgg\/|discordappcom\/invite\/)/u.test(compact))findings.push({rule:"discord_invite",score:65,reason:"Discord invite links are disabled here."});
- for(const raw of urlsFrom(content)){
+ for(const raw of extractUrls(content)){
   let url:URL;try{url=new URL(raw.startsWith("www.")?"https://"+raw:raw);}catch{continue;}
   const host=url.hostname.toLowerCase();
   if(!host)continue;
