@@ -2,10 +2,9 @@ import {
   ActionRowBuilder, ComponentType, EmbedBuilder, StringSelectMenuBuilder,
   type Message, SlashCommandBuilder,
 } from "discord.js";
-import type { BotCommand, HelpCategory } from "../core/command-types";
+import type { BotCommand } from "../core/command-types";
 import type { CommandRegistry } from "../core/command-registry";
 import { hasAccess } from "../core/permission-guard";
-import { getGuildSettings } from "../database/repositories/guild-settings";
 import { infoEmbed, GREEN_ARROW_DOWN } from "../embeds";
 
 const CATEGORY_DESCRIPTIONS: Record<string, string> = {
@@ -64,8 +63,7 @@ function commandLines(registry: CommandRegistry, category: string, member: Param
   for (const [name, entries] of groups) {
     lines.push("**" + name + "**");
     for (const command of entries) {
-      const usage = command.usage ?? (command.args?.length ? command.args.join(" ") : "");
-      lines.push("/" + command.name + (usage ? " " + usage : "") + "\n" + command.description);
+      lines.push("/" + command.name + (command.usage ? " " + command.usage.replace(/^\/\S+\s*/u, "") : "") + "\n" + command.description);
     }
   }
   return lines;
@@ -90,7 +88,7 @@ function commandDetail(command: BotCommand): EmbedBuilder {
     "**Description**\n" + command.description +
     "\n\n**Usage**\n" + (command.usage ?? "/" + command.name) +
     "\n\n**Aliases**\n" + (command.aliases?.join(", ") || "None") +
-    "\n\n**Category**\n" + command.category +
+    "\n\n**Category**\n" + (command.category ?? "Basic") +
     "\n\n**Required permissions**\n" +
     (command.access === "admin" ? "Server owner or Administrator / Manage Server" :
       command.access === "staff" ? "Configured staff role or Administrator" : "None"));

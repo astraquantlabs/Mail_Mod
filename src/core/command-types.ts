@@ -27,7 +27,7 @@ export interface BotCommand {
   name: string;
   description: string;
   aliases?: string[];
-  category: HelpCategory;
+  category?: HelpCategory;
   usage?: string;
   access: AccessLevel;
   cooldownMs?: number;

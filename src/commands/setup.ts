@@ -1,7 +1,6 @@
 import {
-  ActionRowBuilder, ChannelSelectMenuBuilder, ChannelType, ComponentType,
-  ButtonBuilder, ButtonStyle, RoleSelectMenuBuilder, SlashCommandBuilder,
-  type ButtonInteraction, type Message, type RoleSelectMenuInteraction, type ChannelSelectMenuInteraction,
+  ActionRowBuilder, ChannelSelectMenuBuilder, ChannelType, ButtonBuilder,
+  ButtonStyle, RoleSelectMenuBuilder, SlashCommandBuilder, type Message,
 } from "discord.js";
 import type { BotCommand } from "../core/command-types";
 import { validateStaffRoleSelection } from "../modules/modmail/access-policy";
@@ -39,14 +38,12 @@ function configuredValue(id: Setting, guildId: string): string {
     id === "trusted-role" ? config.trustedRoleId : config.welcomeChannelId;
   if (Array.isArray(value)) return value.length ? value.map(item => "<@&" + String(item) + ">").join(" ") : "not set";
   if (typeof value !== "string" || !value) return "not set";
-  return id === "staff-role" || id === "subscribable-roles" || id === "trusted-role"
-    ? "<@&" + value + ">" : (id === "modmail-category" ? "<#" + value + ">" : "<#" + value + ">");
+  return id === "staff-role" || id === "trusted-role" ? "<@&" + value + ">" : "<#" + value + ">";
 }
 
 function setupEmbed(guildId: string) {
-  const settings = labels.map(item => ({ name: item.label, value: configuredValue(item.id, guildId), inline: false }));
   return infoEmbed("Set up Python D.S staff access for Modmail")
-    .addFields(settings);
+    .addFields(labels.map(item => ({ name: item.label, value: configuredValue(item.id, guildId), inline: false })));
 }
 
 function settingButtons(): ActionRowBuilder<ButtonBuilder>[] {
@@ -69,8 +66,7 @@ function selector(setting: typeof labels[number]) {
   const menu = new ChannelSelectMenuBuilder().setCustomId("setup-select:" + setting.id)
     .setPlaceholder("Select " + setting.label.toLowerCase())
     .setMinValues(1).setMaxValues(1);
-  if (setting.kind === "category") menu.setChannelTypes(ChannelType.GuildCategory);
-  else menu.setChannelTypes(ChannelType.GuildText);
+  menu.setChannelTypes(setting.kind === "category" ? ChannelType.GuildCategory : ChannelType.GuildText);
   return new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(menu);
 }
 
@@ -109,47 +105,49 @@ export const setupCommand: BotCommand = {
         await interaction.reply({ embeds: [errorEmbed("Not your setup panel", "Only the person who opened this panel can change these settings.")], ephemeral: true });
         return;
       }
-      if (interaction.isButton()) {
-        const setting = labels.find(item => interaction.customId === "setup:" + item.id);
-        if (!setting) return;
-        await interaction.reply({ embeds: [infoEmbed("Configure " + setting.label, "Choose the value using the selector below.")], components: [selector(setting)], ephemeral: true });
-        const selectionMessage = await interaction.fetchReply();
-        const selectionCollector = selectionMessage.createMessageComponentCollector({ time: 120_000, max: 1 });
-        selectionCollector.on("collect", async selection => {
-          if (selection.user.id !== ctx.userId) {
-            await selection.reply({ embeds: [errorEmbed("Not your selector", "Only the setup owner can use this selector.")], ephemeral: true });
-            return;
-          }
-          const selectedSetting = labels.find(item => selection.customId === "setup-select:" + item.id);
-          if (!selectedSetting) return;
-          let values: string[] = [];
-          if (selection.isRoleSelectMenu()) {
-            values = selection.values;
-            if (selectedSetting.id === "staff-role") {
-              const role = await guild.roles.fetch(values[0] ?? "").catch(() => null);
-              const issue = validateStaffRoleSelection(role ? { id: role.id, managed: role.managed } : null, guild.roles.everyone.id);
-              if (issue) {
-                await selection.update({ embeds: [errorEmbed("Invalid staff role", issue === "everyone" ? "@everyone cannot be used as the staff role." : issue === "managed" ? "Managed integration roles cannot be selected." : "That role no longer exists.")], components: [] });
-                return;
-              }
-            }
-          } else if (selection.isChannelSelectMenu()) {
-            values = selection.values;
-            const channel = await guild.channels.fetch(values[0] ?? "").catch(() => null);
-            if (!channel) {
-              await selection.update({ embeds: [errorEmbed("Invalid channel", "That channel is no longer available.")], components: [] });
+      if (!interaction.isButton()) return;
+      const setting = labels.find(item => interaction.customId === "setup:" + item.id);
+      if (!setting) return;
+      await interaction.reply({
+        embeds: [infoEmbed("Configure " + setting.label, "Choose the value using the selector below.")],
+        components: [selector(setting)],
+        ephemeral: true,
+      });
+      const selectionMessage = await interaction.fetchReply();
+      const selectionCollector = selectionMessage.createMessageComponentCollector({ time: 120_000, max: 1 });
+      selectionCollector.on("collect", async selection => {
+        if (selection.user.id !== ctx.userId) {
+          await selection.reply({ embeds: [errorEmbed("Not your selector", "Only the setup owner can use this selector.")], ephemeral: true });
+          return;
+        }
+        const selectedSetting = labels.find(item => selection.customId === "setup-select:" + item.id);
+        if (!selectedSetting) return;
+        let values: string[] = [];
+        if (selection.isRoleSelectMenu()) {
+          values = selection.values;
+          if (selectedSetting.id === "staff-role") {
+            const role = await guild.roles.fetch(values[0] ?? "").catch(() => null);
+            const issue = validateStaffRoleSelection(role ? { id: role.id, managed: role.managed } : null, guild.roles.everyone.id);
+            if (issue) {
+              await selection.update({ embeds: [errorEmbed("Invalid staff role", issue === "everyone" ? "@everyone cannot be used as the staff role." : issue === "managed" ? "Managed integration roles cannot be selected." : "That role no longer exists.")], components: [] });
               return;
             }
           }
-          saveSetting(ctx.guildId!, selectedSetting.id, values);
-          await selection.update({ embeds: [successEmbed("Setting saved", selectedSetting.label + " updated successfully.")], components: [] });
-          await sent.edit({ embeds: [setupEmbed(ctx.guildId!)], components: settingButtons() }).catch(() => undefined);
-        });
-        selectionCollector.on("end", async (_collected, reason) => {
-          if (reason === "time") await selectionMessage.edit({ components: [] }).catch(() => undefined);
-        });
-        return;
-      }
+        } else if (selection.isChannelSelectMenu()) {
+          values = selection.values;
+          const channel = await guild.channels.fetch(values[0] ?? "").catch(() => null);
+          if (!channel) {
+            await selection.update({ embeds: [errorEmbed("Invalid channel", "That channel is no longer available.")], components: [] });
+            return;
+          }
+        } else return;
+        saveSetting(ctx.guildId!, selectedSetting.id, values);
+        await selection.update({ embeds: [successEmbed("Setting saved", selectedSetting.label + " updated successfully.")], components: [] });
+        await sent.edit({ embeds: [setupEmbed(ctx.guildId!)], components: settingButtons() }).catch(() => undefined);
+      });
+      selectionCollector.on("end", async (_collected, reason) => {
+        if (reason === "time") await selectionMessage.edit({ components: [] }).catch(() => undefined);
+      });
     });
     collector.on("end", () => {
       void sent.edit({ components: [] }).catch(() => undefined);

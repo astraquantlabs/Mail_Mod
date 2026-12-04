@@ -1,25 +1,28 @@
-import type { BotCommand } from "./command-types";
+import type { BotCommand, HelpCategory } from "./command-types";
+
+export type RegisteredCommand = BotCommand & { category: HelpCategory };
 
 export class CommandRegistry {
-  private readonly commands = new Map<string, BotCommand>();
+  private readonly commands = new Map<string, RegisteredCommand>();
 
   register(command: BotCommand): void {
-    const keys = [command.name, ...(command.aliases ?? [])].map(value => value.toLowerCase());
+    const normalized: RegisteredCommand = { ...command, category: command.category ?? "Basic" };
+    const keys = [normalized.name, ...(normalized.aliases ?? [])].map(value => value.toLowerCase());
     for (const key of keys) {
       if (this.commands.has(key)) throw new Error("Duplicate command or alias: " + key);
     }
-    for (const key of keys) this.commands.set(key, command);
+    for (const key of keys) this.commands.set(key, normalized);
   }
 
-  resolve(name: string): BotCommand | undefined {
+  resolve(name: string): RegisteredCommand | undefined {
     return this.commands.get(name.toLowerCase());
   }
 
-  all(): BotCommand[] {
+  all(): RegisteredCommand[] {
     return [...new Set(this.commands.values())].sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  categories(): string[] {
+  categories(): HelpCategory[] {
     return [...new Set(this.all().map(command => command.category))].sort((a, b) => a.localeCompare(b));
   }
 }
