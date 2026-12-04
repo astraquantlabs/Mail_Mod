@@ -36,6 +36,15 @@ describe("Snowball SQLite atomicity and load behavior", () => {
   } finally { database.close(); }
  });
 
+ test("does not create target rows when a throw is rejected for empty inventory", () => {
+  const database = createDatabase();
+  try {
+   const repository = createSnowballRepository(database);
+   expect(repository.recordThrow("guild", "empty-player", "unrelated-target", true)).toBe("no_snowballs");
+   const target = database.query("SELECT user_id FROM snowball_stats WHERE guild_id=? AND user_id=?").get("guild", "unrelated-target");
+   expect(target).toBeNull();
+  } finally { database.close(); }
+ });
  test("opted-out targets are not initialized into an unintended participating state", () => {
   const database = createDatabase();
   try {

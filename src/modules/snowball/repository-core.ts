@@ -60,7 +60,6 @@ export function createSnowballRepository(database: Database) {
  function recordThrow(guildId: string, fromId: string, toId: string, hit: boolean): ThrowResult {
   if (fromId === toId) return "no_snowballs";
   ensurePlayer(guildId, fromId);
-  ensurePlayer(guildId, toId);
   return database.transaction(() => {
    const attacker = database.query<{snowballs:number;opted_out:number}, [string,string]>(
     "SELECT snowballs,opted_out FROM snowball_stats WHERE guild_id=? AND user_id=?",
