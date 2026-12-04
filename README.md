@@ -24,24 +24,47 @@ bun run start
 
 Database migrations also run automatically at bot startup. Run `bun run register-commands` again only when slash-command definitions change or when deploying the bot to a new application. Keep `.env` private and never commit it.
 
-### Hosting panels (HeavenCloud / Pterodactyl-style)
+### Hosting panels, including panels with a locked startup command
 
-Extract or clone the repository so that `package.json` and the `src/` directory are directly inside the server's working directory. Do not leave the project nested in an extra `Mail_Mod-main/` folder unless you configure that folder as the working directory.
+The repository must be deployed with its root files directly in the server working directory:
 
-- **Main file / entry point:** `src/index.ts`
-- **Install command:** `bash scripts/install.sh`
-- **Startup command:** `bash scripts/start.sh`
-- **Main file field (if required by the panel):** `src/index.ts`
-- **Working directory:** the repository root (often `/home/container`)
-
-If the panel provides only a combined startup command, use the equivalent below, replacing `/home/container` if the panel uses a different root:
-
-~~~sh
-cd /home/container || exit 1
-bash scripts/start.sh
+~~~text
+server-root/
+├── package.json
+├── .env.example
+├── src/
+│   └── index.ts
+└── data/
 ~~~
 
+Do not leave the project nested inside `Mail_Mod-main/` unless the panel's working directory is set to that nested folder. Do not upload only `src/`; `package.json` is required to install `discord.js`, `pino`, and `zod`.
+
+- **Main file / entry point:** `src/index.ts`
+- **Working directory:** the repository root (commonly `/home/container`)
+- **Separate install step, when available:** `bash scripts/install.sh`
+- **Startup script, when editable:** `bash scripts/start.sh`
+
+Some hosts do not let users edit the startup command. That is supported when the host's fixed command already runs `bun install` in the project root before `bun run src/index.ts`, or when the panel has a separate dependency-install/build step. For example, this fixed command works without modification when the repository root is `/home/container`:
+
+~~~sh
+if [[ -d .git ]] && [[ 1 == "1" ]]; then git pull; fi
+if [ -f /home/container/package.json ]; then bun install; fi
+bun run src/index.ts
+~~~
+
+The important condition is that `/home/container/package.json`, `/home/container/src/index.ts`, and the `node_modules/` created by `bun install` all belong to the same project root. If a host runs only `bun run src/index.ts` and provides neither a dependency-install step nor automatic dependency installation, it cannot install missing packages; that host must expose an install/build setting or support the Docker deployment below. Application code cannot fix this before imports are resolved.
+
 Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` as panel environment variables (or provide a private `.env` in the project root). Preserve the `data/` directory and the configured SQLite database between restarts/redeployments. See [the deployment guide](docs/DEPLOYMENT.md) for troubleshooting.
+
+### Docker deployment
+
+For hosts that support Docker but do not expose startup-command settings:
+
+1. Copy `.env.example` to `.env` and set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID`.
+2. Run `docker compose up -d --build` from the repository root.
+3. Keep the `data/` directory on persistent storage.
+
+Docker installs production dependencies during image build and starts the bot with the correct entry point. Do not commit `.env`.
 
 - Enable **Message Content Intent** and **Server Members Intent** in the Discord Developer Portal. Guild Moderation and Guild Webhooks gateway events are also used by security monitoring.
 - Invite only with permissions required by the modules you enable. The bot needs View Audit Log for anti-nuke attribution and appropriate role hierarchy/permissions for moderation.
