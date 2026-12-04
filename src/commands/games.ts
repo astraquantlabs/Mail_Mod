@@ -1,9 +1,9 @@
-import { SlashCommandBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../core/command-types";
 import { gameMoveAction, playRps } from "../modules/games/engine";
 import { startSession, moveSession } from "../modules/games/sessions";
 import { startBoardGame, moveBoardGame } from "../modules/games/board-sessions";
-import { gameLeaderboard, recordGameResult } from "../modules/games/leaderboard";
+import { gameLeaderboard, recordGameResult } from "../modules/games/leaderboard";\nimport { createPvpChallenge } from "../modules/games/pvp";
 
 const slash = new SlashCommandBuilder().setName("game").setDescription("Play a game.")
  .addSubcommand(s => s.setName("rps").setDescription("Rock paper scissors.").addStringOption(o => o.setName("choice").setDescription("Your choice").setRequired(true).addChoices({name:"Rock",value:"rock"},{name:"Paper",value:"paper"},{name:"Scissors",value:"scissors"})))
@@ -15,7 +15,7 @@ const slash = new SlashCommandBuilder().setName("game").setDescription("Play a g
  .addSubcommand(s => s.setName("minesweeper").setDescription("Start Minesweeper."))
  .addSubcommand(s => s.setName("blackjack").setDescription("Start non-monetary blackjack."))
  .addSubcommand(s => s.setName("move").setDescription("Make a move in your active game.").addStringOption(o => o.setName("action").setDescription("answer, letter, guess, reveal, hit, stand, or board position").setRequired(true)))
- .addSubcommand(s => s.setName("leaderboard").setDescription("Show persistent server game results."));
+ .addSubcommand(s => s.setName("leaderboard").setDescription("Show persistent server game results."))\n .addSubcommand(s => s.setName("challenge").setDescription("Challenge a member to Tic-Tac-Toe.").addUserOption(o => o.setName("user").setDescription("Opponent").setRequired(true)));
 
 function resultFromMessage(message: string): "win" | "loss" | "draw" | null {
  const text = message.toLowerCase();
@@ -31,12 +31,12 @@ async function replyAndRecord(ctx: Parameters<BotCommand["execute"]>[0], game: s
 }
 
 export const gamesCommand: BotCommand = {
- name: "game", description: "RPS, Tic-Tac-Toe, Connect Four, Trivia, Hangman, Wordle, Minesweeper, Blackjack, and leaderboard.",
+ name: "game", description: "RPS, Tic-Tac-Toe PvP, Connect Four, Trivia, Hangman, Wordle, Minesweeper, Blackjack, and leaderboard.",
  aliases: ["games"], access: "public", cooldownMs: 2000, slash,
  async execute(ctx) {
   if (!ctx.guildId) { await ctx.reply("Use games in a server."); return; }
   const [sub, ...args] = ctx.args, arg = args.join(" ");
-  if (sub === "leaderboard") {
+  if (sub === "challenge") {\n   const targetId = args[0]?.match(/\\d{17,20}/u)?.[0];\n   if (!targetId || targetId === ctx.userId) { await ctx.reply("Mention another server member to challenge."); return; }\n   const guild = await ctx.client.guilds.fetch(ctx.guildId);\n   const opponent = await guild.members.fetch(targetId).catch(() => null);\n   if (!opponent || opponent.user.bot) { await ctx.reply("Choose a real server member, not a bot."); return; }\n   const challenge = createPvpChallenge(ctx.guildId, ctx.userId, targetId);\n   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(\n    new ButtonBuilder().setCustomId("pvp:accept:" + challenge.id).setLabel("Accept").setStyle(ButtonStyle.Success),\n    new ButtonBuilder().setCustomId("pvp:decline:" + challenge.id).setLabel("Decline").setStyle(ButtonStyle.Secondary),\n   );\n   const embed = new EmbedBuilder().setTitle("Tic-Tac-Toe challenge").setDescription("<@" + ctx.userId + "> challenged <@" + targetId + ">. Only the challenged member can respond.");\n   await ctx.replyEmbed(embed, [row]);\n   return;\n  }\n  if (sub === "leaderboard") {
    const rows = gameLeaderboard(ctx.guildId);
    await ctx.reply(rows.length ? rows.map((row, index) => (index + 1) + ". <@" + row.user_id + "> — " + row.wins + " wins, " + row.losses + " losses, " + row.draws + " draws").join("\\n") : "No completed games recorded yet.");
    return;
