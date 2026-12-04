@@ -47,21 +47,8 @@ exec bun run src/index.ts
 
 Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` as panel environment variables (or provide a private `.env` in the project root). Preserve the `data/` directory and the configured SQLite database between restarts/redeployments. See [the deployment guide](docs/DEPLOYMENT.md) for troubleshooting.
 
-- Bun 1.4.5+
-- Node-compatible TypeScript ES modules via Bun
-- discord.js v14
-- SQLite through `bun:sqlite`
 - Enable **Message Content Intent** and **Server Members Intent** in the Discord Developer Portal. Guild Moderation and Guild Webhooks gateway events are also used by security monitoring.
 - Invite only with permissions required by the modules you enable. The bot needs View Audit Log for anti-nuke attribution and appropriate role hierarchy/permissions for moderation.
-
-~~~sh
-bun install
-cp .env.example .env
-# Set DISCORD_TOKEN and DISCORD_APPLICATION_ID in .env
-bun run migrate
-bun run register-commands
-bun run start
-~~~
 
 Development: `bun run dev`. Checks: `bun run typecheck`, `bun test`, `bun run lint`.
 
