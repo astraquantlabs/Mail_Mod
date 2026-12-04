@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { createGameLeaderboardRepository } from "../src/modules/games/leaderboard";
+import { createGameLeaderboardRepository } from "../src/modules/games/leaderboard-core";
 
 describe("persistent game leaderboard", () => {
  test("records wins, losses, and draws across games for a user", () => {

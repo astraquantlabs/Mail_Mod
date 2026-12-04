@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { createSnowballRepository } from "../src/modules/snowball/repository";
+import { createSnowballRepository } from "../src/modules/snowball/repository-core";
 
 function createDatabase(): Database {
  const database = new Database(":memory:", { strict: true });
@@ -10,7 +10,7 @@ function createDatabase(): Database {
 }
 
 describe("Snowball SQLite atomicity and load behavior", () => {
- test("only one collection succeeds when many requests race inside the cooldown", () => {
+ test("only one collection succeeds across a high-volume request burst", () => {
   const database = createDatabase();
   try {
    const repository = createSnowballRepository(database);
@@ -21,7 +21,7 @@ describe("Snowball SQLite atomicity and load behavior", () => {
   } finally { database.close(); }
  });
 
- test("concurrent throws cannot overdraw the snowball inventory", () => {
+ test("repeated throws cannot overdraw the snowball inventory", () => {
   const database = createDatabase();
   try {
    const repository = createSnowballRepository(database);
