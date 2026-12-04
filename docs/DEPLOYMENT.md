@@ -59,18 +59,16 @@ Alternatively, copy `.env.example` to `.env` in the project root and edit it. Ne
 For a panel whose working directory is `/home/container`:
 
 - Main file: `src/index.ts`
-- Install command: `cd /home/container && bun install --production`
-- Startup command: `cd /home/container && bun src/index.ts`
+- Install command: `cd /home/container && bash scripts/install.sh`
+- Startup command: `cd /home/container && bash scripts/start.sh`
+- Main file field (if the panel requires one): `src/index.ts`
 - Working directory: `/home/container`
 
 If the panel has a single combined startup command and no separate install step, use:
 
 ```sh
 cd /home/container || exit 1
-test -f package.json || { echo "ERROR: package.json is missing; upload the repository root"; exit 1; }
-test -f src/index.ts || { echo "ERROR: src/index.ts is missing"; exit 1; }
-bun install --production || exit 1
-exec bun src/index.ts
+bash scripts/start.sh
 ```
 
 Replace `/home/container` if the host uses another project root. The key rule is that dependency installation and startup must run from the same directory as `package.json`.
@@ -79,10 +77,11 @@ For production, deploy a reviewed release or commit. Avoid blindly running `git 
 
 ## 5. First start
 
-1. Install production dependencies with `bun install --production`.
-2. Start once with `bun src/index.ts`. Database migrations are applied automatically during startup.
-3. Register slash commands once with `bun run register-commands`. This command needs the development dependencies, so run `bun install` (without `--production`) before registration, then you may reinstall production-only dependencies.
-4. Restart the bot and confirm the log reports that the Discord client is ready.
+1. Install production dependencies with `bash scripts/install.sh`.
+2. Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` in the panel or in a private `.env` file.
+3. Register slash commands once with `bun run register-commands`. This uses only production dependencies.
+4. Start with `bash scripts/start.sh`. Database migrations are applied automatically during startup.
+5. Confirm the log reports that the Discord client is ready.
 
 The bot requires the Discord **Message Content Intent** and **Server Members Intent**. Guild Moderation and Guild Webhooks events are also used by security monitoring. Grant only the Discord permissions needed by the features you enable; anti-nuke attribution requires **View Audit Log**.
 
@@ -101,8 +100,8 @@ The bot requires the Discord **Message Content Intent** and **Server Members Int
 The dependency installation did not run successfully in the project root, or the process is starting from a different directory.
 
 - Confirm `package.json` exists at the same level as `src/`.
-- Run `bun install --production` from that directory and inspect its output.
-- Confirm the panel starts `src/index.ts` from that same directory.
+- Run `bash scripts/install.sh` from the repository checkout; it resolves the project root from its own location.
+- Start with `bash scripts/start.sh`, which changes to the repository root before launching Bun.
 - Do not solve this by installing `discord.js` globally; Bun resolves the project's local dependencies.
 
 ### `package.json is missing`
