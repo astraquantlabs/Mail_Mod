@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/bun@v2
         with:
           bun-version: 1.4.5
       - run: bash -n scripts/install.sh scripts/start.sh
@@ -17,3 +17,4 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run lint
+      - run: docker build --tag programming-bot:ci .
