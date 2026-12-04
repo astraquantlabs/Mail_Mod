@@ -26,3 +26,8 @@ SQLite WAL, numbered migrations, prepared statements, foreign keys, and reposito
 
 ## Translation privacy
 Translation controls are limited to eligible bot embeds and HONEY 🍯POT notices; modmail is categorically excluded. MyMemory receives selected text. Never send secrets, credentials, private modmail, or data beyond configured limits.
+
+
+## Optional external moderation providers
+
+OpenAI moderation and Google Safe Browsing are optional, environment-keyed adapters. They use short request timeouts and bounded input counts; failures are logged and local moderation continues without provider-derived findings. OpenAI receives message text and up to three image attachment URLs when enabled. Google receives up to five unique extracted URLs. Operators must disclose these external data transfers in their server privacy notices and assess provider terms before enabling the integrations.

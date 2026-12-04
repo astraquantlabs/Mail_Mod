@@ -82,7 +82,7 @@ bun run start
 
 The repository is **not yet production-certified**. The following requested capabilities remain incomplete and must not be marked as passed:
 
-- AI moderation, image moderation, external URL reputation, and a seeded 500+ multilingual blocked-term list.
+- A vetted 500+ multilingual blocked-term seed list. OpenAI text/image moderation and Google Safe Browsing URL reputation are now optional integrations; they require API keys and must be tested with provider credentials.
 - Automatic restoration of deleted channels and roles.
 - PvP challenges, interactive game buttons, and persistent game leaderboards.
 - Snowball concurrency/load testing and economy balancing.
