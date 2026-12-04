@@ -1,0 +1,11 @@
+import { db } from "../../database/connection";
+import { createGameSessionRepository } from "./session-store-core";
+const repository = createGameSessionRepository(db);
+export const saveGameSession = repository.save;
+export const getGameSession = repository.get;
+export const listGameSessions = repository.list;
+export const deleteGameSession = repository.remove;
+export const deleteGameSessionsByKind = repository.removeKinds;
+export const pruneGameSessions = repository.prune;
+export { createGameSessionRepository } from "./session-store-core";
+export type { GameSessionKind, StoredGameSession } from "./session-store-core";

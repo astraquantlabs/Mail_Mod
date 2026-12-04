@@ -10,6 +10,7 @@ const migrationPaths=[
  "../src/database/migrations/007_modmail_snippets.sql",
  "../src/database/migrations/008_modmail_feedback.sql",
  "../src/database/migrations/009_modmail_retention.sql",
+ "../src/database/migrations/010_game_sessions.sql",
 ];
 function migratedDatabase():Database{
  const db=new Database(":memory:",{strict:true});
@@ -21,7 +22,7 @@ function migratedDatabase():Database{
  return db;
 }
 describe("SQLite migrations",()=>{
- test("all nine numbered migrations apply cleanly to a fresh database",async()=>{
+ test("all ten numbered migrations apply cleanly to a fresh database",async()=>{
   const db=migratedDatabase();
   try{
    for(const path of migrationPaths)db.exec(await Bun.file(new URL(path,import.meta.url)).text());
@@ -31,6 +32,7 @@ describe("SQLite migrations",()=>{
    expect(tables).toContain("translation_user_usage");
    expect(tables).toContain("modmail_snippets");
    expect(tables).toContain("modmail_feedback");
+   expect(tables).toContain("game_sessions");
    const snowballColumns=db.query<{name:string},[]>("PRAGMA table_info(snowball_stats)").all().map(row=>row.name);
    expect(snowballColumns).toContain("snowballs");
    expect(snowballColumns).toContain("last_collect_at");
@@ -44,6 +46,7 @@ describe("SQLite migrations",()=>{
    const indexes=db.query<{name:string},[]>("SELECT name FROM sqlite_master WHERE type='index'").all().map(row=>row.name);
    expect(indexes).toContain("idx_modmail_single_open_ticket");
    expect(indexes).toContain("idx_modmail_unique_channel");
+   expect(indexes).toContain("idx_game_sessions_expiry");
   }finally{db.close();}
  });
  test("partial unique index permits only one open ticket per user and server",async()=>{
