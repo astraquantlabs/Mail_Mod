@@ -1,5 +1,6 @@
+import "../src/database/migrate";
 import { describe, expect, test } from "bun:test";
-import { clearBoardSessions, moveBoardGame, startBoardGame } from "../src/modules/games/board-sessions";
+import { clearBoardSessions, moveBoardGame, resetBoardSessionCache, startBoardGame } from "../src/modules/games/board-sessions";
 import { isConnectFourDraw, isTicTacToeDraw, type ConnectCell } from "../src/modules/games/engine";
 
 describe("interactive board games", () => {
@@ -37,4 +38,12 @@ describe("interactive board games", () => {
     startBoardGame("g", "u", "tictactoe", 100);
     expect(moveBoardGame("g", "u", "1", () => 0, 100 + 10 * 60_000 + 1)).toBeNull();
   });
+});
+
+test("board sessions survive a process-local cache reset", () => {
+  clearBoardSessions();
+  startBoardGame("persist-guild", "persist-user", "tictactoe", Date.now() + 1_000);
+  resetBoardSessionCache();
+  expect(moveBoardGame("persist-guild", "persist-user", "1")).toContain("Your turn");
+  clearBoardSessions();
 });
