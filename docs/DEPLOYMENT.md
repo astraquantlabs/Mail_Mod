@@ -97,7 +97,7 @@ Use this path on hosts that support Docker but do not expose startup-command con
 3. Run `docker compose up -d --build` from the repository root.
 4. Keep the `data/` directory persistent.
 
-Docker installs production dependencies while building the image and starts `src/index.ts`. The Compose file mounts `./data` into the container for SQLite persistence.
+Docker installs production dependencies while building the image and starts `src/index.ts`. Compose uses a named Docker volume (`bot-data`) for SQLite persistence, avoiding bind-mount ownership problems.
 
 ## 6. First start
 
