@@ -12,5 +12,8 @@ services:
       NODE_ENV: production
       DATABASE_PATH: /app/data/programming-bot.sqlite
     volumes:
-      - ./data:/app/data
+      - bot-data:/app/data
     stop_grace_period: 30s
+
+volumes:
+  bot-data:
