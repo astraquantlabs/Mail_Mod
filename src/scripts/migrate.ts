@@ -1,4 +1,9 @@
-import "../database/migrate";
 import { db } from "../database/connection";
-db.close();
-console.log("Database migrations are current.");
+import { migrateDatabase } from "../database/migrate";
+
+try {
+  await migrateDatabase(db);
+  console.log("Database migrations are current.");
+} finally {
+  db.close();
+}
