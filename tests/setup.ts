@@ -6,3 +6,5 @@ const { db } = await import("../src/database/connection");
 const { migrateDatabase } = await import("../src/database/migrate");
 
 await migrateDatabase(db);
+
+export {};
