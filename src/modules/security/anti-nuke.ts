@@ -98,7 +98,8 @@ async function inspect(guild: Guild, eventType: AntiNukeRiskEvent, targetId?: st
   const mode = settings.securityMode === "strict" ? "strict" : "balanced";
   const threshold = thresholdForEvent(eventType, mode);
   const windowMs = mode === "strict" ? 8_000 : 12_000;
-  const bucket = riskBucketForEvent(eventType);\n  const key = guild.id + ":" + actorId + ":" + bucket;
+  const bucket = riskBucketForEvent(eventType);
+  const key = guild.id + ":" + actorId + ":" + bucket;
   const recent = (windows.get(key) ?? []).filter((time) => now - time < windowMs);
   recent.push(now);
   windows.set(key, recent);
