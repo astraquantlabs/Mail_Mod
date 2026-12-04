@@ -24,7 +24,14 @@ describe("Tic-Tac-Toe PvP challenge state", () => {
   expect(final.view?.status).toBe("finished");
   expect(final.view?.winner).toBe("alice");
  });
- test("only the opponent can decline a challenge", () => {\n  clearPvpSessions();\n  const challenge = createPvpChallenge("guild", "alice", "bob", 100);\n  expect(applyPvpAction(challenge.id, "alice", { type: "decline" }, 101).ok).toBe(false);\n  const declined = applyPvpAction(challenge.id, "bob", { type: "decline" }, 102);\n  expect(declined.view?.status).toBe("declined");\n });\n test("challenge expires and cannot be accepted later", () => {
+ test("only the opponent can decline a challenge", () => {
+  clearPvpSessions();
+  const challenge = createPvpChallenge("guild", "alice", "bob", 100);
+  expect(applyPvpAction(challenge.id, "alice", { type: "decline" }, 101).ok).toBe(false);
+  const declined = applyPvpAction(challenge.id, "bob", { type: "decline" }, 102);
+  expect(declined.view?.status).toBe("declined");
+ });
+ test("challenge expires and cannot be accepted later", () => {
   clearPvpSessions();
   const challenge = createPvpChallenge("guild", "alice", "bob", 100);
   expect(applyPvpAction(challenge.id, "bob", { type: "accept" }, 100 + 2 * 60_000 + 1).ok).toBe(false);
