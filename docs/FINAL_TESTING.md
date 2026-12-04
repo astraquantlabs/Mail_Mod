@@ -75,7 +75,9 @@ bun run start
 
 - Test PyPI, Stack Overflow, GitHub repository/issue/PR, Unicode character, and Discord snowflake commands.
 - Test translation buttons and each supported language. Confirm English remains the default and modmail is excluded.
-- Test RPS, Tic-Tac-Toe, Connect Four, trivia, Hangman, Wordle, Minesweeper, and non-monetary Blackjack.\n- Use two test accounts to challenge/accept/decline Tic-Tac-Toe PvP; verify only the challenged account can accept, only the active player can move, and results appear in `!game leaderboard` / `/game leaderboard`.\n- Confirm expired sessions are cleaned up and remember active games are lost on restart.
+- Test RPS, Tic-Tac-Toe, Connect Four, trivia, Hangman, Wordle, Minesweeper, and non-monetary Blackjack.
+- Use two test accounts to challenge/accept/decline Tic-Tac-Toe PvP; verify only the challenged account can accept, only the active player can move, and results appear in `!game leaderboard` / `/game leaderboard`.
+- Confirm expired sessions are cleaned up and remember active games are lost on restart.
 - Test Snowball collection cooldown, capacity, throws, opt-out, upgrades, stats, and leaderboard. Do not treat unit tests as proof of concurrency/load safety.
 
 ## 8. Current implementation limits
