@@ -3,7 +3,7 @@ import { CommandRegistry } from "../src/core/command-registry";
 import type { BotCommand } from "../src/core/command-types";
 import { SlashCommandBuilder } from "discord.js";
 
-function command(name: string, category: BotCommand["category"]): BotCommand {
+function command(name: string, category: NonNullable<BotCommand["category"]>): BotCommand {
   return {
     name, description: name + " command", category, access: "public",
     slash: new SlashCommandBuilder().setName(name).setDescription(name + " command"),

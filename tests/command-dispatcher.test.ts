@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { SlashCommandBuilder } from "discord.js";
+import { SlashCommandBuilder, type Message } from "discord.js";
 import { CommandRegistry } from "../src/core/command-registry";
 import type { BotCommand, CommandContext } from "../src/core/command-types";
 
@@ -13,9 +13,9 @@ const { CommandDispatcher, UNAUTHORIZED_SETUP_MESSAGE } = await import("../src/c
 function makeContext(member:CommandContext["member"],replies:string[]):CommandContext{
  return {
   client:{} as CommandContext["client"],guildId:"guild-1",userId:"user-1",member,args:[],channelId:"channel-1",
-  reply:async(content)=>{replies.push(content);return undefined;},
-  replyEmbed:async()=>undefined,
-  replyFile:async()=>undefined,
+  reply:async(content)=>{replies.push(content);return {} as Message;},
+  replyEmbed:async()=>({} as Message),
+  replyFile:async()=>({} as Message),
  };
 }
 function command(access:BotCommand["access"],execute:BotCommand["execute"]):BotCommand{
