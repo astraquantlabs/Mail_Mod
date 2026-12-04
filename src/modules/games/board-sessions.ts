@@ -20,7 +20,7 @@ function isBoardSession(value: unknown): value is BoardSession {
 function persistSession(id: string, guildId: string, userId: string, session: BoardSession): void {
   saveGameSession({ sessionId:id, guildId, userId, kind:session.kind, state:session, expiresAt:session.expiresAt });
 }
-function removeSession(id: string): void { removeSession(id); deleteGameSession(id); }
+function removeSession(id: string): void { sessions.delete(id); deleteGameSession(id); }
 for (const stored of listGameSessions(SESSION_KINDS)) {
   if (isBoardSession(stored.state) && stored.kind === stored.state.kind) sessions.set(stored.sessionId, stored.state);
   else deleteGameSession(stored.sessionId);
@@ -37,7 +37,7 @@ function prune(now: number): void {
   while (sessions.size >= MAX_SESSIONS) {
     const oldest = sessions.keys().next().value as string | undefined;
     if (!oldest) break;
-    sessions.delete(oldest);
+    removeSession(oldest);
   }
 }
 function pickIndex(length: number, random: () => number): number {
