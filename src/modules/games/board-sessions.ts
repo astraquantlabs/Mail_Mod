@@ -65,7 +65,7 @@ export function startBoardGame(
     const board = Array<string | null>(9).fill(null);
     sessions.set(key(guildId, userId), { kind, board, expiresAt: now + SESSION_TTL });
   persistSession(key(guildId, userId), guildId, userId, sessions.get(key(guildId, userId))!, now);
-    persistSession(key(guildId, userId), guildId, userId, sessions.get(key(guildId, userId))!);
+    persistSession(key(guildId, userId), guildId, userId, sessions.get(key(guildId, userId))!, now);
     return "Tic-Tac-Toe started. You are X; the bot is O. Make a move with !game move <1-9>." + renderTicTacToe(board);
   }
   const board: ConnectCell[][] = Array.from({ length: 6 }, () => Array<ConnectCell>(7).fill(null));
@@ -141,7 +141,7 @@ export function moveBoardGame(
     removeSession(id);
     return finish("Draw!\n" + renderConnectFour(session.board));
   }
-  persistSession(id, guildId, userId, session);
+  persistSession(id, guildId, userId, session, now);
   return "Your turn.\n" + renderConnectFour(session.board);
 }
 
