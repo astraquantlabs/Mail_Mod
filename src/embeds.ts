@@ -1,6 +1,6 @@
 import { EmbedBuilder } from "discord.js";
 
-export const GREEN_ARROW_DOWN = "⬇️";
+export const GREEN_ARROW_DOWN = "🟢⬇️";
 export const EMBED_COLORS = {
   success: 0x2ecc71,
   error: 0xe74c3c,

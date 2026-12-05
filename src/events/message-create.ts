@@ -5,10 +5,23 @@ import { parseMention, parsePrefix } from "../core/command-parser";
 import { getGuildSettings } from "../database/repositories/guild-settings";
 import { isHoneypotChannel } from "../modules/security/honeypot-policy";
 import { logger } from "../core/logger";
-import { errorEmbed, responseEmbed } from "../embeds";
+import { errorEmbed, infoEmbed, responseEmbed } from "../embeds";
+import { getAfkStatus, clearAfkStatus } from "../commands/basic";
 
 async function handleCommandMessage(client: Client, dispatcher: CommandDispatcher, message: Message): Promise<void> {
   if (message.author.bot || !message.guild || !client.user) return;
+  const authorAfk = getAfkStatus(message.author.id);
+  if (authorAfk && clearAfkStatus(message.author.id)) {
+    await message.reply({ embeds: [infoEmbed("AFK cleared", "Welcome back. Your AFK status has been removed.")] }).catch(() => undefined);
+  }
+  for (const mentioned of message.mentions.users.values()) {
+    if (mentioned.id === message.author.id || mentioned.bot) continue;
+    const status = getAfkStatus(mentioned.id);
+    if (status) {
+      await message.reply({ embeds: [infoEmbed(mentioned.username + " is AFK", status.reason)] }).catch(() => undefined);
+      break;
+    }
+  }
   const settings = getGuildSettings(message.guild.id);
   if (isHoneypotChannel(message.channelId, settings.honeypotChannelId)) return;
   const mention = parseMention(message.content, client.user.id);

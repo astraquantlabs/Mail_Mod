@@ -46,4 +46,55 @@ const server = basic("server", "Show information about this server.",
     await ctx.replyEmbed(infoEmbed(guild.name, "ID: " + guild.id + "\nMembers: " + guild.memberCount + "\nCreated: " + guild.createdAt.toISOString()));
   });
 
-export const basicCommands: BotCommand[] = [stats, source, branding, invite, server];
+
+const ping = basic("ping", "Show bot latency.",
+  new SlashCommandBuilder().setName("ping").setDescription("Show bot latency."),
+  async ctx => ctx.replyEmbed(infoEmbed("Pong!", "Gateway latency: " + Math.max(0, Math.round(ctx.client.ws.ping)) + " ms")));
+
+const members = basic("members", "Show the current server member count.",
+  new SlashCommandBuilder().setName("members").setDescription("Show member count."),
+  async ctx => {
+    if (!ctx.guildId) { await ctx.replyEmbed(errorEmbed("Server only", "Use this command in a server.")); return; }
+    const guild = await ctx.client.guilds.fetch(ctx.guildId);
+    await ctx.replyEmbed(infoEmbed("Member count", "This server has " + guild.memberCount.toLocaleString() + " members."));
+  });
+
+const user = basic("user", "Show information about a server member.",
+  new SlashCommandBuilder().setName("user").setDescription("Show user information.")
+    .addUserOption(o => o.setName("member").setDescription("Member to inspect")),
+  async ctx => {
+    if (!ctx.guildId) { await ctx.replyEmbed(errorEmbed("Server only", "Use this command in a server.")); return; }
+    const id = ctx.args[0]?.match(/\\d{17,20}/u)?.[0] ?? ctx.userId;
+    const guild = await ctx.client.guilds.fetch(ctx.guildId);
+    const member = await guild.members.fetch(id).catch(() => null);
+    if (!member) { await ctx.replyEmbed(errorEmbed("Member not found", "That user is not in this server.")); return; }
+    await ctx.replyEmbed(infoEmbed("User information",
+      "User: " + member.user.tag + "\\nID: " + member.id + "\\nBot: " + (member.user.bot ? "Yes" : "No") +
+      "\\nCreated: " + member.user.createdAt.toISOString() + "\\nJoined: " + (member.joinedAt?.toISOString() ?? "Unknown")));
+  });
+
+const raw = basic("raw", "Show the raw content of a message by ID.",
+  new SlashCommandBuilder().setName("raw").setDescription("Show raw message content.")
+    .addStringOption(o => o.setName("message_id").setDescription("Message ID").setRequired(true)),
+  async ctx => {
+    const id = ctx.args[0]?.match(/\\d{17,20}/u)?.[0];
+    if (!id) { await ctx.replyEmbed(errorEmbed("Invalid message ID", "Provide a valid Discord message ID.")); return; }
+    const channel = await ctx.client.channels.fetch(ctx.channelId).catch(() => null);
+    if (!channel?.isTextBased() || !("messages" in channel)) { await ctx.replyEmbed(errorEmbed("Unsupported channel", "Messages cannot be fetched here.")); return; }
+    const message = await channel.messages.fetch(id).catch(() => null);
+    if (!message) { await ctx.replyEmbed(errorEmbed("Message not found", "The message is unavailable or inaccessible.")); return; }
+    await ctx.replyEmbed(infoEmbed("Raw message content", "Message ID: " + id + "\\nAuthor: <@" + message.author.id + ">\\n" + (message.content || "[No text content]").slice(0, 3500)));
+  });
+
+const rules = basic("rules", "Link to the server rules channel.",
+  new SlashCommandBuilder().setName("rules").setDescription("Show server rules.")
+    .addIntegerOption(o => o.setName("number").setDescription("Optional rule number").setMinValue(1)),
+  async ctx => {
+    if (!ctx.guildId) { await ctx.replyEmbed(errorEmbed("Server only", "Use this command in a server.")); return; }
+    const guild = await ctx.client.guilds.fetch(ctx.guildId);
+    if (!guild.rulesChannelId) { await ctx.replyEmbed(infoEmbed("Server rules", "No rules channel is configured.")); return; }
+    await ctx.replyEmbed(infoEmbed("Server rules", "Read the rules in <#" + guild.rulesChannelId + ">." +
+      (ctx.args[0] ? "\\nRequested rule: " + ctx.args[0] : "")));
+  });
+
+export const basicCommands: BotCommand[] = [ping, stats, source, branding, invite, server, members, user, raw, rules];
