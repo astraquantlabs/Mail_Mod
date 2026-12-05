@@ -105,7 +105,7 @@ const afkCommand = basic("afk", "Set your AFK status with an optional duration a
     .addStringOption(o => o.setName("reason").setDescription("AFK reason")),
   async ctx => {
     const first = ctx.args[0] ?? "";
-    const match = /^(\\d+)(m|h|d)$/iu.exec(first);
+    const match = /^(\d+)(m|h|d)$/iu.exec(first);
     let duration: number | null = null;
     if (match) {
       const amount = Number(match[1]);
@@ -121,4 +121,8 @@ const afkCommand = basic("afk", "Set your AFK status with an optional duration a
     afk.set(ctx.userId, { reason, expiresAt: duration ? Date.now() + duration : null });
     await ctx.replyEmbed(infoEmbed("AFK enabled", "Reason: " + reason));
   });
-\nexport const basicCommands: BotCommand[] = [afkCommand, ping, stats, source, branding, invite, server, members, user, raw, rules];\n\nexport function getAfkStatus(userId: string): { reason: string; expiresAt: number | null } | null {\n  const status = afk.get(userId);\n  if (!status) return null;\n  if (status.expiresAt !== null && status.expiresAt <= Date.now()) { afk.delete(userId); return null; }\n  return status;\n}\nexport function clearAfkStatus(userId: string): boolean { return afk.delete(userId); }
+
+export const basicCommands: BotCommand[] = [afkCommand, ping, stats, source, branding, invite, server, members, user, raw, rules];
+
+export function getAfkStatus(userId: string): { reason: string; expiresAt: number | null } | null {\n  const status = afk.get(userId);\n  if (!status) return null;\n  if (status.expiresAt !== null && status.expiresAt <= Date.now()) { afk.delete(userId); return null; }\n  return status;\n}
+export function clearAfkStatus(userId: string): boolean { return afk.delete(userId); }
