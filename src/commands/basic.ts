@@ -122,7 +122,90 @@ const afkCommand = basic("afk", "Set your AFK status with an optional duration a
     await ctx.replyEmbed(infoEmbed("AFK enabled", "Reason: " + reason));
   });
 
-export const basicCommands: BotCommand[] = [afkCommand, ping, stats, source, branding, invite, server, members, user, raw, rules];
+
+const pypi = basic("pypi", "Look up a Python package on PyPI.",
+  new SlashCommandBuilder().setName("pypi").setDescription("Look up a PyPI package.")
+    .addStringOption(o => o.setName("package").setDescription("Package name").setRequired(true)),
+  async ctx => {
+    const name = ctx.args[0]?.trim();
+    if (!name || !/^[A-Za-z0-9_.-]{1,200}$/u.test(name)) {
+      await ctx.replyEmbed(errorEmbed("Invalid package", "Provide a valid PyPI package name.")); return;
+    }
+    try {
+      const response = await fetch("https://pypi.org/pypi/" + encodeURIComponent(name) + "/json", { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(response.status === 404 ? "Package not found." : "PyPI request failed.");
+      const data = await response.json() as { info: { name: string; version: string; summary: string; project_url: string } };
+      await ctx.replyEmbed(infoEmbed(data.info.name + " • " + data.info.version, (data.info.summary || "No summary available.") + "\\n" + data.info.project_url));
+    } catch (error) {
+      await ctx.replyEmbed(errorEmbed("PyPI lookup failed", error instanceof Error ? error.message : "Try again later."));
+    }
+  });
+
+const pep = basic("pep", "Open a Python Enhancement Proposal by number.",
+  new SlashCommandBuilder().setName("pep").setDescription("Look up a Python PEP.")
+    .addIntegerOption(o => o.setName("number").setDescription("PEP number").setMinValue(0).setMaxValue(9999).setRequired(true)),
+  async ctx => {
+    const number = Number(ctx.args[0]);
+    if (!Number.isInteger(number) || number < 0 || number > 9999) {
+      await ctx.replyEmbed(errorEmbed("Invalid PEP", "Provide a valid PEP number.")); return;
+    }
+    const padded = String(number).padStart(4, "0");
+    await ctx.replyEmbed(infoEmbed("Python PEP " + number, "[Open PEP " + number + "](https://peps.python.org/pep-" + padded + "/)"));
+  });
+
+const docs = basic("docs", "Search the official Python documentation.",
+  new SlashCommandBuilder().setName("docs").setDescription("Search Python documentation.")
+    .addStringOption(o => o.setName("query").setDescription("Search query")),
+  async ctx => {
+    const query = ctx.args.join(" ").trim();
+    const url = query ? "https://docs.python.org/3/search.html?q=" + encodeURIComponent(query) : "https://docs.python.org/3/";
+    await ctx.replyEmbed(infoEmbed("Python documentation", "[Open Python documentation" + (query ? " search" : "") + "](" + url + ")"));
+  });
+
+const stackoverflow = basic("stackoverflow", "Search Stack Overflow for programming questions.",
+  new SlashCommandBuilder().setName("stackoverflow").setDescription("Search Stack Overflow.")
+    .addStringOption(o => o.setName("query").setDescription("Search query").setRequired(true)),
+  async ctx => {
+    const query = ctx.args.join(" ").trim();
+    if (!query) { await ctx.replyEmbed(errorEmbed("Missing query", "Provide a search query.")); return; }
+    await ctx.replyEmbed(infoEmbed("Stack Overflow search",
+      "[Search for " + query.slice(0, 100) + "](https://stackoverflow.com/search?q=" + encodeURIComponent(query) + ")"));
+  });
+
+const charinfo = basic("charinfo", "Show Unicode code points for characters.",
+  new SlashCommandBuilder().setName("charinfo").setDescription("Show Unicode character information.")
+    .addStringOption(o => o.setName("characters").setDescription("Characters to inspect (up to 20)").setRequired(true)),
+  async ctx => {
+    const chars = [...ctx.args.join(" ")].slice(0, 20);
+    if (!chars.length) { await ctx.replyEmbed(errorEmbed("Missing characters", "Provide one or more characters.")); return; }
+    const lines = chars.map(char => char + " — U+" + char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0"));
+    await ctx.replyEmbed(infoEmbed("Unicode character information", lines.join("\\n")));
+  });
+
+const snowflake = basic("snowflake", "Show creation timestamps for Discord snowflake IDs.",
+  new SlashCommandBuilder().setName("snowflake").setDescription("Decode Discord snowflake IDs.")
+    .addStringOption(o => o.setName("ids").setDescription("One or more Discord IDs").setRequired(true)),
+  async ctx => {
+    const ids = ctx.args.join(" ").split(/[\\s,]+/u).filter(Boolean).slice(0, 10);
+    if (!ids.length || ids.some(id => !/^\\d{17,20}$/u.test(id))) {
+      await ctx.replyEmbed(errorEmbed("Invalid snowflake", "Provide up to 10 valid Discord IDs.")); return;
+    }
+    const lines = ids.map(id => id + " — " + new Date(Number(BigInt(id) >> 22n) + 1420070400000).toISOString());
+    await ctx.replyEmbed(infoEmbed("Discord snowflake timestamps", lines.join("\\n")));
+  });
+
+const zen = basic("zen", "Open The Zen of Python (PEP 20).",
+  new SlashCommandBuilder().setName("zen").setDescription("Open The Zen of Python.")
+    .addIntegerOption(o => o.setName("line").setDescription("Optional line number").setMinValue(1).setMaxValue(19)),
+  async ctx => {
+    const line = Number(ctx.args[0]);
+    if (ctx.args[0] && (!Number.isInteger(line) || line < 1 || line > 19)) {
+      await ctx.replyEmbed(errorEmbed("Invalid line", "Choose a line from 1 to 19.")); return;
+    }
+    await ctx.replyEmbed(infoEmbed("The Zen of Python", (ctx.args[0] ? "Requested line: " + line + "\\n" : "") + "[Read PEP 20](https://peps.python.org/pep-0020/)"));
+  });
+
+export const basicCommands: BotCommand[] = [afkCommand, ping, stats, source, branding, invite, server, members, user, raw, rules, pypi, pep, docs, stackoverflow, charinfo, snowflake, zen];
 
 export function getAfkStatus(userId: string): { reason: string; expiresAt: number | null } | null {
   const status = afk.get(userId);
