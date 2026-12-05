@@ -3,8 +3,8 @@ import type { BotCommand } from "../core/command-types";
 import { infoEmbed, errorEmbed } from "../embeds";
 import { env } from "../config/runtime";
 
-function basic(name: string, description: string, slash: SlashCommandBuilder, execute: BotCommand["execute"]): BotCommand {
-  return { name, description, category: "Basic", access: "public", slash, execute };
+function basic(name: string, description: string, slash: BotCommand["slash"], execute: (context: Parameters<BotCommand["execute"]>[0]) => Promise<unknown>): BotCommand {
+  return { name, description, category: "Basic", access: "public", slash, execute: async context => { await execute(context); } };
 }
 
 const stats = basic("stats", "Show uptime, latency, and memory usage.",
