@@ -124,5 +124,16 @@ const afkCommand = basic("afk", "Set your AFK status with an optional duration a
 
 export const basicCommands: BotCommand[] = [afkCommand, ping, stats, source, branding, invite, server, members, user, raw, rules];
 
-export function getAfkStatus(userId: string): { reason: string; expiresAt: number | null } | null {\n  const status = afk.get(userId);\n  if (!status) return null;\n  if (status.expiresAt !== null && status.expiresAt <= Date.now()) { afk.delete(userId); return null; }\n  return status;\n}
-export function clearAfkStatus(userId: string): boolean { return afk.delete(userId); }
+export function getAfkStatus(userId: string): { reason: string; expiresAt: number | null } | null {
+  const status = afk.get(userId);
+  if (!status) return null;
+  if (status.expiresAt !== null && status.expiresAt <= Date.now()) {
+    afk.delete(userId);
+    return null;
+  }
+  return status;
+}
+
+export function clearAfkStatus(userId: string): boolean {
+  return afk.delete(userId);
+}
