@@ -64,26 +64,26 @@ const user = basic("user", "Show information about a server member.",
     .addUserOption(o => o.setName("member").setDescription("Member to inspect")),
   async ctx => {
     if (!ctx.guildId) { await ctx.replyEmbed(errorEmbed("Server only", "Use this command in a server.")); return; }
-    const id = ctx.args[0]?.match(/\\d{17,20}/u)?.[0] ?? ctx.userId;
+    const id = ctx.args[0]?.match(/\d{17,20}/u)?.[0] ?? ctx.userId;
     const guild = await ctx.client.guilds.fetch(ctx.guildId);
     const member = await guild.members.fetch(id).catch(() => null);
     if (!member) { await ctx.replyEmbed(errorEmbed("Member not found", "That user is not in this server.")); return; }
     await ctx.replyEmbed(infoEmbed("User information",
-      "User: " + member.user.tag + "\\nID: " + member.id + "\\nBot: " + (member.user.bot ? "Yes" : "No") +
-      "\\nCreated: " + member.user.createdAt.toISOString() + "\\nJoined: " + (member.joinedAt?.toISOString() ?? "Unknown")));
+      "User: " + member.user.tag + "\nID: " + member.id + "\nBot: " + (member.user.bot ? "Yes" : "No") +
+      "\nCreated: " + member.user.createdAt.toISOString() + "\nJoined: " + (member.joinedAt?.toISOString() ?? "Unknown")));
   });
 
 const raw = basic("raw", "Show the raw content of a message by ID.",
   new SlashCommandBuilder().setName("raw").setDescription("Show raw message content.")
     .addStringOption(o => o.setName("message_id").setDescription("Message ID").setRequired(true)),
   async ctx => {
-    const id = ctx.args[0]?.match(/\\d{17,20}/u)?.[0];
+    const id = ctx.args[0]?.match(/\d{17,20}/u)?.[0];
     if (!id) { await ctx.replyEmbed(errorEmbed("Invalid message ID", "Provide a valid Discord message ID.")); return; }
     const channel = await ctx.client.channels.fetch(ctx.channelId).catch(() => null);
     if (!channel?.isTextBased() || !("messages" in channel)) { await ctx.replyEmbed(errorEmbed("Unsupported channel", "Messages cannot be fetched here.")); return; }
     const message = await channel.messages.fetch(id).catch(() => null);
     if (!message) { await ctx.replyEmbed(errorEmbed("Message not found", "The message is unavailable or inaccessible.")); return; }
-    await ctx.replyEmbed(infoEmbed("Raw message content", "Message ID: " + id + "\\nAuthor: <@" + message.author.id + ">\\n" + (message.content || "[No text content]").slice(0, 3500)));
+    await ctx.replyEmbed(infoEmbed("Raw message content", "Message ID: " + id + "\nAuthor: <@" + message.author.id + ">\n" + (message.content || "[No text content]").slice(0, 3500)));
   });
 
 const rules = basic("rules", "Link to the server rules channel.",
@@ -94,7 +94,31 @@ const rules = basic("rules", "Link to the server rules channel.",
     const guild = await ctx.client.guilds.fetch(ctx.guildId);
     if (!guild.rulesChannelId) { await ctx.replyEmbed(infoEmbed("Server rules", "No rules channel is configured.")); return; }
     await ctx.replyEmbed(infoEmbed("Server rules", "Read the rules in <#" + guild.rulesChannelId + ">." +
-      (ctx.args[0] ? "\\nRequested rule: " + ctx.args[0] : "")));
+      (ctx.args[0] ? "\nRequested rule: " + ctx.args[0] : "")));
   });
 
-export const basicCommands: BotCommand[] = [ping, stats, source, branding, invite, server, members, user, raw, rules];
+
+const afk = new Map<string, { reason: string; expiresAt: number | null }>();
+const afkCommand = basic("afk", "Set your AFK status with an optional duration and reason.",
+  new SlashCommandBuilder().setName("afk").setDescription("Set your AFK status.")
+    .addStringOption(o => o.setName("duration").setDescription("Duration such as 2h or 1d"))
+    .addStringOption(o => o.setName("reason").setDescription("AFK reason")),
+  async ctx => {
+    const first = ctx.args[0] ?? "";
+    const match = /^(\\d+)(m|h|d)$/iu.exec(first);
+    let duration: number | null = null;
+    if (match) {
+      const amount = Number(match[1]);
+      const unit = match[2]!.toLowerCase();
+      const ms = amount * (unit === "m" ? 60000 : unit === "h" ? 3600000 : 86400000);
+      if (Number.isSafeInteger(amount) && amount > 0 && ms <= 30 * 86400000) duration = ms;
+    }
+    if (first && !duration && ctx.args.length > 1) {
+      await ctx.replyEmbed(errorEmbed("Invalid duration", "Use 30m, 2h, or 1d. Maximum duration is 30 days."));
+      return;
+    }
+    const reason = (duration ? ctx.args.slice(1) : ctx.args).join(" ").slice(0, 300) || "AFK";
+    afk.set(ctx.userId, { reason, expiresAt: duration ? Date.now() + duration : null });
+    await ctx.replyEmbed(infoEmbed("AFK enabled", "Reason: " + reason));
+  });
+\nexport const basicCommands: BotCommand[] = [afkCommand, ping, stats, source, branding, invite, server, members, user, raw, rules];\n\nexport function getAfkStatus(userId: string): { reason: string; expiresAt: number | null } | null {\n  const status = afk.get(userId);\n  if (!status) return null;\n  if (status.expiresAt !== null && status.expiresAt <= Date.now()) { afk.delete(userId); return null; }\n  return status;\n}\nexport function clearAfkStatus(userId: string): boolean { return afk.delete(userId); }
