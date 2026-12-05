@@ -1,5 +1,6 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SlashCommandBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../core/command-types";
+import { infoEmbed } from "../embeds";
 import { gameMoveAction, playRps } from "../modules/games/engine";
 import { startSession, moveSession } from "../modules/games/sessions";
 import { startBoardGame, moveBoardGame } from "../modules/games/board-sessions";
@@ -49,7 +50,7 @@ export const gamesCommand: BotCommand = {
     new ButtonBuilder().setCustomId("pvp:accept:" + challenge.id).setLabel("Accept").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId("pvp:decline:" + challenge.id).setLabel("Decline").setStyle(ButtonStyle.Secondary),
    );
-   const embed = new EmbedBuilder().setTitle("Tic-Tac-Toe challenge").setDescription("<@" + ctx.userId + "> challenged <@" + targetId + ">. Only the challenged member can respond.");
+   const embed = infoEmbed("Tic-Tac-Toe challenge", "<@" + ctx.userId + "> challenged <@" + targetId + ">. Only the challenged member can respond.");
    await ctx.replyEmbed(embed, [row]);
    return;
   }
