@@ -1,5 +1,5 @@
+import { basicCommands } from "../commands/basic";
 import { CommandRegistry } from "./command-registry";
-import { pingCommand } from "../commands/ping";
 import { createHelpCommand } from "../commands/help";
 import { honeypotCommand } from "../commands/honeypot";
 import { moderationCommand } from "../commands/moderation";
@@ -13,7 +13,7 @@ import { securityCommand } from "../commands/security";
 export function buildRegistry(): CommandRegistry {
   const registry = new CommandRegistry();
   const commands = [
-    { command: pingCommand, category: "Basic" },
+    ...basicCommands.map(command => ({ command, category: "Basic" as const })),
     { command: honeypotCommand, category: "AntiRaid" },
     { command: moderationCommand, category: "Moderation" },
     { command: programmingCommand, category: "Basic" },
