@@ -55,7 +55,26 @@ Set these in the hosting panel's environment-variable page:
 
 Alternatively, copy `.env.example` to `.env` in the project root and edit it. Never publish or commit `.env`.
 
-## 4. Hosting panels and locked startup commands
+## 4. HeavenCloud (Bun runtime, no custom startup command)
+
+When creating a HeavenCloud server, choose **Bun** from the runtime buttons. Do not choose Node.js: this project imports Bun's native `bun:sqlite` driver, which Node.js + `ts-node` cannot resolve. Python is also not supported.
+
+Use the following panel configuration:
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Bun |
+| Main File | `src/index.ts` |
+| Working directory | Project root (the directory containing `package.json`) |
+| Startup command | Keep HeavenCloud's generated Bun command unchanged |
+
+`src/index.ts` is 13 characters, so it fits the 16-character Main File field. Upload or clone the complete repository into the project root; do not upload only `src/` or leave the files nested inside an extra archive folder. Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` in the panel's environment variables.
+
+The selected Bun server template must run its normal dependency-install step before starting the entry point. Keep that default install step enabled. The application runs its numbered SQLite migrations automatically at startup. Do not run migrations manually and do not delete the persistent `data/` directory when updating the bot.
+
+For a new Discord application, slash commands must be registered once. Use the panel's console to run `bun run register-commands` from the project root, or use an install/deploy step that runs it once. It is not necessary on every restart unless slash-command definitions change.
+
+## 5. Other hosting panels and locked startup commands
 
 For a panel whose project root is `/home/container`, the repository must be laid out as:
 
@@ -88,7 +107,7 @@ If the host's fixed command only runs `bun run src/index.ts`, with no install/bu
 
 Do not blindly run `git pull` on every production restart if the host allows you to change that behavior. Automatic pulls can introduce unreviewed code during a restart.
 
-## 5. Docker deployment (no panel startup command required)
+## 6. Docker deployment (no panel startup command required)
 
 Use this path on hosts that support Docker but do not expose startup-command configuration.
 
@@ -99,7 +118,7 @@ Use this path on hosts that support Docker but do not expose startup-command con
 
 Docker installs production dependencies while building the image and starts `src/index.ts`. Compose uses a named Docker volume (`bot-data`) for SQLite persistence, avoiding bind-mount ownership problems.
 
-## 6. First start
+## 7. First start
 
 1. Install production dependencies with `bash scripts/install.sh`, or use the host's install/build step.
 2. Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` in the panel or in a private `.env` file.
@@ -109,7 +128,7 @@ Docker installs production dependencies while building the image and starts `src
 
 The bot requires the Discord **Message Content Intent** and **Server Members Intent**. Guild Moderation and Guild Webhooks events are also used by security monitoring. Grant only the Discord permissions needed by the features you enable; anti-nuke attribution requires **View Audit Log**.
 
-## 7. Persistence and upgrades
+## 8. Persistence and upgrades
 
 - Keep the configured SQLite database file and the `data/` directory on persistent storage.
 - Do not delete the database when updating the source.
@@ -117,7 +136,7 @@ The bot requires the Discord **Message Content Intent** and **Server Members Int
 - Install dependencies again after changing `package.json`.
 - Review release notes before deploying updates.
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 ### `Cannot find package 'discord.js'`
 
