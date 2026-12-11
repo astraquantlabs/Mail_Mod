@@ -24,7 +24,21 @@ bun run start
 
 Database migrations also run automatically at bot startup. Run `bun run register-commands` again only when slash-command definitions change or when deploying the bot to a new application. Keep `.env` private and never commit it.
 
-### Hosting panels, including panels with a locked startup command
+### HeavenCloud (no custom startup command)
+
+Create the server using the **Bun** runtime option, not Node.js or Python. The repository is a Bun + TypeScript application and uses Bun's built-in SQLite driver.
+
+Use these panel values:
+
+- **Runtime / server type:** Bun
+- **Main File:** `src/index.ts` (13 characters; within HeavenCloud's 16-character limit)
+- **Working directory:** the project root containing `package.json`
+
+Keep HeavenCloud's generated Bun startup command unchanged. Do not select the Node.js image and do not use `ts-node`: Node.js + `ts-node` cannot load the project's `bun:sqlite` database driver. Set `DISCORD_TOKEN` and `DISCORD_APPLICATION_ID` in the panel's environment variables. The Bun server template must install the project's package dependencies before launching the main file; if the selected template exposes a dependency-install setting, leave its normal Bun install step enabled.
+
+After the first start, confirm the console reports `Bot ready`. Slash-command definitions still need to be registered once for a new Discord application using the documented registration step below.
+
+### Other hosting panels
 
 Deploy the repository contents directly into the server working directory:
 
