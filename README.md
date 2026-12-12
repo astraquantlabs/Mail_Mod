@@ -1,6 +1,6 @@
 # Programming Bot
 
-A standalone, self-hosted Discord bot built with Bun, TypeScript, discord.js v14, and SQLite WAL. There is no web dashboard. Setup and security configuration are performed through admin-only Discord commands.
+An open-source, self-hosted Discord bot for programming communities, built with Bun, TypeScript, discord.js v14, and SQLite WAL. It combines configurable automod, moderation, anti-nuke protection, modmail, and programming lookup commands for PyPI, GitHub, and Stack Overflow. There is no web dashboard; setup and security configuration are performed through admin-only Discord commands.
 
 ## Runtime and setup
 
