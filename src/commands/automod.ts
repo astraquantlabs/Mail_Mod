@@ -50,7 +50,10 @@ export const automodCommand: BotCommand = {
       }
       next.deleteThreshold = score;
     } else if (subcommand === "escalation") {
-      const [firstStrikes, firstMinutes, secondStrikes, secondMinutes] = values.map(Number);
+      const firstStrikes = Number(values[0] ?? "");
+      const firstMinutes = Number(values[1] ?? "");
+      const secondStrikes = Number(values[2] ?? "");
+      const secondMinutes = Number(values[3] ?? "");
       next = { ...next, firstTimeoutStrikes: firstStrikes, firstTimeoutMinutes: firstMinutes,
         secondTimeoutStrikes: secondStrikes, secondTimeoutMinutes: secondMinutes };
       const validated = readAutomodPolicy(next);
