@@ -118,6 +118,8 @@ This repository is an actively developed baseline, not a fully hardened, product
 ## Configuration commands
 
 - `/setup`: prefix, staff role, mod-log and modmail-log channels, automod toggle, custom blocked-term add/remove/list, status.
+- `/automod`: administrator-only deletion threshold and two-tier strike timeout configuration; `/automod status` shows the active policy.
+- `/announce`: administrator-only announcement embeds sent to a selected server text channel. Mentions are suppressed by default.
 - `/security`: anti-nuke mode, trusted administrators, automod exemptions.
 - `/honeypot`: set channel, manage explicit bot allowlist, status.
 - `/modmail setup`: configure the private ticket category.

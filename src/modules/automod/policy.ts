@@ -4,6 +4,7 @@ import { isAllowlisted,recordSecurityEvent } from "../../database/repositories/s
 import { hasAccess } from "../../core/permission-guard";
 import { createCase,countRecentAutomodStrikes } from "../moderation/cases";
 import { calculateAutomodPunishment } from "./punishment";
+import { readAutomodPolicy } from "./config";
 import { detectMessage } from "./detector";
 import { getStringConfigList,isAutomodExempt } from "./exemptions";
 import { detectAttachmentRisk } from "./attachments";
@@ -22,6 +23,7 @@ export async function evaluateAutomod(message:Message):Promise<void>{
  const allowedChannels=getStringConfigList(settings.config,"automodAllowedChannels"),allowedRoles=getStringConfigList(settings.config,"automodAllowedRoles");
  if(isAutomodExempt({channelId:message.channelId,roleIds:[...member.roles.cache.keys()],allowedChannels,allowedRoles}))return;
  const blockedTerms=getStringConfigList(settings.config,"blockedTerms");
+ const automodPolicy=readAutomodPolicy(settings.config.automodPolicy);
  const findings=detectMessage({content:message.content,userId:message.author.id,guildId:message.guild.id,mentionCount:message.mentions.users.size+message.mentions.roles.size+(message.mentions.everyone?10:0),channelId:message.channelId,config:{blockedTerms}});
  const imageAttachments=[...message.attachments.values()].filter(a=>a.contentType?.startsWith("image/")).slice(0,3);
  for(const attachment of message.attachments.values()){const risk=detectAttachmentRisk(attachment.name);if(risk)findings.push(risk);}
@@ -31,12 +33,12 @@ export async function evaluateAutomod(message:Message):Promise<void>{
  const localScore=findings.length?Math.max(...findings.map(f=>f.score)):0;
  if(env.OPENAI_API_KEY&&(localScore>=25||imageAttachments.length)){try{findings.push(...await moderateWithOpenAI({apiKey:env.OPENAI_API_KEY,text:message.content,images:imageAttachments}));}catch(error){logger.warn({err:error,guildId:message.guild.id},"AI moderation unavailable; local checks remain active");}}
  if(!findings.length)return;
- const score=Math.max(...findings.map(f=>f.score)),shouldDelete=score>=50;
+ const score=Math.max(...findings.map(f=>f.score)),shouldDelete=score>=automodPolicy.deleteThreshold;
  let deleted=false;if(shouldDelete){try{await message.delete();deleted=true;}catch(error){logger.warn({err:error,guildId:message.guild.id},"Automod could not delete message");}}
  let punishment="none";
  if(shouldDelete&&deleted){try{
   createCase(message.guild.id,message.author.id,message.client.user?.id??"0","automod_strike",findings.map(f=>f.rule).join(", "));
-  const strikes=countRecentAutomodStrikes(message.guild.id,message.author.id),policy=calculateAutomodPunishment(strikes);
+  const strikes=countRecentAutomodStrikes(message.guild.id,message.author.id),policy=calculateAutomodPunishment(strikes,automodPolicy);
   if(policy.timeoutMs>0){const target=member??await message.guild.members.fetch(message.author.id).catch(()=>null),bot=await message.guild.members.fetchMe();if(target&&target.id!==message.guild.ownerId&&target.roles.highest.position<bot.roles.highest.position&&bot.permissions.has(PermissionFlagsBits.ModerateMembers)){await target.timeout(policy.timeoutMs,"Automod escalation after "+strikes+" strikes in 24 hours.");punishment="timeout "+Math.round(policy.timeoutMs/60_000)+"m";}}
  }catch(error){logger.warn({err:error,guildId:message.guild.id,userId:message.author.id},"Automod escalation failed");}}
  const reason=findings.map(f=>f.rule).join(", ");
