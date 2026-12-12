@@ -31,7 +31,7 @@ export const announceCommand: BotCommand = {
     const parsed = ctx.args[1] === "|"
       ? parsePrefixAnnouncement(ctx.args)
       : (() => {
-          const channelId = ctx.args[0]?.match(/\\d{17,20}/u)?.[0];
+          const channelId = ctx.args[0]?.match(/\d{17,20}/u)?.[0];
           const title = (ctx.args[1] ?? "").trim();
           const body = ctx.args.slice(2).join(" ").trim();
           return channelId && title && body && title.length <= 256 && body.length <= 4000
@@ -41,7 +41,7 @@ export const announceCommand: BotCommand = {
       await ctx.replyEmbed(errorEmbed("Invalid announcement", "Use /announce with channel, title and message, or !announce #channel | title | message."));
       return;
     }
-    const destinationId = ctx.args[0]?.match(/\d{17,20}/u)?.[0];
+    const destinationId = parsed.channelId;
     const destination = destinationId ? await ctx.client.channels.fetch(destinationId).catch(() => null) : null;
     if (!destination || !destination.isTextBased() || !("send" in destination) ||
         !("guildId" in destination) || destination.guildId !== ctx.guildId) {
