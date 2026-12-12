@@ -2,7 +2,7 @@ import { ChannelType, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } f
 import type { BotCommand } from "../core/command-types";
 import { errorEmbed, successEmbed } from "../embeds";
 
-function parsePrefixAnnouncement(args: string[]): { channelId: string; title: string; body: string } | null {
+export function parsePrefixAnnouncement(args: string[]): { channelId: string; title: string; body: string } | null {
   const parts = args.join(" ").split("|").map(part => part.trim());
   const channelId = parts[0]?.match(/^<#(\d{17,20})>$/u)?.[1] ?? parts[0]?.match(/^(\d{17,20})$/u)?.[1];
   const title = parts[1] ?? "";
@@ -28,16 +28,18 @@ export const announceCommand: BotCommand = {
       await ctx.replyEmbed(errorEmbed("Server only", "Announcements can only be published inside a server."));
       return;
     }
-    const channelId = ctx.args[0]?.match(/\d{17,20}/u)?.[0];
-    const title = (ctx.args[1] ?? "").trim();
-    const body = ctx.args.slice(2).join(" ").trim();
-    if (!channelId || !title || !body || title.length > 256 || body.length > 4000) {
-      const parsed = parsePrefixAnnouncement(ctx.args);
-      if (!parsed) {
-        await ctx.replyEmbed(errorEmbed("Invalid announcement", "Use /announce with channel, title and message, or !announce #channel | title | message."));
-        return;
-      }
-      ctx.args = [parsed.channelId, parsed.title, parsed.body];
+    const parsed = ctx.args[1] === "|"
+      ? parsePrefixAnnouncement(ctx.args)
+      : (() => {
+          const channelId = ctx.args[0]?.match(/\\d{17,20}/u)?.[0];
+          const title = (ctx.args[1] ?? "").trim();
+          const body = ctx.args.slice(2).join(" ").trim();
+          return channelId && title && body && title.length <= 256 && body.length <= 4000
+            ? { channelId, title, body } : null;
+        })();
+    if (!parsed) {
+      await ctx.replyEmbed(errorEmbed("Invalid announcement", "Use /announce with channel, title and message, or !announce #channel | title | message."));
+      return;
     }
     const destinationId = ctx.args[0]?.match(/\d{17,20}/u)?.[0];
     const destination = destinationId ? await ctx.client.channels.fetch(destinationId).catch(() => null) : null;
@@ -53,8 +55,8 @@ export const announceCommand: BotCommand = {
       await ctx.replyEmbed(errorEmbed("Missing permissions", "I need View Channel, Send Messages and Embed Links in the destination."));
       return;
     }
-    const embed = new EmbedBuilder().setColor(0x3498db).setTitle(ctx.args[1]!.slice(0, 256))
-      .setDescription(ctx.args.slice(2).join(" ").slice(0, 4000))
+    const embed = new EmbedBuilder().setColor(0x3498db).setTitle(parsed.title.slice(0, 256))
+      .setDescription(parsed.body.slice(0, 4000))
       .setAuthor({ name: "Programming Bot" }).setFooter({ text: "Server announcement" }).setTimestamp();
     try {
       await destination.send({ embeds: [embed], allowedMentions: { parse: [] } });
