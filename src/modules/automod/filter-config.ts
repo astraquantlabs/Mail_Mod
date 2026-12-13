@@ -31,7 +31,7 @@ export function addBlockedTerms(guildId: string, terms: string[]): { added: stri
   const current = getBlockedTerms(guildId), next = [...current], added: string[] = [], skipped: string[] = [];
   for (const raw of terms) {
     const term = raw.trim().toLowerCase();
-    if (!term || term.length > MAX_BLOCKED_TERM_LENGTH || /[\u0000-\u001f]/u.test(term) || next.includes(term) || next.length >= MAX_BLOCKED_TERMS) { skipped.push(raw); continue; }
+    if (!term || term.length > MAX_BLOCKED_TERM_LENGTH || [...term].some(char => char.charCodeAt(0) < 32) || next.includes(term) || next.length >= MAX_BLOCKED_TERMS) { skipped.push(raw); continue; }
     next.push(term); added.push(term);
   }
   updateGuildConfig(guildId, { blockedTerms: next }); return { added, skipped };
