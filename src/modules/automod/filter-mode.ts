@@ -35,8 +35,8 @@ function extraHits(message: Message, settings: ReturnType<typeof getFilterSettin
   if (message.content.length > 1_800) add("character_limit", "Message exceeds the 1,800 character automod threshold.", "character_limit", settings.character_limit.heat * (message.content.length - 1_800));
   if ((message.content.match(/\n/gu) ?? []).length > 8) add("newline_spam", "Message contains too many line breaks.", "newline_spam");
   if (message.attachments.size > 3) add("attachment_spam", "Message contains more than three attachments.", "attachment_spam");
-  const customEmojiCount = (message.content.match(/<a?:[A-Za-z0-9_]{2,32}:\\d{17,20}>/gu) ?? []).length;
-  const unicodeEmojiCount = [...message.content.matchAll(/\\p{Extended_Pictographic}/gu)].length;
+  const customEmojiCount = (message.content.match(/<a?:[A-Za-z0-9_]{2,32}:\d{17,20}>/gu) ?? []).length;
+  const unicodeEmojiCount = [...message.content.matchAll(/\p{Extended_Pictographic}/gu)].length;
   if (!alreadyDetectedEmoji && customEmojiCount + unicodeEmojiCount > 14) add("emoji_spam", "Message contains too many Unicode and custom emojis.", "emoji_spam");
   const urls = extractUrls(message.content);
   if (settings.anti_links.enabled) {

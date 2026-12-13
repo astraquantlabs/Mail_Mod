@@ -9,6 +9,7 @@ import { logger } from "../../core/logger";
 import { AUTOMOD_FILTERS, updateFilterSetting, type AutomodFilterId } from "./settings";
 import { getFilterSettings, imageModerationAvailable, saveFilterSettings } from "./filter-config";
 import { buildSetupAutomodPanel, buildMasterSettingsPanel, parseFilterModalInput } from "./panels";
+import { formatMuteDuration } from "./duration";
 
 const registeredClients = new WeakSet<Client>();
 function authorized(member: Parameters<typeof hasAccess>[1], userId: string, ownerId: string): boolean {
@@ -66,7 +67,7 @@ export async function openMasterSettingsPanel(ctx: CommandContext): Promise<void
       modal.addComponents(
         new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("punishment").setLabel("Punishment: mute, kick, ban, auto mute").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(20).setValue(current.punishment)),
         new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("heat").setLabel("Heat Value (0–100)").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(8).setValue(String(current.heat))),
-        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("duration").setLabel("Mute Duration (e.g. 10m)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(12).setValue("10m")),
+        new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId("duration").setLabel("Mute Duration (e.g. 10m)").setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(12).setValue(formatMuteDuration(current.durationMinutes))),
       );
       await interaction.showModal(modal);
     } catch (error) {
@@ -93,6 +94,12 @@ export function registerAutomodPanelHandlers(client: Client): void {
         const next = updateFilterSetting(getFilterSettings(interaction.guildId), filter.id as AutomodFilterId, parsed.value);
         saveFilterSettings(interaction.guildId, next);
         await interaction.reply({ embeds: [successEmbed("Filter settings saved", filter.label + " settings were updated.")], ephemeral: true });
+        const sourceMessage = (interaction as unknown as { message?: Message }).message;
+        if (sourceMessage) {
+          const refreshed = buildMasterSettingsPanel(next);
+          await sourceMessage.edit({ embeds: [refreshed.embed], components: refreshed.components }).catch(error =>
+            logger.warn({ err: error, guildId: interaction.guildId }, "Could not refresh automod master settings panel"));
+        }
       } catch (error) {
         logger.error({ err: error, guildId: interaction.guildId, filterId }, "Automod filter settings save failed");
         await interaction.reply({ embeds: [errorEmbed("Save failed", "Could not save these settings.")], ephemeral: true }).catch(() => undefined);

@@ -17,7 +17,7 @@ function isTrustedHost(host:string,domains:string[]):boolean{return domains.some
 export function detectSuspiciousLinks(content:string,blockInvites=true):LinkFinding[]{
  const findings:LinkFinding[]=[];
  const compact=content.toLowerCase().replace(/[\s()[\].]/gu,"");
- if(blockInvites&&/(?:discordgg\/|discordappcom\/invite\/)/u.test(compact))findings.push({rule:"discord_invite",score:65,reason:"Discord invite links are disabled here."});
+ if(blockInvites&&/(?:discordgg\/|discordcom\/invite\/|discordappcom\/invite\/)/u.test(compact))findings.push({rule:"discord_invite",score:65,reason:"Discord invite links are disabled here."});
  for(const raw of extractUrls(content)){
   let url:URL;try{url=new URL(raw.startsWith("www.")?"https://"+raw:raw);}catch{continue;}
   const host=url.hostname.toLowerCase();
