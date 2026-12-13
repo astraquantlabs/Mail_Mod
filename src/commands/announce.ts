@@ -198,6 +198,9 @@ export const announceCommand: BotCommand = {
             new MediaGalleryItemBuilder().setURL(bannerUrl).setDescription(parsed.title),
           ));
         }
+        if (index === 0 && ping.content) {
+          container.addTextDisplayComponents(new TextDisplayBuilder().setContent(ping.content));
+        }
         container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
           "# " + parsed.title + (index > 0 ? " (continued)" : ""),
         ));
@@ -211,7 +214,6 @@ export const announceCommand: BotCommand = {
         await destination.send({
           components: [container],
           flags: MessageFlags.IsComponentsV2,
-          content: ping.content && index === 0 ? ping.content : undefined,
           allowedMentions: index === 0 ? ping.allowedMentions : { parse: [] },
         });
       }
