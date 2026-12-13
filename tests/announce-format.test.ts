@@ -17,7 +17,7 @@ describe("announcement formatting", () => {
 
   test("splits at whitespace rather than inside words", () => {
     const chunks = splitAnnouncementBody("alpha beta gamma delta", 10);
-    expect(chunks).toEqual(["alpha beta ", "gamma ", "delta"]);
+    expect(chunks).toEqual(["alpha ", "beta ", "gamma ", "delta"]);
   });
 
   test("rejects a single word that cannot fit in the limit", () => {
