@@ -4,7 +4,7 @@ export function splitAnnouncementBody(body: string, maxLength = 4_000): string[]
   const chunks: string[] = [];
   let remaining = body;
   while (remaining.length > maxLength) {
-    const window = remaining.slice(0, maxLength + 1);
+    const window = remaining.slice(0, maxLength);
     let boundary = window.lastIndexOf("\n");
     if (boundary < 0) boundary = Math.max(window.lastIndexOf(" "), window.lastIndexOf("\t"));
     if (boundary < 0) throw new Error("A single word exceeds the Components V2 text limit; add a line break or shorten it.");
