@@ -83,6 +83,7 @@ const RULE_FILTERS: Record<string, AutomodFilterId> = {
   message_burst: "anti_spam",
   duplicate_message: "anti_spam",
   cross_channel_duplicate: "similar_messages",
+  similar_message: "similar_messages",
   excessive_caps: "anti_caps",
   brand_lookalike: "anti_links",
   url_credentials: "anti_links",

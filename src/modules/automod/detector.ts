@@ -24,6 +24,23 @@ function missingOneCharacter(candidate:string,expected:string):boolean{
  while(i<candidate.length&&j<expected.length){if(candidate[i]===expected[j]){i++;j++;continue;}if(skipped)return false;skipped=true;j++;}
  return true;
 }
+function similarityRatio(left: string, right: string): number {
+  if (left === right) return 1;
+  if (Math.abs(left.length - right.length) > Math.max(left.length, right.length) * 0.1) return 0;
+  if (Math.max(left.length, right.length) > 1_000 || left.length < 3 || right.length < 3) return 0;
+  const counts = new Map<string, number>();
+  for (let index = 0; index < left.length - 1; index++) {
+    const pair = left.slice(index, index + 2);
+    counts.set(pair, (counts.get(pair) ?? 0) + 1);
+  }
+  let matches = 0;
+  for (let index = 0; index < right.length - 1; index++) {
+    const pair = right.slice(index, index + 2);
+    const count = counts.get(pair) ?? 0;
+    if (count > 0) { matches++; counts.set(pair, count - 1); }
+  }
+  return (2 * matches) / (left.length + right.length - 2);
+}
 function matchesBlockedTerm(content:string,term:string):boolean{
  const needle=normalizeForModeration(term);if(!needle)return false;
  if((" "+content+" ").includes(" "+needle+" "))return true;
@@ -59,10 +76,14 @@ export function detectMessage(input:{
  if(invisibleCount>config.invisibleCharLimit&&(maxInvisibleRun>=3||invisibleCount>=8))
   findings.push({rule:"invisible_text",score:55,reason:"Excessive invisible or directional control characters."});
  const key=input.guildId+":"+input.userId,previous=recent.get(key);
- if(previous&&now-previous.at<=config.duplicateWindowMs&&previous.text===normalized&&normalized.length>=8){
-  if(input.channelId&&previous.channelId&&input.channelId!==previous.channelId&&now-previous.at<=config.crossChannelWindowMs)
-   findings.push({rule:"cross_channel_duplicate",score:35,reason:"Repeated content was posted across channels; review before taking action."});
-  else findings.push({rule:"duplicate_message",score:55,reason:"Repeated message detected."});
+ if(previous&&now-previous.at<=config.duplicateWindowMs&&normalized.length>=8){
+  const ratio=similarityRatio(previous.text,normalized);
+  if(ratio>=0.9){
+   if(input.channelId&&previous.channelId&&input.channelId!==previous.channelId&&now-previous.at<=config.crossChannelWindowMs)
+    findings.push({rule:"cross_channel_duplicate",score:35,reason:"Very similar content was posted across channels."});
+   else if(ratio===1) findings.push({rule:"duplicate_message",score:55,reason:"Repeated message detected."});
+   else findings.push({rule:"similar_message",score:45,reason:"A near-duplicate recent message was detected."});
+  }
  }
  recent.set(key,{text:normalized,at:now,channelId:input.channelId??""});
  const times=(bursts.get(key)??[]).filter(time=>now-time<config.burstWindowMs);times.push(now);bursts.set(key,times);
