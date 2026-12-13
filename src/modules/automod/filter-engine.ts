@@ -1,4 +1,4 @@
-import { detectMessage, type Detection } from "./detector";
+import { type Detection } from "./detector";
 import { getFilterForRule, type AutomodFilterId, type AutomodFilterSettings } from "./settings";
 export type FilterHit = { filterId: AutomodFilterId; heat: number; reason: string; rule: string };
 export function toFilterHits(findings: Detection[], settings: AutomodFilterSettings): FilterHit[] {
@@ -17,8 +17,7 @@ export function applyHeat(hits: FilterHit[], content: string, settings: AutomodF
       const caps = letters.filter(char => char !== char.toLowerCase()).length;
       return { ...hit, heat: hit.heat * Math.max(1, caps) };
     }
-    if (hit.filterId === "character_limit") return { ...hit, heat: hit.heat * Math.max(1, content.length - 1800) };
+    if (hit.filterId === "character_limit") return { ...hit, heat: hit.heat * Math.max(1, content.length - 1_800) };
     return { ...hit, heat: Math.min(100, hit.heat) };
   }).filter(hit => Number.isFinite(hit.heat) && hit.heat > 0 && settings[hit.filterId].enabled);
 }
-export { detectMessage };
