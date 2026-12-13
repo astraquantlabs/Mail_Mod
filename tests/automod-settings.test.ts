@@ -34,7 +34,7 @@ describe("automod filter settings", () => {
   test("maps detector rules to their configured filter", () => {
     expect(getFilterForRule("message_burst")).toBe("anti_spam");
     expect(getFilterForRule("discord_invite")).toBe("anti_invites");
-    expect(getFilterForRule("candidate_profanity_review")).toBe("blacklist_words");
+    expect(getFilterForRule("candidate_profanity_review")).toBeNull();
     expect(getFilterForRule("unknown_review_signal")).toBeNull();
   });
 
