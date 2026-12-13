@@ -1,7 +1,7 @@
 import { type GuildMember, type Message } from "discord.js";
 import { logger } from "../../core/logger";
 import { env } from "../../config/runtime";
-import { addHeat, clearHeatState } from "./heat";
+import { addHeat, clearGuildHeatState } from "./heat";
 import { detectMessage } from "./detector";
 import { extractUrls } from "./links";
 import { detectAttachmentRisk } from "./attachments";
@@ -27,7 +27,7 @@ function recordOffence(guildId: string, userId: string, now = Date.now()): numbe
   }
   return count;
 }
-function extraHits(message: Message, settings: ReturnType<typeof getFilterSettings>, config: Record<string, unknown>): FilterHit[] {
+function extraHits(message: Message, settings: ReturnType<typeof getFilterSettings>, config: Record<string, unknown>, alreadyDetectedEmoji: boolean): FilterHit[] {
   const hits: FilterHit[] = [];
   const add = (filterId: FilterHit["filterId"], reason: string, rule: string, heat?: number) => {
     if (settings[filterId].enabled) hits.push({ filterId, reason, rule, heat: heat ?? settings[filterId].heat });
@@ -35,6 +35,9 @@ function extraHits(message: Message, settings: ReturnType<typeof getFilterSettin
   if (message.content.length > 1_800) add("character_limit", "Message exceeds the 1,800 character automod threshold.", "character_limit", settings.character_limit.heat * (message.content.length - 1_800));
   if ((message.content.match(/\n/gu) ?? []).length > 8) add("newline_spam", "Message contains too many line breaks.", "newline_spam");
   if (message.attachments.size > 3) add("attachment_spam", "Message contains more than three attachments.", "attachment_spam");
+  const customEmojiCount = (message.content.match(/<a?:[A-Za-z0-9_]{2,32}:\\d{17,20}>/gu) ?? []).length;
+  const unicodeEmojiCount = [...message.content.matchAll(/\\p{Extended_Pictographic}/gu)].length;
+  if (!alreadyDetectedEmoji && customEmojiCount + unicodeEmojiCount > 14) add("emoji_spam", "Message contains too many Unicode and custom emojis.", "emoji_spam");
   const urls = extractUrls(message.content);
   if (settings.anti_links.enabled) {
     for (const raw of urls) {
@@ -65,7 +68,7 @@ export async function evaluateFilterMode(message: Message, member: GuildMember, 
     mentionCount: message.mentions.users.size + message.mentions.roles.size + (message.mentions.everyone ? 10 : 0),
     config: { blockedTerms: getBlockedTerms(guildId, config) },
   });
-  const hits = [...toFilterHits(detections, settings), ...extraHits(message, settings, config)];
+  const hits = [...toFilterHits(detections, settings), ...extraHits(message, settings, config, detections.some(item => item.rule === "emoji_spam"))];
   const images = [...message.attachments.values()].filter(item => item.contentType?.startsWith("image/")).slice(0, 3);
   if (settings.image_moderation.enabled && images.length && imageModerationAvailable(guildId)) {
     try {
@@ -97,6 +100,6 @@ export async function evaluateFilterMode(message: Message, member: GuildMember, 
     .catch(error => logger.warn({ err: error, guildId }, "Automod notice failed"));
 }
 export function clearGuildHeat(guildId: string): void {
-  clearHeatState();
+  clearGuildHeatState(guildId);
   for (const key of offences.keys()) if (key.startsWith(guildId + ":")) offences.delete(key);
 }

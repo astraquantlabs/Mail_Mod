@@ -16,6 +16,7 @@ export const AUTOMOD_FILTERS = [
 ] as const;
 
 export type AutomodFilterId = typeof AUTOMOD_FILTERS[number]["id"];
+export function usesFilterMode(config: Record<string, unknown>): boolean { return config.automodFilterMode === true; }
 export type AutomodPunishmentType = "mute" | "kick" | "ban" | "auto_mute";
 export type AutomodFilterSetting = {
   enabled: boolean;

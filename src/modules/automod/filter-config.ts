@@ -18,7 +18,7 @@ export function setFilterEnabled(guildId: string, id: AutomodFilterId, enabled: 
   const next = updateFilterSetting(getFilterSettings(guildId), id, { enabled });
   saveFilterSettings(guildId, next); return next;
 }
-export function usesFilterMode(config: Config): boolean { return config.automodFilterMode === true; }
+export { usesFilterMode } from "./settings";
 export function isPremiumGuild(guildId: string): boolean {
   return (env.PREMIUM_GUILD_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean).includes(guildId);
 }

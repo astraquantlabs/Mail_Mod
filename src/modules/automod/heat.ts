@@ -93,6 +93,11 @@ export function addHeat(guildId: string, userId: string, amount: number, now = D
   return { heat, triggered };
 }
 
+export function clearGuildHeatState(guildId: string): void {
+  const prefix = guildId + ":";
+  for (const key of entries.keys()) if (key.startsWith(prefix)) entries.delete(key);
+}
+
 export function clearHeatState(): void {
   entries.clear();
 }
