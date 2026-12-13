@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parsePrefixAnnouncement } from "../src/commands/announce";
+import { parseAnnouncementPing, parsePrefixAnnouncement } from "../src/commands/announce";
 
 const channel = "1579150582315352235";
 
@@ -33,6 +33,25 @@ describe("announcement prefix parser", () => {
       title: "News",
       body: "Body text",
     });
+  });
+
+  test("accepts explicit everyone and here pings", () => {
+    expect(parseAnnouncementPing("@everyone")).toEqual({
+      content: "@everyone",
+      allowedMentions: { parse: ["everyone"], roles: [] },
+    });
+    expect(parseAnnouncementPing("@here")).toEqual({
+      content: "@here",
+      allowedMentions: { parse: ["everyone"], roles: [] },
+    });
+  });
+
+  test("accepts a single role mention and rejects arbitrary ping text", () => {
+    expect(parseAnnouncementPing("<@&12345678901234567>")).toEqual({
+      content: "<@&12345678901234567>",
+      allowedMentions: { parse: [], roles: ["12345678901234567"] },
+    });
+    expect(parseAnnouncementPing("somebody")).toBeNull();
   });
 
   test("rejects empty title or body and malformed channel IDs", () => {
