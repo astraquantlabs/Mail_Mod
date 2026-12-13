@@ -5,7 +5,7 @@ import { errorEmbed, infoEmbed, successEmbed } from "../embeds";
 import { getGuildSettings, setAutomodEnabled, updateGuildConfig } from "../database/repositories/guild-settings";
 import { DEFAULT_AUTOMOD_POLICY, readAutomodPolicy } from "../modules/automod/config";
 import { AUTOMOD_FILTERS, type AutomodFilterId } from "../modules/automod/settings";
-import { changeWhitelist, getBlockedTerms, normalizeWhitelistTarget, readWhitelist, resetAutomodConfig, setFilterEnabled, getFilterSettings } from "../modules/automod/filter-config";
+import { changeWhitelist, imageModerationAvailable, normalizeWhitelistTarget, readWhitelist, resetAutomodConfig, saveFilterSettings, setFilterEnabled, getFilterSettings } from "../modules/automod/filter-config";
 import { clearGuildHeat } from "../modules/automod/filter-mode";
 import { openMasterSettingsPanel, openSetupAutomodPanel } from "../modules/automod/panel-handlers";
 
@@ -30,7 +30,6 @@ const slash = new SlashCommandBuilder().setName("automod").setDescription("Confi
     .addIntegerOption(o => o.setName("first_minutes").setDescription("1–40320 minutes").setMinValue(1).setMaxValue(40320).setRequired(true))
     .addIntegerOption(o => o.setName("second_strikes").setDescription("2–30, higher than first").setMinValue(2).setMaxValue(30).setRequired(true))
     .addIntegerOption(o => o.setName("second_minutes").setDescription("1–40320 minutes").setMinValue(1).setMaxValue(40320).setRequired(true)));
-
 function policyDescription(policy: ReturnType<typeof readAutomodPolicy>): string {
   return ["Delete threshold: " + policy.deleteThreshold + "/100", "First timeout: " + policy.firstTimeoutStrikes + " strikes → " + policy.firstTimeoutMinutes + " minutes", "Second timeout: " + policy.secondTimeoutStrikes + " strikes → " + policy.secondTimeoutMinutes + " minutes", "Only successfully deleted messages create automod strikes. Review-only findings remain non-punitive."].join("\n");
 }
@@ -40,55 +39,44 @@ function resolveFilter(value: string | undefined): AutomodFilterId | null {
 }
 function overview(): ReturnType<typeof infoEmbed> {
   return infoEmbed("Automod command center", [
-    "**Automod**",
-    "**/automod enable** — open the filter setup panel",
-    "**/automod disable** — turn off every filter",
-    "**/automod settings** — configure punishment and heat",
-    "**/automod manage <filter> <on|off|status>** — manage one filter",
-    "**/automod whitelist <add|remove> <kind> <target>** — manage exemptions",
-    "**/automod wlshow** — list whitelist entries",
-    "**/automod logging <#channel|off>** — configure logging",
-    "**/automod reset** — reset automod configuration",
-    "**/automod status|threshold|escalation** — legacy score policy",
-    "",
-    "**Word Blacklist**",
-    "**/blword add <words>** — add comma/newline-separated terms",
-    "**/blword remove <word>** — remove a term",
-    "**/blword show** — list configured terms",
-    "**/blword guide** — explain matching behavior",
-    "**/blword reset** — clear all configured terms",
+    "**Automod**", "**/automod enable** — open the filter setup panel", "**/automod disable** — turn off every filter",
+    "**/automod settings** — configure punishment and heat", "**/automod manage <filter> <on|off|status>** — manage one filter",
+    "**/automod whitelist <add|remove> <kind> <target>** — manage exemptions", "**/automod wlshow** — list whitelist entries",
+    "**/automod logging <#channel|off>** — configure logging", "**/automod reset** — reset automod configuration",
+    "**/automod status|threshold|escalation** — legacy score policy", "",
+    "**Word Blacklist**", "**/blword add <words>** — add comma/newline-separated terms",
+    "**/blword remove <word>** — remove a term", "**/blword show** — list configured terms",
+    "**/blword guide** — explain matching behavior", "**/blword reset** — clear all configured terms",
   ].join("\n"));
 }
 async function confirmReset(ctx: Parameters<BotCommand["execute"]>[0]): Promise<void> {
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId("automod-reset:confirm").setLabel("Confirm").setStyle(ButtonStyle.Danger),
-    new ButtonBuilder().setCustomId("automod-reset:cancel").setLabel("Cancel").setStyle(ButtonStyle.Secondary),
-  );
+    new ButtonBuilder().setCustomId("automod-reset:cancel").setLabel("Cancel").setStyle(ButtonStyle.Secondary));
   const sent = await ctx.replyEmbed(infoEmbed("Reset automod?", "This clears filter settings, whitelist entries, and custom blocked terms. This cannot be undone."), [row]) as Message;
   const collector = sent.createMessageComponentCollector({ time: 30_000, max: 1 });
   collector.on("collect", async interaction => {
     const member = interaction.guild ? await interaction.guild.members.fetch(interaction.user.id).catch(() => null) : null;
-    if (interaction.user.id !== ctx.userId || !hasAccess("admin", member)) {
-      await interaction.reply({ embeds: [errorEmbed("Not authorized", "Only the administrator who opened this confirmation can use it.")], ephemeral: true }); return;
-    }
-    if (interaction.customId.endsWith("cancel")) {
-      await interaction.update({ embeds: [infoEmbed("Reset cancelled", "No automod settings were changed.")], components: [] }); return;
-    }
+    if (interaction.user.id !== ctx.userId || !hasAccess("admin", member)) { await interaction.reply({ embeds: [errorEmbed("Not authorized", "Only the administrator who opened this confirmation can use it.")], ephemeral: true }); return; }
+    if (interaction.customId.endsWith("cancel")) { await interaction.update({ embeds: [infoEmbed("Reset cancelled", "No automod settings were changed.")], components: [] }); return; }
     if (!ctx.guildId) return;
-    resetAutomodConfig(ctx.guildId); clearGuildHeat(ctx.guildId);
+    resetAutomodConfig(ctx.guildId); setAutomodEnabled(ctx.guildId, false); clearGuildHeat(ctx.guildId);
     await interaction.update({ embeds: [successEmbed("Automod reset", "All filter settings, whitelist entries, and custom blocked terms were reset.")], components: [] });
   });
   collector.on("end", () => { void sent.edit({ components: [] }).catch(() => undefined); });
 }
 export const automodCommand: BotCommand = {
   name: "automod", description: "Configure filter-based automod and the legacy score policy.",
-  category: "ServerAdmin", usage: "/automod [enable|disable|settings|manage|whitelist|wlshow|logging|reset|status|threshold|escalation]",
-  access: "admin", slash,
+  category: "ServerAdmin", usage: "/automod [enable|disable|settings|manage|whitelist|wlshow|logging|reset|status|threshold|escalation]", access: "admin", slash,
   async execute(ctx) {
     if (!ctx.guildId || !ctx.member) { await ctx.replyEmbed(errorEmbed("Server only", "Configure automod inside a server.")); return; }
     const [subcommand, ...values] = ctx.args;
     if (!subcommand) { await ctx.replyEmbed(overview()); return; }
-    if (subcommand === "enable") { setAutomodEnabled(ctx.guildId, true); await openSetupAutomodPanel(ctx); return; }
+    if (subcommand === "enable") {
+      setAutomodEnabled(ctx.guildId, true);
+      saveFilterSettings(ctx.guildId, getFilterSettings(ctx.guildId));
+      await openSetupAutomodPanel(ctx); return;
+    }
     if (subcommand === "disable") {
       for (const filter of AUTOMOD_FILTERS) setFilterEnabled(ctx.guildId, filter.id, false);
       setAutomodEnabled(ctx.guildId, false);
@@ -103,6 +91,9 @@ export const automodCommand: BotCommand = {
         const setting = current[id];
         await ctx.replyEmbed(infoEmbed(AUTOMOD_FILTERS.find(f => f.id === id)!.label, "Status: " + (setting.enabled ? "ON" : "OFF") + "\nPunishment: " + setting.punishment + "\nHeat: " + setting.heat)); return;
       }
+      if (id === "image_moderation" && action === "on" && !imageModerationAvailable(ctx.guildId)) {
+        await ctx.replyEmbed(errorEmbed("Premium feature", "Image Moderation requires a guild ID in PREMIUM_GUILD_IDS and OPENAI_API_KEY.")); return;
+      }
       setFilterEnabled(ctx.guildId, id, action === "on"); setAutomodEnabled(ctx.guildId, true);
       await ctx.replyEmbed(successEmbed("Filter updated", id + " is now " + action!.toUpperCase() + ".")); return;
     }
@@ -116,9 +107,7 @@ export const automodCommand: BotCommand = {
       const guild = await ctx.client.guilds.fetch(ctx.guildId);
       if (kind === "channel") {
         const channel = await guild.channels.fetch(target).catch(() => null);
-        if (!channel || (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)) {
-          await ctx.replyEmbed(errorEmbed("Invalid channel", "That text channel does not exist in this server.")); return;
-        }
+        if (!channel || (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)) { await ctx.replyEmbed(errorEmbed("Invalid channel", "That text channel does not exist in this server.")); return; }
       } else if (kind === "role" && !await guild.roles.fetch(target).catch(() => null)) {
         await ctx.replyEmbed(errorEmbed("Invalid role", "That role does not exist in this server.")); return;
       }
@@ -133,10 +122,7 @@ export const automodCommand: BotCommand = {
     if (subcommand === "logging") {
       const raw = values.join(" ").trim();
       if (!raw) { await ctx.replyEmbed(errorEmbed("Missing channel", "Provide a text channel mention/ID or off.")); return; }
-      if (raw.toLowerCase() === "off") {
-        updateGuildConfig(ctx.guildId, { automodLogChannelId: null });
-        await ctx.replyEmbed(successEmbed("Automod logging disabled", "Logs now fall back to the configured mod-log channel.")); return;
-      }
+      if (raw.toLowerCase() === "off") { updateGuildConfig(ctx.guildId, { automodLogChannelId: null }); await ctx.replyEmbed(successEmbed("Automod logging disabled", "Logs now fall back to the configured mod-log channel.")); return; }
       const id = raw.match(/^(?:<#)?(\d{17,20})>?$/u)?.[1];
       const guild = await ctx.client.guilds.fetch(ctx.guildId);
       const channel = id ? await guild.channels.fetch(id).catch(() => null) : null;
