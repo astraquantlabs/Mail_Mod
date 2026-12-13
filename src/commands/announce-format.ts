@@ -16,6 +16,10 @@ export function splitAnnouncementBody(body: string, maxLength = 4_000): string[]
   return chunks;
 }
 
+export function decodeEscapedNewlines(input: string): string {
+  return input.replace(/\\r\\n/gu, "\n").replace(/\\n/gu, "\n").replace(/\\t/gu, "\t");
+}
+
 export function parseAccentColor(input: string | null | undefined): number | null {
   if (!input) return null;
   const normalized = input.trim().replace(/^#/u, "");

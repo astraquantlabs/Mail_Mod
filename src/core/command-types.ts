@@ -13,6 +13,8 @@ export interface CommandContext {
   userId: string;
   member: GuildMember | null;
   args: string[];
+  rawArgs?: string;
+  options?: Record<string, string>;
   channelId: string;
   reply(content: string): Promise<Message>;
   replyEmbed(

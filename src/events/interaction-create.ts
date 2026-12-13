@@ -72,12 +72,14 @@ export function registerInteractionCreate(client: Client, dispatcher: CommandDis
     if (!interaction.isChatInputCommand()) return;
     void (async () => {
       try {
-        await interaction.deferReply();
+        await interaction.deferReply({ ephemeral: interaction.commandName === "announce" });
         const member = interaction.guild ? await interaction.guild.members.fetch(interaction.user.id).catch(() => null) : null;
         const args = interaction.options.data.flatMap(option =>
           option.options ? [option.name, ...option.options.map(child => String(child.value ?? ""))] : [String(option.value ?? "")]);
+        const options = Object.fromEntries(interaction.options.data.map(option => [option.name, String(option.value ?? "")]));
         const context: CommandContext = {
-          client, guildId: interaction.guildId, userId: interaction.user.id, member, args, channelId: interaction.channelId ?? "",
+          client, guildId: interaction.guildId, userId: interaction.user.id, member, args, options,
+          channelId: interaction.channelId ?? "",
           reply: async content => interaction.editReply({ embeds: [responseEmbed(content)] }),
           replyEmbed: async (embed, components = []) => interaction.editReply({ embeds: Array.isArray(embed) ? embed : [embed], components }),
           replyFile: async (filename, content) => interaction.editReply({

@@ -30,7 +30,9 @@ async function handleCommandMessage(client: Client, dispatcher: CommandDispatche
   const member = message.member ?? await message.guild.members.fetch(message.author.id).catch(() => null);
   const context: CommandContext = {
     client, guildId: message.guild.id, userId: message.author.id, member,
-    args: parsed.kind === "command" ? parsed.args : [], channelId: message.channelId,
+    args: parsed.kind === "command" ? parsed.args : [],
+    rawArgs: parsed.kind === "command" ? parsed.rawArgs : "",
+    channelId: message.channelId,
     reply: async content => message.reply({ embeds: [responseEmbed(content)] }),
     replyEmbed: async (embed, components = []) => message.reply({ embeds: Array.isArray(embed) ? embed : [embed], components }),
     replyFile: async (filename, content) => message.reply({
