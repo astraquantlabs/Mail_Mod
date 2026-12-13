@@ -11,6 +11,7 @@ import { modmailCommand } from "../commands/modmail";
 import { securityCommand } from "../commands/security";
 import { announceCommand } from "../commands/announce";
 import { automodCommand } from "../commands/automod";
+import { blwordCommand } from "../commands/blword";
 
 export function buildRegistry(): CommandRegistry {
   const registry = new CommandRegistry();
@@ -26,6 +27,7 @@ export function buildRegistry(): CommandRegistry {
     { command: securityCommand, category: "AntiRaid" },
     { command: announceCommand, category: "ServerAdmin" },
     { command: automodCommand, category: "ServerAdmin" },
+    { command: blwordCommand, category: "ServerAdmin" },
   ] as const;
   for (const item of commands) registry.register({ ...item.command, category: item.category });
   registry.register(createHelpCommand(registry));
