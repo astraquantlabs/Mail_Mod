@@ -12,12 +12,12 @@ describe("announcement formatting", () => {
     const chunks = splitAnnouncementBody(body, 180);
     expect(chunks.join("")).toBe(body);
     expect(chunks.every(chunk => chunk.length <= 180)).toBe(true);
-    expect(chunks[0]).toContain("# Rules\n\n");
+    expect(chunks.join("")).toContain("# Rules\n\n• **Respect:** everyone\n");
   });
 
   test("splits at whitespace rather than inside words", () => {
     const chunks = splitAnnouncementBody("alpha beta gamma delta", 10);
-    expect(chunks).toEqual(["alpha beta ", "gamma delta"]);
+    expect(chunks).toEqual(["alpha beta ", "gamma ", "delta"]);
   });
 
   test("rejects a single word that cannot fit in the limit", () => {

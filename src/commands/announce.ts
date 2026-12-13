@@ -48,6 +48,8 @@ export function parsePrefixAnnouncement(rawArgs: string, fallbackChannelId: stri
     if (channelMatch) {
       channelId = channelMatch[1] ?? channelMatch[2] ?? fallbackChannelId;
       remaining = firstToken[2] ?? "";
+    } else if (firstToken[1].startsWith("<#") || /^\d{17,20}$/u.test(firstToken[1])) {
+      return null;
     }
   }
 
