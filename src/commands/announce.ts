@@ -94,10 +94,12 @@ function makeParts(body: string): AnnouncementPart[] {
   const parts: AnnouncementPart[] = [];
   sections.forEach((section, sectionIndex) => {
     const chunks = splitAnnouncementBody(section, 3_700);
-    chunks.forEach((text, chunkIndex) => parts.push({
-      text,
-      separatorBefore: sectionIndex > 0 && chunkIndex === 0,
-    }));
+    chunks.forEach((text, chunkIndex) => {
+      parts.push({
+        text,
+        separatorBefore: sectionIndex > 0 && chunkIndex === 0,
+      });
+    });
   });
   return parts.length ? parts : [{ text: " ", separatorBefore: false }];
 }
@@ -125,7 +127,7 @@ export const announceCommand: BotCommand = {
         }
       : parsePrefixAnnouncement(ctx.rawArgs ?? ctx.args.join(" "), ctx.channelId);
 
-    if (!parsed || !parsed.body || parsed.title.length > 256) {
+    if (!parsed?.body || parsed.title.length > 256) {
       await ctx.replyEmbed(errorEmbed("Invalid announcement",
         "Use !announce #channel Title on the first line, then put the announcement on the following lines. For slash commands, enter message and use \\n for line breaks."));
       return;
@@ -150,7 +152,7 @@ export const announceCommand: BotCommand = {
     }
 
     const destination = await ctx.client.channels.fetch(parsed.channelId).catch(() => null);
-    if (!destination || !destination.isTextBased() || !("send" in destination) ||
+    if (!destination?.isTextBased() || !("send" in destination) ||
         !("guildId" in destination) || destination.guildId !== ctx.guildId) {
       await ctx.replyEmbed(errorEmbed("Invalid channel", "Choose a text channel in this server."));
       return;
