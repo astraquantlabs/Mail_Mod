@@ -61,11 +61,11 @@ export function parsePrefixAnnouncement(rawArgs: string, fallbackChannelId: stri
   return { channelId, title, body };
 }
 
-function parsePing(value: string | undefined): { content: string; allowedMentions: { parse: ("everyone")[]; roles: string[] } } | null {
+export function parseAnnouncementPing(value: string | undefined): { content: string; allowedMentions: { parse: ("everyone")[]; roles: string[] } } | null {
   const ping = (value ?? "none").trim().toLowerCase();
   if (ping === "none" || !ping) return { content: "", allowedMentions: { parse: [], roles: [] } };
-  if (ping === "everyone") return { content: "@everyone", allowedMentions: { parse: ["everyone"], roles: [] } };
-  if (ping === "here") return { content: "@here", allowedMentions: { parse: ["everyone"], roles: [] } };
+  if (ping === "everyone" || ping === "@everyone") return { content: "@everyone", allowedMentions: { parse: ["everyone"], roles: [] } };
+  if (ping === "here" || ping === "@here") return { content: "@here", allowedMentions: { parse: ["everyone"], roles: [] } };
   const roleId = ping.match(/^(?:<@&(\d{17,20})>|(\d{17,20}))$/u);
   if (!roleId) return null;
   const id = roleId[1] ?? roleId[2];
@@ -145,7 +145,7 @@ export const announceCommand: BotCommand = {
       await ctx.replyEmbed(errorEmbed("Invalid banner URL", "Use a valid HTTPS image URL."));
       return;
     }
-    const ping = parsePing(isSlash ? options.ping : undefined);
+    const ping = parseAnnouncementPing(isSlash ? options.ping : undefined);
     if (!ping) {
       await ctx.replyEmbed(errorEmbed("Invalid ping", "Use none, everyone, here, or a role mention/ID."));
       return;
