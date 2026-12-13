@@ -49,18 +49,18 @@ export function readFilterSettings(value: unknown): AutomodFilterSettings {
     const heat = candidate.heat;
     const punishment = candidate.punishment;
     const duration = candidate.durationMinutes;
-    result[filter.id] = {
-      enabled: candidate.enabled === true,
-      heat: typeof heat === "number" && Number.isFinite(heat) && heat >= 0 && heat <= 100
-        ? heat
-        : filter.defaultHeat,
-      punishment: typeof punishment === "string" && PUNISHMENTS.has(punishment as AutomodPunishmentType)
-        ? punishment as AutomodPunishmentType
-        : "auto_mute",
-      durationMinutes: Number.isInteger(duration) && Number(duration) >= 1 && Number(duration) <= 40320
-        ? Number(duration)
-        : 5,
-    };
+    const valid = (candidate.enabled === undefined || typeof candidate.enabled === "boolean")
+      && (heat === undefined || (typeof heat === "number" && Number.isFinite(heat) && heat > 0 && heat <= 100))
+      && (punishment === undefined || (typeof punishment === "string" && PUNISHMENTS.has(punishment as AutomodPunishmentType)))
+      && (duration === undefined || (Number.isInteger(duration) && Number(duration) >= 1 && Number(duration) <= 40320));
+    result[filter.id] = valid
+      ? {
+          enabled: candidate.enabled === true,
+          heat: typeof heat === "number" ? heat : filter.defaultHeat,
+          punishment: typeof punishment === "string" ? punishment as AutomodPunishmentType : "auto_mute",
+          durationMinutes: Number.isInteger(duration) ? Number(duration) : 5,
+        }
+      : { ...DEFAULT_FILTER_SETTINGS[filter.id] };
   }
   return result;
 }
