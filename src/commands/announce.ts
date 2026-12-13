@@ -221,7 +221,7 @@ export const announceCommand: BotCommand = {
       }
       await ctx.replyEmbed(successEmbed("Announcement published",
         "Posted " + pages.length + " formatted message" + (pages.length === 1 ? "" : "s") + " in <#" + destination.id + ">."));
-    } catch (error) {
+    } catch {
       await ctx.replyEmbed(errorEmbed("Announcement failed",
         "Discord rejected the announcement. Check the bot's channel permissions and banner URL, then try again."));
     }
