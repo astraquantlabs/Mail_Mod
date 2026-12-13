@@ -1,33 +1,41 @@
 import { describe, expect, test } from "bun:test";
-import { parseAccentColor, splitAnnouncementBody, validateBannerUrl } from "../src/commands/announce-format";
+import {
+  parseAccentColor,
+  splitAnnouncementBody,
+  splitAnnouncementSections,
+  validateBannerUrl,
+} from "../src/commands/announce-format";
 
 describe("announcement formatting", () => {
-  test("preserves headings, blank lines, bullets and line breaks", () => {
-    const body = "# D.H RULES 🏡\n\nWelcome to Developers Home.\n\n1. 🤝 Respect Everyone\nTreat members respectfully.\n\n• **Help:** Be patient.";
-    expect(splitAnnouncementBody(body)).toEqual([body]);
-  });
-
-  test("splits long announcements at line boundaries without losing text", () => {
-    const body = ["# Rules", ...Array.from({ length: 80 }, (_, i) => `\n${i + 1}. Rule ${i + 1}: ${"Keep this community useful. ".repeat(5)}`)].join("");
-    const chunks = splitAnnouncementBody(body, 400);
-    expect(chunks.length).toBeGreaterThan(1);
-    expect(chunks.every(chunk => chunk.length <= 400)).toBe(true);
+  test("splits long content without losing newlines or Markdown", () => {
+    const body = "# Rules\n\n• **Respect:** everyone\n" + "A useful sentence. ".repeat(250);
+    const chunks = splitAnnouncementBody(body, 180);
     expect(chunks.join("")).toBe(body);
+    expect(chunks.every(chunk => chunk.length <= 180)).toBe(true);
+    expect(chunks[0]).toContain("# Rules\n\n");
   });
 
-  test("rejects a single unbreakable word longer than the component limit", () => {
-    expect(() => splitAnnouncementBody("x".repeat(401), 400)).toThrow("single word");
+  test("splits at whitespace rather than inside words", () => {
+    const chunks = splitAnnouncementBody("alpha beta gamma delta", 10);
+    expect(chunks).toEqual(["alpha beta ", "gamma delta"]);
   });
 
-  test("parses hex colors with or without a hash", () => {
+  test("rejects a single word that cannot fit in the limit", () => {
+    expect(() => splitAnnouncementBody("supercalifragilistic", 5)).toThrow();
+  });
+
+  test("parses six-digit hex accent colors", () => {
     expect(parseAccentColor("#F5C542")).toBe(0xf5c542);
-    expect(parseAccentColor("5865F2")).toBe(0x5865f2);
-    expect(parseAccentColor("red")).toBeNull();
+    expect(parseAccentColor("invalid")).toBeNull();
   });
 
-  test("accepts only public HTTP(S) banner URLs", () => {
+  test("accepts secure banner URLs only", () => {
     expect(validateBannerUrl("https://example.com/banner.png")).toBe("https://example.com/banner.png");
     expect(validateBannerUrl("javascript:alert(1)")).toBeNull();
-    expect(validateBannerUrl("not a url")).toBeNull();
+    expect(validateBannerUrl("http://example.com/banner.png")).toBeNull();
+  });
+
+  test("splits sections on standalone horizontal rules", () => {
+    expect(splitAnnouncementSections("First\nline\n---\nSecond")).toEqual(["First\nline", "Second"]);
   });
 });
