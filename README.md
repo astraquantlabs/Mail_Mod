@@ -8,6 +8,8 @@
 
 An open-source, self-hosted Discord bot for programming communities, built with Bun, TypeScript, discord.js v14, and SQLite WAL. It brings moderation, configurable automod, security-event monitoring, modmail, programming utilities, and community games into one modular application. There is no web dashboard: setup and security configuration are managed through administrator-only Discord commands.
 
+> Looking for the earlier Python edition? See [Programming Bot — Python (legacy)](https://github.com/astraquantlabs/Modmail-Python.bot). It is a separate codebase and is not a drop-in migration target.
+
 
 
 > **Project status:** Community-maintained open-source project in active development. This is a self-hosted baseline, not a certified moderation or security product. Review the limitations and privacy notes before enabling punitive actions or third-party integrations.
