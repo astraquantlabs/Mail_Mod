@@ -1,5 +1,11 @@
 # Programming Bot
 
+[![CI](https://github.com/astraquantlabs/Mail_Mod/actions/workflows/ci.yml/badge.svg)](https://github.com/astraquantlabs/Mail_Mod/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Runtime: Bun](https://img.shields.io/badge/runtime-Bun-black?logo=bun)](https://bun.sh/)
+[![Language: TypeScript](https://img.shields.io/badge/language-TypeScript-3178C6?logo=typescript)](https://www.typescriptlang.org/)
+
+
 An open-source, self-hosted Discord bot for programming communities, built with Bun, TypeScript, discord.js v14, and SQLite WAL. It brings moderation, configurable automod, security-event monitoring, modmail, programming utilities, and community games into one modular application. There is no web dashboard: setup and security configuration are managed through administrator-only Discord commands.
 
 
