@@ -18,7 +18,7 @@ Programming Bot is an actively developed, self-hosted baseline. It is not presen
 
 **Current stack:** Bun, TypeScript, discord.js v14, and SQLite WAL. Setup and security configuration are handled through administrator-only Discord commands; there is no web dashboard.
 
-## Quick start (about 2 minutes)
+## Quick start
 
 1. Install [Bun](https://bun.sh/) 1.4.5 or newer.
 2. Clone this repository and enter its directory.
