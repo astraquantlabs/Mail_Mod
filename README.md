@@ -6,12 +6,11 @@ An open-source, self-hosted Discord bot for programming communities, built with 
 
 > **Project status:** Actively developed, self-hosted baseline. Review the limitations and privacy notes below before enabling punitive moderation or optional third-party integrations.
 
-## Project preview
+## Project status
 
-<!-- Replace this placeholder with a real screenshot or short demo GIF from a disposable test server. Do not publish member messages, IDs, tokens, or private modmail transcripts. -->
-![Programming Bot dashboard and command preview](docs/assets/preview-placeholder.png)
+Programming Bot is an actively developed, self-hosted baseline. It is not presented as production-certified. Review the limitations, data flows, and permission requirements below, and test moderation policies in a staging server before enabling punitive actions.
 
-*Preview image placeholder — add a sanitized screenshot or demo GIF before publishing a release.*
+**Current stack:** Bun, TypeScript, discord.js v14, and SQLite WAL. Setup and security configuration are handled through administrator-only Discord commands; there is no web dashboard.
 
 ## Quick start (about 2 minutes)
 
