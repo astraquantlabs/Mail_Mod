@@ -1,10 +1,10 @@
 # Programming Bot
 
-An open-source, self-hosted Discord bot for programming communities, built with Bun, TypeScript, discord.js v14, and SQLite WAL. It combines configurable automod, moderation, anti-nuke monitoring, modmail, and programming lookup commands. There is no web dashboard; setup and security configuration are performed through admin-only Discord commands.
+An open-source, self-hosted Discord bot for programming communities, built with Bun, TypeScript, discord.js v14, and SQLite WAL. It brings moderation, configurable automod, security-event monitoring, modmail, programming utilities, and community games into one modular application. There is no web dashboard: setup and security configuration are managed through administrator-only Discord commands.
 
 
 
-> **Project status:** Actively developed, self-hosted baseline. Review the limitations and privacy notes below before enabling punitive moderation or optional third-party integrations.
+> **Project status:** Community-maintained open-source project in active development. This is a self-hosted baseline, not a certified moderation or security product. Review the limitations and privacy notes before enabling punitive actions or third-party integrations.
 
 ## Project status
 
