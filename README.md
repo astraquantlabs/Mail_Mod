@@ -163,4 +163,4 @@ SQLite uses WAL, foreign keys, numbered SQL migrations, and prepared statements.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
