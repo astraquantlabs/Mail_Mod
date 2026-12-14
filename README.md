@@ -1,6 +1,37 @@
 # Programming Bot
 
-An open-source, self-hosted Discord bot for programming communities, built with Bun, TypeScript, discord.js v14, and SQLite WAL. It combines configurable automod, moderation, anti-nuke protection, modmail, and programming lookup commands for PyPI, GitHub, and Stack Overflow. There is no web dashboard; setup and security configuration are performed through admin-only Discord commands.
+An open-source, self-hosted Discord bot for programming communities, built with Bun, TypeScript, discord.js v14, and SQLite WAL. It combines configurable automod, moderation, anti-nuke monitoring, modmail, and programming lookup commands. There is no web dashboard; setup and security configuration are performed through admin-only Discord commands.
+
+
+
+> **Project status:** Actively developed, self-hosted baseline. Review the limitations and privacy notes below before enabling punitive moderation or optional third-party integrations.
+
+## Project preview
+
+<!-- Replace this placeholder with a real screenshot or short demo GIF from a disposable test server. Do not publish member messages, IDs, tokens, or private modmail transcripts. -->
+![Programming Bot dashboard and command preview](docs/assets/preview-placeholder.png)
+
+*Preview image placeholder — add a sanitized screenshot or demo GIF before publishing a release.*
+
+## Quick start (about 2 minutes)
+
+1. Install [Bun](https://bun.sh/) 1.4.5 or newer.
+2. Clone this repository and enter its directory.
+3. Install dependencies and create your private environment file.
+4. Add your Discord bot token and application ID.
+5. Register slash commands and start the bot.
+
+```sh
+git clone https://github.com/astraquantlabs/Mail_Mod.git
+cd Mail_Mod
+bun install
+cp .env.example .env
+# Edit .env: set DISCORD_TOKEN and DISCORD_APPLICATION_ID
+bun run register-commands
+bun run start
+```
+
+Keep `.env` and the SQLite database private. Enable the required Discord gateway intents in the Developer Portal. See the deployment and privacy sections before inviting the bot to a production server.
 
 ## Runtime and setup
 
